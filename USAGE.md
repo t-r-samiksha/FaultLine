@@ -23,16 +23,16 @@ The model is asked only after the verdict. Without a key it is off, and the verd
 ## Totals
 
 <!-- usage -->
-One run of each of the 14 incidents:
+One run of each of the 19 incidents:
 
 | | |
 | --- | --- |
-| Tool calls (reads of the platform and the sandbox) | 322 |
-| Replay runs | 18 |
-| LLM calls inside FAULTLINE | 18 |
-| Tokens inside FAULTLINE | 25219 in, 4886 out |
-| LLM calls and tokens for "LLM alone" | 14 calls, 31459 tokens in and out |
-| Paid | $0. On Groq's paid plan, the tokens inside FAULTLINE would cost about $0.0060 |
+| Tool calls (reads of the platform and the sandbox) | 417 |
+| Replay runs | 26 |
+| LLM calls inside FAULTLINE | 21 |
+| Tokens inside FAULTLINE | 28539 in, 6052 out |
+| LLM calls and tokens for "LLM alone" | 19 calls, 48677 tokens in and out |
+| Paid | $0. On Groq's paid plan, the tokens inside FAULTLINE would cost about $0.0070 |
 <!-- end -->
 
 FAULTLINE's own page shows the same kind of totals for the saved runs, at `/api/v1/usage`.

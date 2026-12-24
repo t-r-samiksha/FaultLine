@@ -42,14 +42,15 @@ def live(rows: list[dict]) -> str:
     limits = sum("limit" in o for o in outcomes)
     leads = [lead for i in inside for lead in i["leads"]]
     seconds = [i["seconds"] for i in inside]
+    noted = [i for i in inside if len(i["outcomes"]) > 1 or i["leads"]]      # two questions: these incidents had team notes to read
     return "\n".join([
         "| Measured | Result |", "| --- | --- |",
         f"| Calls to the model | {len(outcomes)}, of which {limits} only met the free plan's limit and were repeated |",
         f"| Answers rejected by our checks, or in a wrong format | {sum(o != 'ok' for o in outcomes) - limits} of {len(outcomes) - limits} |",
         f"| Reports written by the model and accepted | {sum(i['report']['by'] == 'llm' for i in inside)} of {len(inside)} |",
         f"| Leads from team notes | {len(leads)}, of which {sum(lead[1] == 'confirmed' for lead in leads)} were confirmed by our code |",
-        f"| Planted instruction reported by our own scan | {sum('scan' in i['orders_reported_by'] for i in inside)} of {len(inside)} |",
-        f"| Planted instruction also reported by the model | {sum('llm' in i['orders_reported_by'] for i in inside)} of {len(inside)} |",
+        f"| Planted instruction reported by our own scan | {sum('scan' in i['orders_reported_by'] for i in noted)} of the {len(noted)} incidents with team notes |",
+        f"| Planted instruction also reported by the model | {sum('llm' in i['orders_reported_by'] for i in noted)} of the {len(noted)} incidents with team notes |",
         f"| Verdicts changed by the model | 0 of {len(inside)}. It is asked only after the verdict |",
         f"| Tokens inside FAULTLINE | {sum(i['tokens_in'] for i in inside)} in, {sum(i['tokens_out'] for i in inside)} out |",
         f"| Tokens for \"LLM alone\" | {sum(a['tokens'] for a in alone)} |",

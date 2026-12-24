@@ -82,15 +82,15 @@ The LLM is asked only **after** the verdict. It reads the team's notes for chang
 
 ## Results
 
-We ran 14 incidents that **we wrote ourselves**. "Right" means the exact set of changes and no other, or "nothing is wrong" for a harmless day.
+We ran 19 incidents that **we wrote ourselves**: 14 on Mini FedEx and 5 on a second invented company. "Right" means the exact set of changes and no other, or "nothing is wrong" for a harmless day.
 
 | | Right |
 | --- | --- |
-| A language model alone, reading the same evidence | 7 of 14 |
-| FAULTLINE without replay | 7 of 14, and "cannot tell" for the other 7 |
-| FAULTLINE | 14 of 14 |
+| A language model alone, reading the same evidence | 13 of 19 |
+| FAULTLINE without replay | 9 of 19, and "cannot tell" for the other 10 |
+| FAULTLINE | 19 of 19 |
 
-Every miss, and what the live model did well and badly, is in [docs/RESULTS.md](docs/RESULTS.md).
+The language model is a small, free one, and its answers change: an earlier run on the 14 Mini FedEx incidents gave 7 right, this one 10. Every miss, and what the live model did well and badly, is in [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Connect another system
 
