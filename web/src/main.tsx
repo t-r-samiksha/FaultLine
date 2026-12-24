@@ -1,15 +1,19 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { IncidentsPage } from "./pages/Incidents";
-import { InvestigationPage } from "./pages/Investigation";
+import { IncidentsPage, SavedIncidentsPage } from "./pages/Incidents";
+import { InvestigationPage, NewestPage, SavedInvestigationPage } from "./pages/Investigation";
 import "./style.css";
 
-// Two pages: / and /incidents/INC-0042
-const path = window.location.pathname;
-const match = path.match(/^\/incidents\/([^/]+)\/?$/);
+// Live: /  /live  /incidents/INC-0042       Saved runs, without an API: /saved  /saved/incidents/INC-0042
+const path = window.location.pathname.replace(/\/$/, "") || "/";
+const live = path.match(/^\/incidents\/([^/]+)$/);
+const saved = path.match(/^\/saved\/incidents\/([^/]+)$/);
 
 function Page() {
-  if (match) return <InvestigationPage id={match[1]} />;
+  if (live) return <InvestigationPage id={live[1]} />;
+  if (saved) return <SavedInvestigationPage id={saved[1]} />;
+  if (path === "/live") return <NewestPage />;
+  if (path === "/saved") return <SavedIncidentsPage />;
   if (path === "/") return <IncidentsPage />;
   return <main className="message"><h1>Page not found</h1><p><a href="/">See all incidents</a></p></main>;
 }

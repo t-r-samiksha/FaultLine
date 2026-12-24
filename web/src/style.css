@@ -31,6 +31,11 @@ summary { cursor: pointer; color: var(--link); font-weight: 600; padding: .3rem 
 .top { display: flex; justify-content: space-between; align-items: center; background: var(--ink); color: #fff; padding: .5rem max(1rem, calc((100vw - var(--page)) / 2 + 1rem)); }
 .brand { color: #fff; text-decoration: none; font-weight: 700; letter-spacing: .06em; }
 .saved { background: #ffd968; color: #2b2100; font-weight: 700; padding: .1rem .6rem; border-radius: 3px; }
+.top { gap: .5rem 1.5rem; flex-wrap: wrap; }
+.top nav { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; flex: 1; }
+.top nav a { color: #d8e4ec; font-size: .92rem; }
+.live { background: #cdeedd; color: #0d3d2a; font-weight: 700; padding: .1rem .6rem; border-radius: 3px; }
+.live.lost { background: #ffd4cc; color: #6d1508; }
 a { color: var(--link); }
 main { max-width: var(--page); margin: 0 auto; padding: 1rem 1rem 2.5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .message { padding-top: 15vh; justify-items: start; }
@@ -44,12 +49,17 @@ main { max-width: var(--page); margin: 0 auto; padding: 1rem 1rem 2.5rem; displa
 .severity { color: var(--bad); }
 .verdict.proven { background: var(--ink); color: #fff; }
 .verdict.weak { background: var(--weak-soft); color: var(--weak); }
+.verdict.running { background: #e3edf5; color: var(--link); }
 .verdict.normal { background: var(--ok-soft); color: var(--ok); }
 
 .progress { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1.5rem; }
 .progress ol { display: flex; flex: 1; max-width: 48rem; }
 .progress li { flex: 1; border-top: 4px solid var(--line); padding-top: .3rem; color: var(--quiet); font-size: .9rem; }
 .progress li.done { border-color: var(--link); }
+.progress li.now { border-color: #ffb000; color: var(--ink); font-weight: 600; }
+.activity h2 { margin-bottom: .3rem; }
+.activity li { padding: .15rem 0; overflow-wrap: anywhere; }
+.activity ol { min-height: 11rem; }
 .progress strong { display: block; color: var(--ink); }
 
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }

@@ -58,6 +58,16 @@ export interface Detection {
   expected: number | null;
   severity: string | null;
   evidence_ids: string[];
+  changed_days?: ChangedDay[];
+  past_check?: string | null;
+}
+
+/** A past day that no longer shows the number it was first published with. */
+export interface ChangedDay {
+  day: string;
+  first: number;
+  now: number | null;
+  undone?: number | null;
 }
 
 export interface Step {
@@ -92,7 +102,7 @@ export interface ReplayRun {
   metric_value: number | null;
   is_bad: boolean | null;
   duration_ms: number;
-  evidence_id: string;
+  evidence_id: string | null; // null for a moment while the investigation runs
 }
 
 export interface Replay {
@@ -123,6 +133,8 @@ export interface Impact {
   results?: ImpactResult[]; // one for each comparison, when there is more than one
   not_compared?: string[];
   reasons: string[];
+  past_days?: ChangedDay[];
+  past_summary?: string | null;
   evidence_ids: string[];
 }
 
@@ -131,7 +143,7 @@ export interface TraceStep {
   kind: "state" | "tool_call" | "llm_call" | "rule";
   name: string;
   detail: Record<string, unknown>;
-  saved_as: string[];
+  saved_as?: string[]; // not in the event stream
   duration_ms: number | null;
 }
 
@@ -143,8 +155,14 @@ export interface Trace {
 /** One row of the Incidents page. */
 export interface IncidentRow {
   incident_id: string;
-  detection: Detection | null;
-  also_wrong: Detection[];
+  status: string;
+  metric: string | null;
+  day: string | null;
+  result: Detection["status"] | null;
+  actual: number | null;
+  expected: number | null;
+  severity: string | null;
+  also_wrong: { metric: string; actual: number | null; expected: number | null }[];
   verdict: VerdictType | null;
   finding: string | null;
   causes: string[];
@@ -152,6 +170,7 @@ export interface IncidentRow {
 
 export interface Report {
   incident_id: string;
+  status?: string; // only from the API
   complete: boolean;
   detection: Detection | null;
   watched?: Detection[];

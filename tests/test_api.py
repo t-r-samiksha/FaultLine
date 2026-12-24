@@ -506,3 +506,32 @@ def test_report_without_a_trace_still_opens(tmp_path):
 def test_markdown_cannot_be_broken_by_data():
     assert plain_text("a | b\n# c <img src=x> [link](http://x) `d`") == \
         r"a \| b # c &lt;img src=x&gt; \[link\](http://x) \`d\`"
+
+
+# --- For the live page ---
+
+def test_the_list_says_when_it_changes_and_has_what_the_page_shows(merged, quick):
+    """A page that waits here sees a new investigation without asking again and again."""
+    folder, incident_id, _, _, report = merged
+    with Api(folder, platform_url=NOWHERE) as api:
+        row = next(i for i in api.incidents() if i["incident_id"] == incident_id)
+        assert (row["day"], row["result"], row["also_wrong"]) == (str(settings.TODAY), "incident", [])
+        assert row["causes"] == [s["summary"] for s in report["suspects"] if s["status"] == "cause"] and len(row["causes"]) == 2
+        versions, enough = [], threading.Event()
+
+        def read():
+            with api.open("/events") as answer:
+                assert answer.headers["Content-Type"].startswith("text/event-stream")
+                for raw in answer:
+                    if raw.startswith(b"data: "):
+                        versions.append(json.loads(raw[6:])["version"])
+                        if len(versions) == 3:
+                            return enough.set()
+        threading.Thread(target=read, daemon=True).start()
+        wait_for(lambda: len(versions) == 1)            # one at the start, then nothing until something happens
+        time.sleep(0.5)
+        assert len(versions) == 1
+        api.worker.news.changed()
+        wait_for(lambda: len(versions) == 2)
+        api.worker.news.changed()
+        assert enough.wait(5) and versions == sorted(set(versions))

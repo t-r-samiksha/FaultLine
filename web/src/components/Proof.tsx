@@ -1,4 +1,5 @@
 import { metricValue, NOT_AVAILABLE, runWith } from "../format";
+import { isOver } from "../live";
 import type { ReplayRun, Report, Suspect } from "../types";
 import { Tags } from "./Evidence";
 
@@ -6,17 +7,17 @@ function resultWord(bad: boolean | null) {
   return bad === null ? "Run failed" : bad ? "Wrong" : "Normal";
 }
 
-function Cell({ run, metric }: { run?: ReplayRun; metric: string }) {
-  if (!run) return <td>{NOT_AVAILABLE}</td>;
+function Cell({ run, metric, running }: { run?: ReplayRun; metric: string; running?: boolean }) {
+  if (!run) return <td>{running ? "Not run yet" : NOT_AVAILABLE}</td>;
   return (
     <td className={run.is_bad === null ? "" : run.is_bad ? "bad" : "ok"}>
-      <b>{metricValue(run.metric_value, metric)}</b> <span>{resultWord(run.is_bad)}</span> <Tags ids={[run.evidence_id]} />
+      <b>{metricValue(run.metric_value, metric)}</b> <span>{resultWord(run.is_bad)}</span> <Tags ids={run.evidence_id ? [run.evidence_id] : []} />
     </td>
   );
 }
 
 /** One cause gives one row. Two causes give two rows, so all four combinations are visible. */
-function Grid({ causes, runs, metric }: { causes: Suspect[]; runs: ReplayRun[]; metric: string }) {
+function Grid({ causes, runs, metric, running }: { causes: Suspect[]; runs: ReplayRun[]; metric: string; running?: boolean }) {
   const across = causes[causes.length - 1];
   const down = causes.length === 2 ? causes[0] : null;
   const rows = down ? [[], [down.suspect_id]] : [[]];
@@ -33,8 +34,8 @@ function Grid({ causes, runs, metric }: { causes: Suspect[]; runs: ReplayRun[]; 
         {rows.map((on) => (
           <tr key={on.length}>
             {down && <th scope="row">{on.length ? "In place:" : "Undone:"}<br />{down.summary}</th>}
-            <Cell run={runWith(on, runs)} metric={metric} />
-            <Cell run={runWith([...on, across.suspect_id], runs)} metric={metric} />
+            <Cell run={runWith(on, runs)} metric={metric} running={running} />
+            <Cell run={runWith([...on, across.suspect_id], runs)} metric={metric} running={running} />
           </tr>
         ))}
       </tbody>
@@ -48,10 +49,26 @@ function RunList({ runs, metric, anyReplayable }: { runs: ReplayRun[]; metric: s
       {runs.map((r) => (
         <li key={r.run_id}>
           <b>{metricValue(r.metric_value, metric)}</b> {resultWord(r.is_bad)}. {r.purpose}.
-          {" "}{anyReplayable ? `In place: ${r.changes_on.join(", ") || "none of the replayable changes"}` : "No change could be replayed"}. {r.duration_ms} ms <Tags ids={[r.evidence_id]} />
+          {" "}{anyReplayable ? `In place: ${r.changes_on.join(", ") || "none of the replayable changes"}` : "No change could be replayed"}. {r.duration_ms} ms <Tags ids={r.evidence_id ? [r.evidence_id] : []} />
         </li>
       ))}
     </ul>
+  );
+}
+
+/** While replay runs: the same grid, filled by each run as it finishes. */
+function ProofSoFar({ report, runs, metric }: { report: Report; runs: ReplayRun[]; metric: string }) {
+  const tested = (report.suspects ?? []).filter((s) => s.replayable);
+  const small = tested.length === 1 || tested.length === 2;
+  return (
+    <section className="panel">
+      <h2>Proof, still running</h2>
+      {!report.suspects?.length ? <p>Waiting for the list of suspects.</p>
+        : tested.length === 0 ? <p>No change can be undone in the sandbox.</p>
+        : <p>Re-running the pipeline in a sandbox, with and without {tested.length === 1 ? "the 1 change" : `the ${tested.length} changes`} that can be undone.</p>}
+      {small && <Grid causes={tested} runs={runs} metric={metric} running />}
+      {runs.length > 0 && !small && <RunList runs={runs} metric={metric} anyReplayable={tested.length > 0} />}
+    </section>
   );
 }
 
@@ -61,6 +78,7 @@ export function Proof({ report }: { report: Report }) {
   const verdict = report.verdict;
   const anyReplayable = (report.suspects ?? []).some((s) => s.replayable);
 
+  if (!verdict && report.status && !isOver(report.status)) return <ProofSoFar report={report} runs={runs} metric={metric} />;
   if (verdict?.verdict === "PROVEN") {
     const causes = (report.suspects ?? []).filter((s) => verdict.cause_ids.includes(s.suspect_id));
     const small = causes.length === 1 || causes.length === 2;

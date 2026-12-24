@@ -24,7 +24,7 @@ export function Trace({ trace }: { trace?: TraceData }) {
             <span className="quiet">{t.step_id}</span>
             <span>{KINDS[t.kind]}</span>
             <b>{t.name.replaceAll("_", " ")}</b>
-            <span className="detail">{detailText(t.detail)} <Tags ids={t.saved_as} /></span>
+            <span className="detail">{detailText(t.detail)} <Tags ids={t.saved_as ?? []} /></span>
             <span className="quiet">{t.duration_ms !== null && `${t.duration_ms} ms`}</span>
           </li>
         ))}

@@ -1,17 +1,24 @@
 # FAULTLINE web: Incidents and Investigation pages
 
-Shows the saved reports in `sample/`. They are labelled "Saved run" until the pages are connected to the API.
+The pages read the API and update from its real events. Nothing moves on a timer.
+
+| Page | Shows |
+| --- | --- |
+| `/live` | The newest investigation. Changes to a new one by itself |
+| `/` | All incidents, live |
+| `/incidents/INC-0001` | One investigation, live until it is over |
+| `/saved` | The saved reports in `sample/`, labelled "Saved run". Works without the API |
 
 ## Run it
 
-From the project folder:
+Start the API first (`python -m faultline.api`). Then, from the project folder:
 
 ```
 npm --prefix web install     (first time only)
 npm --prefix web run dev
 ```
 
-Then open http://localhost:5173/ and choose an incident.
+Then open http://localhost:5173/live.
 
 Tests: `npm --prefix web test`. Type check and build: `npm --prefix web run build`.
 
@@ -32,10 +39,13 @@ To replace one, delete the old file, copy the new one in, and update the IDs at 
 
 INC-0032, INC-0040, INC-0042 and INC-0045 were saved before the severity fix and need a new run.
 
-## Switch to the real API
+## How the live page works
 
-Change `src/data.ts` only. Call the section 14 endpoints, combine them into the shapes in `src/types.ts`,
-and return `isSaved: false`. Live progress is not built yet.
+- `src/data.ts` is the only file that loads data. It sends only GET requests, so it needs no token.
+- `src/live.ts` keeps every step once, by its number. If the connection drops, the page says "Connection lost" and
+  reconnects. The API then repeats the steps that were missed.
+- The proof grid fills from real `replay_run` steps. The verdict comes only from the report.
+- `e2e/live_check.py` tests all this in a real browser. Its first lines say how to run it.
 
 ## Libraries
 

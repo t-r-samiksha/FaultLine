@@ -10,13 +10,18 @@ function comparisons(impact: ImpactData): ImpactGroup[][] {
   return impact.groups.length ? [impact.groups] : (impact.results ?? []).map((r) => r.groups);
 }
 
-export function Impact({ impact }: { impact?: ImpactData | null }) {
-  if (!impact) return <section className="panel"><h2>Impact</h2><p>{NOT_AVAILABLE}</p></section>;
+function PastDays({ impact }: { impact: ImpactData }) {
+  return impact.past_days?.length ? <><h3>Past days changed too</h3><p>{impact.past_summary}.</p></> : null;
+}
+
+export function Impact({ impact, running }: { impact?: ImpactData | null; running?: boolean }) {
+  if (!impact) return <section className="panel"><h2>Impact</h2><p>{running ? "Counted after the verdict" : NOT_AVAILABLE}</p></section>;
   if (!impact.available)
     return (
       <section className="panel">
         <h2>Impact <Tags ids={impact.evidence_ids} /></h2>
         {impact.reasons.length ? impact.reasons.map((r) => <p key={r}>{r}</p>) : <p>{NOT_AVAILABLE}</p>}
+        <PastDays impact={impact} />
       </section>
     );
 
@@ -49,6 +54,7 @@ export function Impact({ impact }: { impact?: ImpactData | null }) {
       </table>
       {impact.summary && <p className="quiet">{impact.summary}.</p>}
       {(impact.not_compared ?? []).map((n) => <p key={n} className="quiet">{n}</p>)}
+      <PastDays impact={impact} />
     </section>
   );
 }

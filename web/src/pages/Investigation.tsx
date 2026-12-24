@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Activity } from "../components/Activity";
 import { EvidenceDialog, EvidenceLog, OpenEvidence, Tags } from "../components/Evidence";
 import { Impact } from "../components/Impact";
 import { MetricChart } from "../components/MetricChart";
@@ -9,41 +10,52 @@ import { Top } from "../components/Top";
 import { Trace } from "../components/Trace";
 import { Where } from "../components/Where";
 import { OtherNumbers, Why } from "../components/Why";
-import { loadInvestigation, NotFound, type Loaded } from "../data";
+import { loadInvestigation, type Loaded } from "../data";
 import { dayText, metricName, metricValue, verdictWords } from "../format";
+import { isOver, useIncidents, useInvestigation } from "../live";
 import type { Report } from "../types";
 
-/** Loads one report, and shows loading, not found and failed states. */
+const none = (id: string, all: string) => <main className="message"><h1>No investigation called {id}</h1><p><a href={all}>See all incidents</a></p></main>;
+
+/** One investigation from the API. It updates from real events until the investigation is over. */
 export function InvestigationPage({ id }: { id: string }) {
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [attempt, setAttempt] = useState(0);
+  const { report, missing, connected } = useInvestigation(id);
+  if (missing) return none(id, "/");
+  if (report) return <Investigation report={report} isSaved={false} connected={connected} />;
+  return (
+    <>
+      <Top isSaved={false} connected={connected} />
+      <main className="message" role="status">{connected ? `Loading ${id}` : <><h1>Connection lost</h1><p>Trying again.</p></>}</main>
+    </>
+  );
+}
 
-  useEffect(() => {
-    let current = true;
-    setLoaded(null);
-    setError(null);
-    loadInvestigation(id).then((l) => current && setLoaded(l), (e) => current && setError(e));
-    return () => { current = false; };
-  }, [id, attempt]);
-
-  if (error instanceof NotFound)
-    return <main className="message"><h1>No investigation called {id}</h1><p><a href="/">See all incidents</a></p></main>;
-  if (error)
-    return (
-      <main className="message" role="alert">
-        <h1>Could not load {id}</h1>
-        <p>The connection may be lost.</p>
-        <button type="button" onClick={() => setAttempt(attempt + 1)}>Retry</button>
+/** Always shows the newest investigation, and changes to a new one when the watcher starts it. */
+export function NewestPage() {
+  const { rows, connected } = useIncidents();
+  if (rows?.length) return <InvestigationPage key={rows[0].incident_id} id={rows[0].incident_id} />;
+  return (
+    <>
+      <Top isSaved={false} connected={connected} />
+      <main className="message" role="status">
+        <h1>{!connected ? "Connection lost" : rows ? "Watching the platform" : "Loading"}</h1>
+        <p>{!connected ? "Trying again." : "The next pipeline run opens here by itself."}</p>
       </main>
-    );
-  if (!loaded) return <main className="message" role="status">Loading {id}</main>;
-  return <Investigation {...loaded} />;
+    </>
+  );
+}
+
+export function SavedInvestigationPage({ id }: { id: string }) {
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [missing, setMissing] = useState(false);
+  useEffect(() => { loadInvestigation(id).then(setLoaded, () => setMissing(true)); }, [id]);
+  if (missing) return none(id, "/saved");
+  return loaded ? <Investigation {...loaded} /> : <main className="message" role="status">Loading {id}</main>;
 }
 
 function headline(report: Report): string {
   const d = report.detection;
-  if (!d) return "Nothing was measured";
+  if (!d) return isOver(report.status ?? "failed") ? "Nothing was measured" : "Measuring the latest number";
   const normally = `normally ${metricValue(d.expected, d.metric)}`;
   if (d.actual === null) return `${metricName(d.metric)} has no number, ${normally}`;
   return `${metricName(d.metric)} was ${metricValue(d.actual, d.metric)}, ${normally}`;
@@ -67,29 +79,31 @@ function ResultLine({ report }: { report: Report }) {
 }
 
 /** The page for one loaded report. It only shows what the report contains. */
-export function Investigation({ report, isSaved }: Loaded) {
+export function Investigation({ report, isSaved, connected }: Loaded & { connected?: boolean }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const d = report.detection;
-  const verdict = verdictWords(report.verdict?.verdict, d?.status);
+  const running = report.status !== undefined && !isOver(report.status);
+  const verdict = running && !report.verdict ? { text: "Investigating", look: "running" } : verdictWords(report.verdict?.verdict, d?.status);
   return (
     <OpenEvidence.Provider value={setOpenId}>
-      <Top isSaved={isSaved} />
+      <Top isSaved={isSaved} connected={connected} />
       <main>
         <div className="title">
           <div>
-            <p className="quiet"><a href="/">All incidents</a>, {report.incident_id}{d && <>, {dayText(d.day)}, <code>{d.metric}</code></>}</p>
+            <p className="quiet"><a href={isSaved ? "/saved" : "/"}>{isSaved ? "All saved runs" : "All incidents"}</a>, {report.incident_id}{d && <>, {dayText(d.day)}, <code>{d.metric}</code></>}</p>
             <h1>{headline(report)}</h1>
             <ResultLine report={report} />
           </div>
           <div className="right">
             <p className="labels">
-              {d?.status === "incident" && <span className="severity">Severity {d.severity ?? "not available"}</span>}
+              {d?.status === "incident" && (d.severity || !running) && <span className="severity">Severity {d.severity ?? "not available"}</span>}
               <span className={`verdict ${verdict.look}`}>{verdict.text}</span>
             </p>
             <Progress report={report} />
           </div>
         </div>
-        {!report.complete && <p className="panel">This investigation did not finish, so the report is incomplete.</p>}
+        {running && <Activity steps={report.trace?.items ?? []} />}
+        {!report.complete && !running && <p className="panel">This investigation did not finish, so the report is incomplete.</p>}
         {d && (d.status === "normal" ? (
           <div className="columns">
             <MetricChart report={report} />
@@ -106,7 +120,7 @@ export function Investigation({ report, isSaved }: Loaded) {
             <div className="board">
               <div className="stack"><MetricChart report={report} /><Where location={report.location} /></div>
               <Suspects report={report} />
-              <div className="stack"><Proof report={report} /><Impact impact={report.impact} /></div>
+              <div className="stack"><Proof report={report} /><Impact impact={report.impact} running={running} /></div>
             </div>
             <div className="columns"><Why report={report} /><OtherNumbers report={report} /></div>
           </>

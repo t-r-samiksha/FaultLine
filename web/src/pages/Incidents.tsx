@@ -2,41 +2,43 @@ import { useEffect, useState } from "react";
 import { Top } from "../components/Top";
 import { listIncidents } from "../data";
 import { dayText, metricName, metricValue, verdictWords } from "../format";
+import { isOver, useIncidents } from "../live";
 import type { IncidentRow } from "../types";
 
+/** The live list. A new investigation appears by itself. */
 export function IncidentsPage() {
-  const [loaded, setLoaded] = useState<{ rows: IncidentRow[]; isSaved: boolean } | null>(null);
-  const [failed, setFailed] = useState(false);
-  const load = () => {
-    setFailed(false);
-    listIncidents().then(setLoaded, () => setFailed(true));
-  };
-  useEffect(load, []);
-
-  if (failed)
-    return (
-      <main className="message" role="alert">
-        <h1>Could not load the incidents</h1>
-        <p>The connection may be lost.</p>
-        <button type="button" onClick={load}>Retry</button>
+  const { rows, connected } = useIncidents();
+  if (rows) return <Incidents rows={rows} isSaved={false} connected={connected} />;
+  return (
+    <>
+      <Top isSaved={false} connected={connected} />
+      <main className="message" role="status">
+        {connected ? "Loading incidents" : <><h1>Connection lost</h1><p>Trying again. Is the API running? You can also look at the <a href="/saved">saved runs</a>.</p></>}
       </main>
-    );
-  if (!loaded) return <main className="message" role="status">Loading incidents</main>;
-  return <Incidents {...loaded} />;
+    </>
+  );
+}
+
+export function SavedIncidentsPage() {
+  const [rows, setRows] = useState<IncidentRow[] | null>(null);
+  useEffect(() => { listIncidents().then((found) => setRows(found.rows)); }, []);
+  return rows ? <Incidents rows={rows} isSaved /> : <main className="message" role="status">Loading saved runs</main>;
 }
 
 function whatWasFound(row: IncidentRow): string {
+  if (!isOver(row.status)) return "Investigating now";
+  if (row.status === "failed") return "The investigation did not finish";
   if (row.causes.length) return row.causes.join(" + ");
   if (row.finding) return `Finding: ${row.finding}`;
-  return row.detection?.status === "normal" ? "The number is within its normal range" : "No cause named";
+  return row.result === "normal" ? "The number is within its normal range" : "No cause named";
 }
 
-export function Incidents({ rows, isSaved }: { rows: IncidentRow[]; isSaved: boolean }) {
+export function Incidents({ rows, isSaved, connected }: { rows: IncidentRow[]; isSaved: boolean; connected?: boolean }) {
   return (
     <>
-      <Top isSaved={isSaved} />
+      <Top isSaved={isSaved} connected={connected} />
       <main>
-        <h1>Incidents</h1>
+        <h1>{isSaved ? "Saved runs" : "Incidents"}</h1>
         {rows.length === 0 ? <p className="panel">No incidents yet. The platform is being watched.</p> : (
           <table className="incidents panel">
             <thead>
@@ -47,23 +49,24 @@ export function Incidents({ rows, isSaved }: { rows: IncidentRow[]; isSaved: boo
             </thead>
             <tbody>
               {rows.map((row) => {
-                const d = row.detection;
-                const verdict = verdictWords(row.verdict, d?.status);
+                const running = !isOver(row.status);
+                const verdict = running ? { text: "Investigating", look: "running" } : verdictWords(row.verdict, row.result ?? undefined);
                 return (
                   <tr key={row.incident_id}>
                     <td>
-                      <a href={`/incidents/${row.incident_id}`}>{row.incident_id}</a>
-                      {d && <span className="quiet">{dayText(d.day)}</span>}
+                      <a href={`${isSaved ? "/saved/incidents" : "/incidents"}/${row.incident_id}`}>{row.incident_id}</a>
+                      {row.day && <span className="quiet">{dayText(row.day)}</span>}
                     </td>
                     <td>
-                      {d ? [d, ...row.also_wrong].map((n) => (
+                      {row.metric ? [{ metric: row.metric, actual: row.actual, expected: row.expected, wrong: row.result === "incident" },
+                        ...row.also_wrong.map((n) => ({ ...n, wrong: true }))].map((n) => (
                         <div key={n.metric}>
-                          {metricName(n.metric)} <b className={n.status === "incident" ? "bad-text" : ""}>{metricValue(n.actual, n.metric)}</b>
+                          {metricName(n.metric)} <b className={n.wrong ? "bad-text" : ""}>{metricValue(n.actual, n.metric)}</b>
                           <span className="quiet"> normally {metricValue(n.expected, n.metric)}</span>
                         </div>
-                      )) : "not available"}
+                      )) : running ? "being measured" : "not available"}
                     </td>
-                    <td>{d?.severity ? <b>{d.severity}</b> : d?.status === "normal" ? "None" : "not available"}</td>
+                    <td>{row.severity ? <b>{row.severity}</b> : row.result === "normal" ? "None" : running ? "" : "not available"}</td>
                     <td><span className={`verdict ${verdict.look}`}>{verdict.text}</span></td>
                     <td>{whatWasFound(row)}</td>
                   </tr>

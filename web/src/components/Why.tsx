@@ -16,6 +16,7 @@ export function Why({ report }: { report: Report }) {
 }
 
 export function OtherNumbers({ report }: { report: Report }) {
+  const past = report.detection?.past_check;
   return (
     <section className="panel">
       <h2>Other numbers checked</h2>
@@ -25,6 +26,7 @@ export function OtherNumbers({ report }: { report: Report }) {
           <b>{{ incident: "wrong", normal: "normal", uncertain: "uncertain" }[w.status]}</b> <Tags ids={w.evidence_ids} />
         </p>
       ))}
+      {past && <p>Past days: {past}</p>}
     </section>
   );
 }

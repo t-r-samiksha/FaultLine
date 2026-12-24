@@ -64,10 +64,14 @@ class Store:
         report = self.read(incident_id)
         if report is None:
             return None
-        found = report.get("detection") or {}
+        found, verdict = report.get("detection") or {}, report.get("verdict") or {}
+        causes = [s["summary"] for s in report.get("suspects") or [] if s["suspect_id"] in verdict.get("cause_ids", [])]
         line = {"incident_id": incident_id, "metric": found.get("metric"), "status": status_of(report),
                 "severity": found.get("severity"), "expected": found.get("expected"), "actual": found.get("actual"),
-                "verdict": (report.get("verdict") or {}).get("verdict"), "created_at": self.created_at(report)}
+                "verdict": verdict.get("verdict"), "created_at": self.created_at(report), "day": found.get("day"),
+                "result": found.get("status"), "finding": verdict.get("finding"), "causes": causes,
+                "also_wrong": [{key: other[key] for key in ("metric", "actual", "expected")}
+                               for other in report.get("watched") or [] if other["status"] == "incident"]}
         self.summaries[incident_id] = (changed, line)
         return dict(line)
 

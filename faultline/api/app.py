@@ -117,6 +117,11 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
                 items.append(line)
         return {"items": items, "next_cursor": None}
 
+    @api.get("/events")
+    def list_events() -> StreamingResponse:
+        """Says that the list of incidents changed. Read the list again to see how."""
+        return StreamingResponse(news_stream(worker.news), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
+
     @api.get("/incidents/{incident_id}")
     def incident(incident_id: str) -> dict:
         live = worker.live(incident_id)     # asked first, so a run that ends now is read from its finished file
@@ -174,6 +179,23 @@ async def stream(live: Live, after: int, final_status):
                 yield ": still here\n\n"
     finally:
         live.leave(listener)
+
+
+async def news_stream(news):
+    """One event at the start, so a reader that was away reads the list again, and one after every change."""
+    listener, sent = news.listen(), None
+    try:
+        while True:
+            listener[1].clear()
+            if news.version != sent:
+                sent = news.version
+                yield f"event: incidents\ndata: {json.dumps({'version': sent})}\n\n"
+            try:
+                await asyncio.wait_for(listener[1].wait(), KEEP_ALIVE)
+            except TimeoutError:
+                yield ": still here\n\n"
+    finally:
+        news.leave(listener)
 
 
 def sandbox_state(url: str) -> str:

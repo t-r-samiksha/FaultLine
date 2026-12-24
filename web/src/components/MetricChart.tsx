@@ -3,7 +3,13 @@ import { dayText, metricName, metricValue, NOT_AVAILABLE } from "../format";
 import type { Report } from "../types";
 import { Tags } from "./Evidence";
 
-export interface Day { day: string; value: number | null }
+export interface Day { day: string; value: number | null; first?: number }
+
+/** Adds what each day was first published as, but only when some past day shows another number now. */
+export function withFirst(report: Report, days: Day[]): Day[] {
+  const changed = new Map((report.detection?.changed_days ?? []).map((d) => [d.day, d.first]));
+  return changed.size ? days.map((d, i) => ({ ...d, first: changed.get(d.day) ?? (i < days.length - 1 ? d.value ?? undefined : undefined) })) : days;
+}
 
 /** Daily values are the first evidence cited by detection that is a list of days and values. */
 export function dailyValues(report: Report): { id: string; days: Day[] } | null {
@@ -19,7 +25,8 @@ export function MetricChart({ report }: { report: Report }) {
   const { metric, expected } = report.detection!;
   const found = dailyValues(report);
   if (!found) return <section className="panel"><h2>By day</h2><p>Daily values: {NOT_AVAILABLE}</p></section>;
-  const { id, days } = found;
+  const { id } = found, days = withFirst(report, found.days);
+  const moved = report.detection!.changed_days?.length ?? 0;
   const last = days[days.length - 1];
   const bad = report.detection!.status === "incident";
   return (
@@ -34,9 +41,10 @@ export function MetricChart({ report }: { report: Report }) {
               tick={{ fontSize: 12, fill: "var(--quiet)" }} tickLine={false} />
             <YAxis domain={["auto", "auto"]} width={40} tick={{ fontSize: 12, fill: "var(--quiet)" }} tickLine={false} axisLine={false} />
             <Tooltip isAnimationActive={false} labelFormatter={(d) => dayText(String(d))}
-              formatter={(v) => [metricValue(Number(v), metric), metricName(metric)]} />
+              formatter={(v, name) => [metricValue(Number(v), metric), name === "first" ? "First published" : metricName(metric)]} />
             {expected !== null && <ReferenceLine y={expected} stroke="var(--quiet)" strokeDasharray="5 4" />}
             <Line dataKey="value" stroke="var(--link)" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls={false} />
+            {moved > 0 && <Line dataKey="first" stroke="var(--ok)" strokeWidth={2} strokeDasharray="2 3" dot={false} isAnimationActive={false} />}
             {last.value !== null && (
               <ReferenceDot x={last.day} y={last.value} r={5} fill={bad ? "var(--bad)" : "var(--link)"} stroke="var(--panel)" strokeWidth={2}
                 label={{ value: metricValue(last.value, metric), position: bad ? "left" : "top", fontSize: 14, fontWeight: 700, fill: bad ? "var(--bad)" : "var(--ink)" }} />
@@ -44,7 +52,7 @@ export function MetricChart({ report }: { report: Report }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <p className="quiet">Dashed line: normal, {metricValue(expected, metric)}. The scale does not start at zero.</p>
+      <p className="quiet">Dashed line: normal, {metricValue(expected, metric)}. The scale does not start at zero.{moved > 0 && ` Dotted green line: as first published. ${moved} past days show another number now.`}</p>
       <details>
         <summary>Show as a table</summary>
         <div className="scroll" tabIndex={0} role="region" aria-label="Daily values">

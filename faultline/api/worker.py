@@ -14,16 +14,20 @@ from faultline.investigate import investigate
 class Live:
     """The steps of one investigation, as they happen. Streams wait here for the next one."""
 
-    def __init__(self):
+    def __init__(self, news: "News | None" = None):
+        """news is told when the investigation changes state, because the list of incidents shows that."""
         self.steps: list[dict] = []
         self.done = False
         self.waiting_for = "queued"         # shown until the first step
+        self.news = news
         self._lock = threading.Lock()
         self._listeners: set[tuple] = set()
 
     def add(self, step) -> None:
         """Called by the tracer for every step. Evidence links are added later, so they are only in the trace."""
         self._tell(step.model_dump(mode="json", exclude={"saved_as"}))
+        if self.news and step.kind == "state":
+            self.news.changed()
 
     def finish(self) -> None:
         self._tell(None)
@@ -34,6 +38,10 @@ class Live:
                 self.done = True
             else:
                 self.steps.append(step)
+        self._wake()
+
+    def _wake(self) -> None:
+        with self._lock:
             for loop, event in self._listeners:
                 try:
                     loop.call_soon_threadsafe(event.set)
@@ -55,6 +63,19 @@ class Live:
             self._listeners.discard(listener)
 
 
+class News(Live):
+    """Tells the list of incidents that something changed. It counts the changes and says nothing else."""
+
+    def __init__(self):
+        super().__init__()
+        self.version = 0
+
+    def changed(self) -> None:
+        with self._lock:
+            self.version += 1
+        self._wake()
+
+
 @dataclass
 class Job:
     incident_id: str
@@ -73,6 +94,7 @@ class Worker:
     def __init__(self, store: Store, platform_url: str, sandbox_url: str, every: float = 3):
         self.store, self.platform_url, self.sandbox_url, self.every = store, platform_url, sandbox_url, every
         self.jobs: list[Job] = []           # the first one is being investigated
+        self.news = News()
         self.platform = "unknown"           # what the watcher saw last: ok, busy or down
         self.changed = threading.Condition()
         self.stopping = threading.Event()
@@ -101,7 +123,7 @@ class Worker:
             incident_id = runs.get(run_key)
             # The watcher never repeats a failed one, or it would fail for ever. A signal may.
             if incident_id is None or (signal and self.has_failed(incident_id)):
-                live = Live()
+                live = Live(self.news)
                 log = EvidenceLog(self.store.folder, on_step=live.add)      # this also reserves the ID
                 incident_id = log.run.incident_id
                 self.jobs.append(Job(incident_id, run_key, metric, log, live))
@@ -110,7 +132,8 @@ class Worker:
             if signal:
                 signals[signal] = incident_id
             self.store.save_state()
-            return incident_id
+        self.news.changed()
+        return incident_id
 
     def has_failed(self, incident_id: str) -> bool:
         report = self.store.read(incident_id)
@@ -139,6 +162,7 @@ class Worker:
             with self.changed:
                 self.jobs.remove(job)
             job.live.finish()
+            self.news.changed()
 
     def run_job(self, job: Job) -> bool:
         """False when the platform cannot be read yet."""
