@@ -3,6 +3,7 @@
     python video/join.py [folder of ffmpeg]
 """
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -31,15 +32,18 @@ def clock(seconds: float) -> str:
 
 
 def split(text: str, longest: int = 95) -> list[str]:
-    """Captions of at most two short lines, cut at the end of a sentence or at a comma where possible."""
-    parts, now = [], ""
-    for word in text.split():
-        if now and (len(now) + len(word) + 1 > longest or (now[-1] in ".?!" and len(now) > 45)):
-            parts.append(now)
-            now = word
+    """One caption for each sentence. A long sentence is cut near its middle, after a comma where possible."""
+    parts = []
+    for sentence in re.split(r"(?<=[.?!]) ", text):
+        if parts and len(parts[-1]) + len(sentence) < 60:
+            parts[-1] += " " + sentence
+        elif len(sentence) > longest:
+            spaces = [m.start() for m in re.finditer(" ", sentence)]
+            cut = min(spaces, key=lambda at: abs(at - len(sentence) / 2) - (25 if sentence[at - 1] in ",:" else 0))
+            parts += [sentence[:cut], sentence[cut + 1:]]
         else:
-            now = f"{now} {word}".strip()
-    return parts + [now]
+            parts.append(sentence)
+    return parts
 
 
 def main() -> None:
@@ -52,6 +56,8 @@ def main() -> None:
         times = [max(0.0, shown_at(t, scene)) for t, _ in scene["frames"]]
         times[0] = 0.0
         lines = ["ffconcat version 1.0"]
+        missing = [file for _, file in scene["frames"] if not (folder / file).exists()]
+        assert not missing, f"{name}: {len(missing)} pictures are missing, film it again"
         for (_, file), begins, ends in zip(scene["frames"], times, times[1:] + [length]):
             lines += [f"file '{file}'", f"duration {max(ends - begins, 0):.4f}"]
         (folder / "list.txt").write_text("\n".join(lines + [f"file '{scene['frames'][-1][1]}'"]))
@@ -69,6 +75,7 @@ def main() -> None:
                 done += len(part)
         at += round(length * RATE) / RATE
     MEDIA.mkdir(parents=True, exist_ok=True)
+    captions = [(a, min(b, after[0]), text) for (a, b, text), after in zip(captions, captions[1:] + [(at, at, "")])]       # never two at once
     srt = "\n".join(f"{n}\n{clock(a)} --> {clock(b)}\n{text}\n" for n, (a, b, text) in enumerate(captions, 1))
     (MEDIA / "demo-captions.srt").write_text(srt, encoding="utf-8")
     (WORK / "captions.srt").write_text(srt, encoding="utf-8")
@@ -86,6 +93,11 @@ def main() -> None:
     for step in (1, 2):
         extra = ("-an", "-f", "null", "-") if step == 1 else ("-c:a", "aac", "-b:a", "96k", MEDIA / "demo-small.mp4")
         ffmpeg(*video, "-b:v", f"{room}k", "-maxrate", f"{room * 2}k", "-bufsize", f"{room * 4}k", "-preset", "slow", "-pass", step, *extra)
+    # A silent preview: the investigation as it happens, then the four boxes.
+    starts = {text: begins for begins, _, text in captions}
+    live, proof = starts[split(scenes()["notice"][0])[0]] - 0.5, starts[split(scenes()["proof"][0])[0]] + 0.5
+    ffmpeg("-ss", f"{live:.2f}", "-t", 6.5, "-i", MEDIA / "demo.mp4", "-ss", f"{proof:.2f}", "-t", 7.5, "-i", MEDIA / "demo.mp4", "-filter_complex",
+           "[0:v][1:v]concat=n=2,fps=8,scale=1100:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=none", "-an", MEDIA / "demo-preview.gif")
     print(f"{int(at // 60)}:{at % 60:04.1f}", *[f"{p.name} {p.stat().st_size / 1e6:.1f} MB" for p in sorted(MEDIA.glob("demo*"))], sep="  ")
 
 

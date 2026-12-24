@@ -22,15 +22,16 @@ from scenes import GAP, HERE, WORK, scenes
 
 CLONE, PYTHON, ONLY = Path(sys.argv[1]), sys.argv[2], sys.argv[3:]
 SIZE = {"width": 1920, "height": 980}       # the captions go under the picture, so they never cover it
-MINI, COURIER, SITE = "http://127.0.0.1:8000", "http://127.0.0.1:8001", "http://127.0.0.1:8020"
+MINI = os.getenv("MINI_URL", "http://127.0.0.1:8000")
+COURIER, SITE = "http://127.0.0.1:8001", "http://127.0.0.1:8020"
 SECONDS, TEXT = json.loads((WORK / "seconds.json").read_text()), scenes()
 
 HELPERS = """() => {
   if (window.moveCursor) return;
   const make = (style, text = '') => { const e = document.createElement('div'); e.popover = 'manual'; e.textContent = text;
     Object.assign(e.style, { position: 'fixed', margin: 0, border: 0, inset: 'auto', overflow: 'visible', pointerEvents: 'none' }, style); document.documentElement.append(e); e.showPopover(); return e; };
-  const cursor = make({ width: '34px', height: '34px', borderRadius: '50%', background: 'rgba(255, 196, 0, .55)', boxShadow: '0 0 0 3px #17212b', transition: 'left .55s ease, top .55s ease', left: '960px', top: '900px' });
-  window.moveCursor = (x, y) => { cursor.hidePopover(); cursor.showPopover(); cursor.style.left = x - 17 + 'px'; cursor.style.top = y - 17 + 'px'; };
+  const cursor = make({ width: '34px', height: '34px', borderRadius: '50%', background: 'rgba(255, 196, 0, .55)', boxShadow: '0 0 0 3px #17212b', transition: 'left .55s ease, top .55s ease', left: '960px', top: '900px', opacity: 0 });
+  window.moveCursor = (x, y) => { cursor.hidePopover(); cursor.showPopover(); cursor.style.opacity = 1; cursor.style.left = x - 17 + 'px'; cursor.style.top = y - 17 + 'px'; };
   const badge = make({ left: '50%', top: '14px', transform: 'translateX(-50%)', background: '#ffd968', color: '#17212b', font: '700 30px "Segoe UI", sans-serif', padding: '6px 24px', display: 'none' });
   window.spedUp = (text) => { badge.textContent = text; badge.style.display = text ? 'block' : 'none'; };
   document.body.style.transition = 'transform .8s ease'; document.body.style.transformOrigin = '0 0';
@@ -102,6 +103,8 @@ class Scene:
         await asyncio.sleep(0.7)
         if click:
             await spot.click()
+            await self.page.wait_for_load_state()
+            await self.page.evaluate(HELPERS)           # a click can open another page
             await self.page.evaluate("([x, y]) => moveCursor(x, y)", [x, y])
 
     async def zoom(self, spot, scale: float, wait: float = 0):
@@ -122,10 +125,10 @@ class Scene:
 
     async def stage(self, part: str, inner: str = "", look: str = ""):
         await self.page.goto((HERE / "stage.html").as_uri())
-        await self.page.evaluate("([p, h, c]) => { const e = document.getElementById(p); e.hidden = false; e.innerHTML = h; e.className = c; }", [part, inner, look])
+        await self.page.evaluate("([p, h, c]) => { const e = document.getElementById(p); e.hidden = false; e.innerHTML = h; e.className = c; repaint(); }", [part, inner, look])
 
     async def write(self, text: str, look: str = ""):
-        await self.page.evaluate("([t, c]) => { const s = document.createElement(c === 'b' ? 'b' : 'span'); s.className = c; s.textContent = t; document.getElementById('terminal').append(s); }", [text, look])
+        await self.page.evaluate("([t, c]) => { const s = document.createElement(c === 'b' ? 'b' : 'span'); s.className = c; s.textContent = t; const t2 = document.getElementById('terminal'); t2.append(s); t2.scrollTop = t2.scrollHeight; repaint(); }", [text, look])
 
     async def type(self, command: str):
         await self.write("\n> ")
@@ -141,7 +144,7 @@ class Scene:
         lines = []
         async for line in process.stdout:
             lines.append(line.decode("utf-8", "replace").rstrip())
-            if keep(lines[-1]):
+            if keep(lines[-1]) and not self.page.is_closed():        # a command can last longer than its scene
                 await self.write(lines[-1] + "\n")
         assert await process.wait() == 0, lines[-5:]
         return lines
@@ -178,7 +181,7 @@ async def quiet(command: list[str], **more):
 
 async def first_company(browser):
     """Scenes start, notice, proof, evidence, hook and honesty, in the order in which they happen."""
-    await quiet(compose("down"))
+    await quiet(compose("down", "-v"))          # start without earlier reports
     async with Scene(browser, "start") as s:
         await s.stage("terminal")
         await s.film()
@@ -193,15 +196,15 @@ async def first_company(browser):
         await s.say(1)
     async with Scene(browser, "notice") as s:
         await s.page.goto(f"{MINI}/live")
-        await expect(s.page.get_by_text("No incident", exact=True)).to_be_visible()
+        await expect(s.page.get_by_role("heading", name="No incident")).to_be_visible()
         await s.film()
         found = await s.sped_up(8, newest(MINI, before["incident_id"], over=False))
         await breaking
         first = found["incident_id"]
         await expect(s.page.locator("body")).to_contain_text(first)
         await s.say(0)
-        await s.say(1, s.point(s.page.get_by_role("heading", name="Where it breaks"), 3.2), s.point(s.page.get_by_role("heading", name="Suspects"), 1.5))
-        await s.say(2, s.point(s.page.get_by_role("heading", name="Proof")))
+        await s.say(1, s.point(s.page.get_by_role("heading", name="Where it breaks", exact=True), 3.2), s.point(s.page.get_by_role("heading", name="Suspects", exact=True), 1.5))
+        await s.say(2, s.point(s.page.get_by_role("heading", name="Proof", exact=True)))
         row = await newest(MINI, before["incident_id"])
         assert row["verdict"] == "PROVEN", row
     proof = "section:has(> h2:text-is('Proof'))"
@@ -223,15 +226,16 @@ async def first_company(browser):
         await s.shows("173")
         await s.say(0, s.point(why.get_by_role("button").last, 0.6, click=True))
         await s.page.keyboard.press("Escape")
-        await s.say(1, s.zoom(s.page.locator("section:has(> h2:text('Impact'))"), 2.4), s.point(s.page.get_by_text("Wrongly marked late")))
+        await s.say(1, s.zoom(s.page.locator("section:has(> h2:text('Impact'))"), 2.4), s.point(s.page.locator("section:has(> h2:text('Impact')) tbody tr").first))
         helper = s.page.locator(".assistant")
-        await s.say(2, s.out(), s.zoom(helper, 2), s.point(helper.get_by_text("instruction", exact=False).first, 4))
+        await s.say(2, s.out(), s.zoom(helper, 2), s.point(helper.get_by_text("Instructions found in the data").first, 4))
     async with Scene(browser, "hook") as s:
-        await s.stage("terminal", look="top")
+        await s.stage("terminal")
         await s.film()
         lines = asyncio.ensure_future(s.run(compose("run", "--rm", "platform", "status"), None, lambda line: "Container" not in line))
         await s.say(0)
-        assert all(any(day in line and pct in line for line in await lines) for day, pct in (("2027-01-11", "96.1%"), ("2027-01-12", "87.7%")))
+        printed = await lines
+        assert all(any(day in line and pct in line for line in printed) for day, pct in (("2027-01-11", "96.1%"), ("2027-01-12", "87.7%")))
         await s.shows("Failed jobs: 0")
         await s.say(1)
         await s.stage("card", "<h1>FAULTLINE</h1><p>finds which changes broke a business number, and proves it.</p><p class=small>All companies and data in this video are invented.</p>")
@@ -244,7 +248,7 @@ async def first_company(browser):
         chart = s.page.locator("section:has(> h2:text('by day'))")
         await chart.wait_for()
         await s.film()
-        await s.shows("82.6%"), await s.shows("No known change caused this"), await s.shows("real delay")
+        await s.shows("82.6%"), await s.shows("No known change caused this"), await s.shows("real delay"), await s.shows("297 of 297 late parcels also left their hub")
         await s.say(0, s.zoom(chart, 1.9))
         await s.say(1, s.out(), s.zoom(s.page.locator("section:has(> h2:text-is('What we know'))"), 1.7))
         await s.say(2, s.out(), s.zoom(s.page.locator(".title"), 1.6), s.point(s.page.locator(".verdict").first))
@@ -253,6 +257,7 @@ async def first_company(browser):
 async def second_company(browser):
     """Scenes courier, connector, second and close."""
     env = os.environ | {"LLM_ENABLED": "false"}
+    assert not list((CLONE / "runs").glob("INC-*.json")), "the clone holds earlier reports"
     site = subprocess.Popen([PYTHON, "-m", "demo_courier_site"], cwd=CLONE)
     api = None
     try:
@@ -277,9 +282,8 @@ async def second_company(browser):
         async with Scene(browser, "connector") as s:
             await s.stage("file", f"<h1>{connector}, {len(lines)} lines</h1><div>" + "\n".join(f"<i>{n}</i>{html.escape(line)}" for n, line in enumerate(lines, 1)) + "</div>")
             await s.film()
-            await s.say(0, scroll(s, 4.6), s.stage("terminal", look="top"),
+            await s.say(0, scroll(s, 4.6), s.stage("terminal"),
                         s.run(["git", "diff", "--stat", f"{added}~1", added, "--", "faultline/engine"], None), s.write("(nothing: no line of the engine changed)\n"))
-        before = len(list((CLONE / "runs").glob("INC-*.json")))
         api = subprocess.Popen([PYTHON, "-m", "faultline.api", "--platform", "demo_courier", "--port", "8001"], cwd=CLONE, env=env)
         while True:
             try:
@@ -291,7 +295,7 @@ async def second_company(browser):
             await s.page.goto(f"{COURIER}/live")
             await s.film()
             row = await newest(COURIER)
-            assert row["verdict"] == "PROVEN" and len(row["causes"]) == 2 and before == 0, row
+            assert row["verdict"] == "PROVEN" and len(row["causes"]) == 2, row
             grid = s.page.locator("section:has(> h2:text-is('Proof'))")
             await grid.wait_for()
             await s.shows("85%")

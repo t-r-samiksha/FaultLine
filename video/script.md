@@ -34,7 +34,7 @@ So the verdict is: proven. Fixed rules choose it, not a language model.
 
 ## evidence
 
-Every claim links to its evidence: the exact query, and the result that came back.
+Every claim links to its evidence: what was asked, and what came back.
 
 The impact is counted, not estimated. 173 parcels were marked late, although they were on time.
 
@@ -44,7 +44,7 @@ A language model reads the team's notes and writes the summary, but only after t
 
 What if no change is to blame? Here, a delay at one hub makes the number fall to 82.6%.
 
-FAULTLINE undoes the changes, and the number stays low. The late parcels also left their hub late.
+In the sandbox, without the recent changes, the number is just as low. None of them could touch this data. And all 297 late parcels left their hub late.
 
 So it says: no known change caused this. The delay is real.
 
