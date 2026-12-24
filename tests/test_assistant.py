@@ -181,7 +181,9 @@ def test_waiting_for_the_llm_does_not_hold_up_the_pipeline(merged, tmp_path):
     class Slow(Helpful):
         def send(self, *request):
             with settings.connect() as conn:
-                conn.execute("SET lock_timeout = '1s'")
+                # Longer than the second after which PostgreSQL's own automatic ANALYZE gives way to a lock.
+                # If FAULTLINE held a lock, no time would be long enough, because it waits for this answer.
+                conn.execute("SET lock_timeout = '5s'")
                 conn.execute("LOCK TABLE raw_scans, on_time_daily, ops_notes IN ACCESS EXCLUSIVE MODE")
                 conn.rollback()
             return super().send(*request)
