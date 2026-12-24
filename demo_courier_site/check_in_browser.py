@@ -11,6 +11,13 @@ from playwright.sync_api import sync_playwright
 SITE, OUT, ROOT = "http://127.0.0.1:8020", Path(sys.argv[1]), Path(__file__).parent.parent
 PYTHON = sys.argv[2] if len(sys.argv) > 2 else "python"
 
+
+
+def platform(*command: str) -> None:
+    subprocess.run([PYTHON, "manage_demo_courier.py", *command], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+
+
+platform("setup")
 with sync_playwright() as p:
     browser = p.chromium.launch()
     wide, phone = browser.new_page(viewport={"width": 1920, "height": 1080}), browser.new_page(viewport={"width": 390, "height": 844})
@@ -19,6 +26,7 @@ with sync_playwright() as p:
         page.on("console", lambda m: problems.append(m.text) if m.type == "error" else None)
     wide.goto(f"{SITE}/ops")
     before = wide.locator(".figure b").inner_text()
+    assert not wide.locator(".figure.low").count(), "it must be healthy first"
     wide.screenshot(path=OUT / "courier-ops-healthy.png", full_page=True)
     phone.goto(f"{SITE}/track")
     phone.screenshot(path=OUT / "courier-track-phone.png", full_page=True)
@@ -28,7 +36,7 @@ with sync_playwright() as p:
     wide_track.locator(".route").wait_for()
     number = wide_track.locator("#parcel").input_value()
     print("Tracked:", number, "|", wide_track.locator(".counted").inner_text())
-    subprocess.run([PYTHON, "manage_demo_courier.py", "break", "double_tap"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    platform("break", "double_tap")
     wide.locator(".figure.low").wait_for(timeout=30_000)        # the open page changes by itself
     print("Main number:", before, "->", wide.locator(".figure b").inner_text())
     wide.screenshot(path=OUT / "courier-ops-broken.png", full_page=True)

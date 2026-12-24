@@ -70,15 +70,15 @@ def summary(steps: list[dict]) -> str:
 def trend(days: list[dict], low_today: bool) -> str:
     """A line from 70% to 100%. The scale is written on it, because it does not start at zero."""
     wide, high, low = 1000, 200, 70
-    at = [(40 + n * (wide - 110) / max(len(days) - 1, 1), high - (min(max(float(d["pct"]), low), 100) - low) * high / (100 - low)) for n, d in enumerate(days)]
-    grid = "".join(f'<line x1="40" x2="{wide - 70}" y1="{y}" y2="{y}"/><text x="0" y="{y - 6}">{v}%</text>'
+    at = [(40 + n * (wide - 60) / max(len(days) - 1, 1), high - (min(max(float(d["pct"]), low), 100) - low) * high / (100 - low)) for n, d in enumerate(days)]
+    grid = "".join(f'<line x1="40" x2="{wide}" y1="{y}" y2="{y}"/><text x="0" y="{y - 6}">{v}%</text>'
                    for v in (70, 80, 90, 100) for y in [high - (v - low) * high / (100 - low)])
     x, y = at[-1]
     marks = "".join(f'<text x="{at[n][0]}" y="{high + 26}" text-anchor="{"start" if n == 0 else "end"}">{days[n]["day"].day} {days[n]["day"]:%b}</text>'
                     for n in sorted({0, len(days) - 1}))
     return f"""<svg class="trend" viewBox="0 -12 {wide} {high + 44}" role="img" aria-label="First visit deliveries by day, now {days[-1]["pct"]}%">
 <g class="grid">{grid}{marks}</g><polyline points="{" ".join(f"{a:.1f},{b:.1f}" for a, b in at)}"/>
-<circle{" class=low" if low_today else ""} cx="{x:.1f}" cy="{y:.1f}" r="7"/><text class="now" x="{x + 12:.1f}" y="{y + 6:.1f}">{days[-1]["pct"]}%</text></svg>"""
+<circle{" class=low" if low_today else ""} cx="{x:.1f}" cy="{y:.1f}" r="7"/><text class="now" text-anchor="end" x="{x + 8:.1f}" y="{y + 38 if low_today else y - 18:.1f}">{days[-1]["pct"]}%</text></svg>"""
 
 
 # --- /track ---
