@@ -23,6 +23,7 @@ If the code and the design disagree, stop and ask. Do not quietly change either 
 ## Folders
 
 - `mini_fedex/`: the platform we break. Synthetic data, SQL pipeline, database.
+- `demo_courier/`: a second platform, on its own database (port 5436). Control it with `manage_demo_courier.py`.
 - `injector/`: breaks the platform and saves the true answer.
 - `faultline/`: the investigator. New work goes here.
 - `tests/`: checks for each step.
@@ -34,10 +35,10 @@ If the code and the design disagree, stop and ask. Do not quietly change either 
 - Healthy data: `python manage.py setup`
 - Break it: `python manage.py break station_merge` (also `merge_only`, `cleanup_only`, `hub_storm`, `fast_clock`, `revoked_permission`, `wrong_timezone`, `renamed_column`, `resent_batch`, `resend_only`, `newest_only`, `new_scan_code`, `earlier_promise`, `same_sum`)
 - Show the number: `python manage.py status`
-- Investigate: `python -m faultline.investigate` (saves to `runs/`)
+- Investigate: `python -m faultline.investigate` (saves to `runs/`). Add `--platform demo_courier` for the second platform, also for the API
 - Start the API and watcher: `python -m faultline.api` (port 8000, this computer only)
 - Page: `npm --prefix web run dev` (port 5173), tests `npm --prefix web test`
-- Benchmark: `python -m bench.run`, then `python -m bench.report results-seed-1.json`
+- Benchmark: `python -m bench.run`, then `python -m bench.report results-mini_fedex-seed-1.json results-demo_courier-seed-1.json`
 - Tests, which reset the data: `python -m pytest`. Stop the API first
 
 Use the `.venv` virtual environment. Expected on-time for 2027-01-12: 96.4% healthy, 87.7% after `station_merge`.

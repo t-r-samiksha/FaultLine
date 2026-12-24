@@ -183,6 +183,7 @@ export interface IncidentRow {
 
 export interface Report {
   incident_id: string;
+  platform?: string | null; // absent in older saved runs
   status?: string; // only from the API
   report?: { written_by: "llm" | "template"; sentences: Claim[] } | null;
   assistant?: Assistant | null;

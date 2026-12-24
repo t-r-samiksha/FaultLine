@@ -6,26 +6,29 @@
 
     python -m bench.run                 all faults, seed 1. It resets the Mini FedEx data. Needs LLM_API_KEY for llm_alone
     python -m bench.run --seed 2 --faults station_merge same_sum
+    python -m bench.run --platform demo_courier
 
-Each result is saved in bench/results-seed-N.json as soon as it is known, and a fault that is already there is skipped.
+Each result is saved in bench/results-PLATFORM-seed-N.json as soon as it is known, and a fault that is already there is skipped.
 WE WROTE THESE FAULTS OURSELVES, together with FAULTLINE. So this shows what each part adds, not how well it does elsewhere.
 """
 import argparse
 import difflib
 import json
 import time
+from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Callable, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from faultline.connectors.mini_fedex import MiniFedexConnector
+from demo_courier import generate as courier_data, pipeline as courier_pipeline, settings as courier
+from faultline.connectors import CONNECTORS
 from faultline.env import load_env
 from faultline.investigate import investigate
 from faultline.llm.client import LLMClient
 from faultline.security.masking import mask
-from injector import faults
+from injector import demo_courier_faults, faults
 from mini_fedex import generate, pipeline, settings
 
 HERE = Path(__file__).parent
@@ -71,21 +74,51 @@ def load(fault: str, seed: int) -> dict:
     return json.loads((faults.ANSWERS / "latest.json").read_text(encoding="utf-8"))
 
 
+def load_courier(fault: str, seed: int) -> dict:
+    with courier.connect() as conn:
+        courier_data.generate(conn, seed)
+        demo_courier_faults.inject(conn, fault, seed)
+        courier_pipeline.run(conn)
+    return {"finding": None} | json.loads(demo_courier_faults.ANSWER.read_text(encoding="utf-8"))
+
+
+@dataclass
+class Platform:
+    load: Callable[[str, int], dict]
+    faults: list[str]
+    old_sql: str                # (step, name of the version, SQL), oldest version first
+
+
+PLATFORMS = {
+    "mini_fedex": Platform(load, sorted(faults.FAULTS), "SELECT model, 'v' || version, sql_text FROM deployed_models ORDER BY model, version"),
+    "demo_courier": Platform(load_courier, sorted(demo_courier_faults.FAULTS), "SELECT step, build, body FROM sql_library ORDER BY step, live_from"),
+}
+
+
+def sql_edits(versions: list[tuple]) -> dict:
+    """The changed lines of every version of every step, compared with the version before it."""
+    edits = {}
+    for (step, _, old), (same, name, new) in zip(versions, versions[1:]):
+        if step == same:
+            edits[f"{step} {name}"] = [line for line in difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=0)
+                                       if not line.startswith(("---", "+++", "@@"))]
+    return edits
+
+
 def evidence_for_llm(run) -> str:
     """What FAULTLINE knew before it re-ran anything: numbers, broken step, groups, jobs, changes, SQL edits and notes."""
     day = run.detection.day
-    with MiniFedexConnector() as c:
+    platform = run.platform or "mini_fedex"
+    with CONNECTORS[platform]() as c:
         start = pipeline.settings.day_start(day)
         changes = c.changes(start - timedelta(days=7), start + timedelta(days=2)).result
-        code = {(m, v): text for m, v, text in c.conn.execute("SELECT model, version, sql_text FROM deployed_models")}
+        edits = sql_edits(c.conn.execute(PLATFORMS[platform].old_sql).fetchall())
         groups = [g for g in c.affected_groups(run.detection.metric, [day - timedelta(days=7), day]).result]
         history = [c.metric_history(m, 9).result for m in c.watched_metrics(run.detection.metric)]
         published = [r for r in c.published_history(run.detection.metric, 9).result]
         jobs = c.job_runs(start, start + timedelta(days=2)).result
-        notes = c.notes(start - timedelta(days=7), start + timedelta(days=2)).result
+        notes = c.notes(start - timedelta(days=7), start + timedelta(days=2)).result if hasattr(c, "notes") else []
         checks, _ = c.domain_checks(run.detection.metric, [day - timedelta(days=7), day], None, None)
-    edits = {f"{m} v{v}": [line for line in difflib.unified_diff(code[m, v - 1].splitlines(), text.splitlines(), lineterm="", n=0)
-                           if not line.startswith(("---", "+++", "@@"))] for (m, v), text in code.items() if (m, v - 1) in code}
     where = run.location
     data = {
         "numbers": {m: [[r["day"], r["value"]] for r in rows] for m, rows in zip([run.detection.metric] + [w.metric for w in run.watched], history)},
@@ -145,13 +178,14 @@ def llm_part(run) -> dict | None:
             "report": {"by": run.report.written_by, "sentences": [s.text for s in run.report.sentences], "facts": [c.text for c in run.verdict.causal_chain]}}
 
 
-def one(fault: str, seed: int, folder: Path) -> dict:
-    truth, row = load(fault, seed), {"fault": fault, "seed": seed}
+def one(fault: str, seed: int, folder: Path, platform: str = "mini_fedex") -> dict:
+    truth, row = PLATFORMS[platform].load(fault, seed), {"platform": platform, "fault": fault, "seed": seed}
+    chosen = CONNECTORS[platform]
     row["truth"] = {k: truth[k] for k in ("incident", "causes", "finding", "verdict")}
     for method, options in (("faultline", {"llm": LLMClient.from_env()}), ("without_replay", {"sandbox_url": NO_SANDBOX})):
         began = time.monotonic()
-        with MiniFedexConnector() as connector:
-            run = investigate(connector, MiniFedexConnector.main_metric, folder=folder, **options)
+        with chosen() as connector:
+            run = investigate(connector, chosen.main_metric, folder=folder, **options)
         waited = run.assistant.waited_seconds if run.assistant else 0
         row[method] = said(run) | {"seconds": round(time.monotonic() - began - waited, 1), "incident_id": run.incident_id}
         if method == "faultline":
@@ -175,17 +209,18 @@ def table(rows: list[dict]) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--seed", type=int, default=1)
-    parser.add_argument("--faults", nargs="*", default=sorted(faults.FAULTS))
+    parser.add_argument("--platform", choices=list(PLATFORMS), default="mini_fedex")
+    parser.add_argument("--faults", nargs="*")
     parser.add_argument("--no-llm", action="store_true")
     args = parser.parse_args()
     if not args.no_llm:
         load_env()
-    path = HERE / f"results-seed-{args.seed}.json"
+    path = HERE / f"results-{args.platform}-seed-{args.seed}.json"
     rows = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
-    for fault in args.faults:
+    for fault in args.faults or PLATFORMS[args.platform].faults:
         if any(row["fault"] == fault for row in rows):
             continue
-        rows.append(one(fault, args.seed, HERE / "runs"))
+        rows.append(one(fault, args.seed, HERE / "runs" / args.platform, args.platform))
         path.write_text(json.dumps(rows, indent=1, ensure_ascii=False), encoding="utf-8")
         print(fault, {m: rows[-1][m]["grade"] for m in METHODS}, flush=True)
     print("\n" + table(rows))

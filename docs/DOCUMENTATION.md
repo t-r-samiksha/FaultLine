@@ -385,7 +385,7 @@ Each function that reads the platform returns a `Fact`: the source, the exact re
 | `notes(since, until)` | The team's notes, for the LLM layer (section 12) |
 | `release()` | Ends the snapshot and its locks before the LLM is asked, so the pipeline can run |
 
-The exact list is in `faultline/connectors/base.py`. `lineage` can include old versions of the SQL, because an old version may need a table the new one no longer uses. If a query cannot run, for example because a column was renamed, the answer is an empty "not available" fact and the investigation continues. `copy_table` refuses to copy a table when it cannot tell which column holds the tracking numbers.
+The exact list is in `faultline/connectors/base.py`. `postgres.py` holds what connectors to PostgreSQL platforms share, and `docs/INTEGRATION.md` explains how to add a platform. `lineage` can include old versions of the SQL, because an old version may need a table the new one no longer uses. If a query cannot run, for example because a column was renamed, the answer is an empty "not available" fact and the investigation continues. `copy_table` refuses to copy a table when it cannot tell which column holds the tracking numbers.
 
 ---
 
@@ -1282,7 +1282,7 @@ Values in the examples below show the format. The station-merge numbers come fro
 
 ```json
 {
-  "status": "ok", "platform": "ok", "platform_access": "read_only", "sandbox": "ok", "watcher": "ok",
+  "status": "ok", "platform": "ok", "platform_name": "mini_fedex", "platform_access": "read_only", "sandbox": "ok", "watcher": "ok",
   "storage": "files", "llm": "off", "investigating": "INC-0007", "queued": 0
 }
 ```
@@ -1922,6 +1922,8 @@ All are optional. FAULTLINE's commands read `LLM_*` and `MONITOR_TOKEN` from a f
 | `LLM_ENABLED` | `false` turns the LLM off although there is a key | On if there is a key |
 | `LLM_EFFORT` | How long the model thinks | `low` for Groq |
 | `LLM_TIMEOUT_SECONDS` | For one call, from 1 to 120 | `30` |
+| `PLATFORM` | The platform the API watches: `mini_fedex` or `demo_courier` | `mini_fedex` |
+| `COURIER_DB_URL` | Read-only login of Demo Courier | The local database |
 | `MONITOR_TOKEN` | Token for `POST /signals`. Without it, alerts are refused and the watcher still works | None |
 
 Never commit `.env`.

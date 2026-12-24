@@ -1,6 +1,6 @@
 # Models, tools and services we used
 
-**Nothing was paid for.** The numbers come from the saved benchmark in `bench/results-seed-1.json` and from `docs/traces/`.
+**Nothing was paid for.** The numbers come from the saved benchmark in `bench/results-*.json` and from `docs/traces/`.
 
 ## The model inside FAULTLINE
 

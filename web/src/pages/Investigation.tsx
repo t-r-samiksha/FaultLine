@@ -91,7 +91,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
       <main>
         <div className="title">
           <div>
-            <p className="quiet"><a href={isSaved ? "/saved" : "/"}>{isSaved ? "All saved runs" : "All incidents"}</a>, {report.incident_id}{d && <>, {dayText(d.day)}, <code>{d.metric}</code></>}</p>
+            <p className="quiet"><a href={isSaved ? "/saved" : "/"}>{isSaved ? "All saved runs" : "All incidents"}</a>, {report.incident_id}{d && <>, {dayText(d.day)}, <code>{d.metric}</code></>}{report.platform && <>, platform <code>{report.platform}</code></>}</p>
             <h1>{headline(report)}</h1>
             <ResultLine report={report} />
           </div>

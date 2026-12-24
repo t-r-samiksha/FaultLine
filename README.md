@@ -94,7 +94,17 @@ Every miss, and what the live model did well and badly, is in [docs/RESULTS.md](
 
 ## Connect another system
 
-Everything about a platform is in one file, its connector: how to read its numbers, steps, changes and jobs, and how to undo a change in the sandbox. The engine knows no platform. The list of functions is in [`faultline/connectors/base.py`](faultline/connectors/base.py), and [`faultline/connectors/mini_fedex.py`](faultline/connectors/mini_fedex.py) is a complete example.
+Everything about a platform is in one file, its connector: how to read its numbers, steps, changes and jobs, and how to undo a change in the sandbox. The engine knows no platform.
+
+We tried this with a second invented company, **Demo Courier**. Its connector has 266 lines, and no line of the engine changed. [docs/INTEGRATION.md](docs/INTEGRATION.md) has the steps, what was hard, and what that connector cannot do.
+
+```
+docker compose -f demo_courier/docker-compose.yml up -d --wait
+python manage_demo_courier.py break double_tap
+python -m faultline.investigate --platform demo_courier
+```
+
+This needs the [development setup](#develop).
 
 It must be a platform whose steps are SQL that PostgreSQL can run, and which keeps the earlier versions of its SQL and settings. Without those, nothing can be undone.
 
@@ -160,6 +170,7 @@ npm --prefix web install && npm --prefix web run dev      (page, port 5173)
 | --- | --- |
 | [docs/RESULTS.md](docs/RESULTS.md) | The benchmark, with every miss |
 | [docs/traces/](docs/traces/README.md) | The full reasoning trace of every incident |
+| [docs/INTEGRATION.md](docs/INTEGRATION.md) | How to connect another system |
 | [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) | The whole design |
 | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | A five-minute live demo |
 | [USAGE.md](USAGE.md) | Models, prompts, tokens, cost and outside services |

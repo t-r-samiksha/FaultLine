@@ -221,11 +221,11 @@ WHERE b.visit_on = ANY(%s) AND g.value IS NOT NULL GROUP BY 1, 2, 3 ORDER BY 1, 
             rule, starts_at = change["rule"]
             return Undo(f"Use {before} instead of {after} for {rule}", "rule_history",
                         "UPDATE rule_history SET value = %s WHERE rule = %s AND starts_at = %s", params=(before, rule, starts_at)), "", None
-        if change["layer"] != "code" or not change.get("build_number"):
+        if change["layer"] != "code":
             return None, "This kind of change cannot be undone in the sandbox", None
         step, code = change["target"], dict(self.conn.execute(
             "SELECT build, body FROM sql_library WHERE step = %s AND build IN (%s, %s)", (change["target"], before, after)).fetchall())
-        if before not in code:
+        if before not in code or not change.get("build_number"):
             return None, f"The earlier build {before} of {step} is no longer stored", None
         for build, body in sorted(code.items()):
             if self.uses_current_time(body):

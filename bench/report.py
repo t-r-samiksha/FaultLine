@@ -1,6 +1,6 @@
 """Write the tables in docs/RESULTS.md and USAGE.md from the saved results, so that no number is typed by hand.
 
-    python -m bench.report results-seed-1.json
+    python -m bench.report results-mini_fedex-seed-1.json results-demo_courier-seed-1.json
 """
 import json
 import re
@@ -59,7 +59,7 @@ def live(rows: list[dict]) -> str:
 
 def usage(rows: list[dict]) -> str:
     """Tool calls and replay runs come from the saved report of each full run."""
-    totals = [json.loads((HERE / r.get("folder", "runs") / f"{r['faultline']['incident_id']}.json").read_text(encoding="utf-8"))["trace"]["totals"]
+    totals = [json.loads((HERE / "runs" / r["platform"] / f"{r['faultline']['incident_id']}.json").read_text(encoding="utf-8"))["trace"]["totals"]
               for r in rows]
     alone = [r["llm_alone"] for r in rows if "outcomes" in r["llm_alone"]]
     tokens_in, tokens_out = sum(t["tokens_in"] for t in totals), sum(t["tokens_out"] for t in totals)
@@ -84,7 +84,9 @@ def fill(page: Path, parts: dict[str, str]) -> None:
 
 def main() -> None:
     rows = [row for name in sys.argv[1:] for row in json.loads((HERE / name).read_text(encoding="utf-8"))]
-    fill(PAGE, {"summary": summary(rows), "table": table(rows), "misses": misses(rows), "live": live(rows)})
+    ours, second = [[r for r in rows if r["platform"] == name] for name in ("mini_fedex", "demo_courier")]
+    fill(PAGE, {"summary": summary(ours), "table": table(ours), "misses": misses(ours),
+                "courier summary": summary(second), "courier table": table(second), "courier misses": misses(second), "live": live(rows)})
     fill(HERE.parent / "USAGE.md", {"usage": usage(rows)})
 
 

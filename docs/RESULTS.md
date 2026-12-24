@@ -70,7 +70,27 @@ The tables are made by `python -m bench.report` from the files in `bench/`. No n
 - `revoked_permission` is SUPPORTED and not PROVEN, because the sandbox does not copy permissions. That is the answer we expect.
 - One run for each fault. A model can answer differently another time. FAULTLINE's verdict uses no model.
 
+## The second platform: Demo Courier
+
+A second invented company with other tables, other words and another main number. FAULTLINE reads it through its own connector, and **no line of the engine was changed for it**. [INTEGRATION.md](INTEGRATION.md) tells how that went.
+
+<!-- courier summary -->
+<!-- end -->
+
+<!-- courier table -->
+<!-- end -->
+
+### Every miss
+
+<!-- courier misses -->
+<!-- end -->
+
+`tests/test_demo_connector.py` repeats every fault, and a healthy day, with two sets of data, and checks that the platform's data is the same before and after.
+
 ## The live model inside FAULTLINE
+
+Both platforms together:
+
 
 <!-- live -->
 | Measured | Result |
