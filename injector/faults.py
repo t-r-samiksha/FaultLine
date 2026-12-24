@@ -1,0 +1,213 @@
+"""Break Mini FedEx on purpose.
+
+FAULTLINE must never import this folder or read injector/answers.
+"""
+import json
+import random
+from datetime import timedelta
+from pathlib import Path
+
+from psycopg import sql
+
+from mini_fedex import generate, pipeline, settings
+
+ANSWERS = Path(__file__).parent / "answers"
+
+HARMLESS = [
+    ("infra", "pipeline runner", "Worker memory raised from 2 GB to 4 GB"),
+    ("code", "dashboard", "On-time chart label renamed"),
+    ("config", "pipeline runner", "Retry limit changed from 2 to 3"),
+    ("permission", "reporting account", "Service account key rotated"),
+    ("infra", "backup job", "Nightly backup moved to 03:00"),
+    ("config", "alerting", "Alert email address updated"),
+]
+
+
+def _log(conn, change_id, layer, target, summary, at, before=None, after=None) -> None:
+    conn.execute("INSERT INTO change_log VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                 (change_id, layer, target, summary, before, after, at))
+
+
+# Each fault gets the connection, an ID for its change-log entry and a random picker.
+# It returns the name of the change to blame (None if there is none) and the place it chose.
+# Bad source data that nobody logged is named after the data itself.
+
+def merge_stations(conn, change_id: str, pick: random.Random) -> tuple:
+    """S07 and S08 become S70. Harmless while the pipeline still looks up old codes."""
+    at = settings.day_start(settings.TODAY)
+    conn.execute("INSERT INTO stations VALUES ('S70', 'station', 'America/Chicago')")
+    conn.execute("INSERT INTO station_alias VALUES ('S70', 'S07')")
+    conn.execute("UPDATE raw_scans SET station_code = 'S70' "
+                 "WHERE station_code IN ('S07', 'S08') AND event_at >= %s", (at,))
+    _log(conn, change_id, "network", "raw_scans.station_code",
+         "Stations S07 and S08 merged; scans now use S70", at, "S07,S08", "S70")
+    return change_id, "S70"
+
+
+def clean_up_sql(conn, change_id: str, pick: random.Random) -> tuple:
+    """Remove the old-code lookup. Harmless while no station has a new code."""
+    at = settings.day_start(settings.TODAY) + timedelta(minutes=70)
+    good = (settings.MODELS_DIR / "fct_on_time.sql").read_text(encoding="utf-8")
+    bad = good.replace("LEFT JOIN station_alias a    ON a.new_code = j.station_code\n", "")
+    bad = bad.replace("COALESCE(a.old_code, j.station_code)", "j.station_code")
+    if "station_alias" in bad or "a.old_code" in bad:
+        raise RuntimeError("fct_on_time.sql changed; update clean_up_sql to match")
+    version = pipeline.deploy(conn, "fct_on_time", bad, at)
+    _log(conn, change_id, "code", "fct_on_time", "Simplified the on-time model",
+         at, f"v{version - 1}", f"v{version}")
+    return change_id, None
+
+
+def hub_storm(conn, change_id: str, pick: random.Random) -> tuple:
+    """A real delay: every parcel from one hub runs 90 minutes late today."""
+    hub = pick.choice(["MEM", "IND"])
+    conn.execute("UPDATE raw_scans r SET event_at = event_at + interval '90 minutes', "
+                 "received_at = received_at + interval '90 minutes' FROM shipments s "
+                 "WHERE s.tracking_no = r.tracking_no AND s.promise_date = %s AND s.origin_hub = %s",
+                 (settings.TODAY, hub))
+    return None, hub
+
+
+def fast_clock(conn, change_id: str, pick: random.Random) -> tuple:
+    """One station's scanner clock is 90 minutes fast. The server time is right, and nobody logs it."""
+    station = pick.choice(generate.STATIONS)
+    conn.execute("UPDATE raw_scans r SET event_at = event_at + interval '90 minutes' FROM shipments s "
+                 "WHERE s.tracking_no = r.tracking_no AND s.promise_date = %s AND r.station_code = %s",
+                 (settings.TODAY, station))
+    return None, station
+
+
+def revoke_permission(conn, change_id: str, pick: random.Random) -> tuple:
+    """The job account may no longer read one table, so today's run fails."""
+    run_yesterday(conn)
+    table = pick.choice(["delivery_promise", "station_alias", "stations", "shipments"])
+    account = pipeline.JOB_ACCOUNT
+    conn.execute(sql.SQL("REVOKE SELECT ON {} FROM {}").format(sql.Identifier(table), sql.Identifier(account)))
+    _log(conn, change_id, "permission", table, f"Read access to {table} removed from {account}",
+         settings.day_start(settings.TODAY) + timedelta(minutes=pick.randint(840, 1320)),
+         f"{account}: read", f"{account}: none")
+    return change_id, table
+
+
+def wrong_timezone(conn, change_id: str, pick: random.Random) -> tuple:
+    """One station gets the wrong timezone from today on, so its deliveries look later than they were."""
+    station, zone = pick.choice(generate.STATIONS), pick.choice(["America/New_York", "UTC"])
+    at = settings.day_start(settings.TODAY) + timedelta(hours=5)
+    pipeline.change_setting(conn, "stations", station, "timezone", zone, at)
+    _log(conn, change_id, "config", f"stations.{station}.timezone", f"Timezone of station {station} updated",
+         at, "America/Chicago", zone)
+    return change_id, station
+
+
+def rename_column(conn, change_id: str, pick: random.Random) -> tuple:
+    """A source column gets a new name. The SQL still uses the old one, so today's run fails."""
+    run_yesterday(conn)
+    table, old, new = pick.choice([
+        ("raw_scans", "event_at", "scanned_at"), ("raw_scans", "event_type", "scan_type"),
+        ("raw_scans", "received_at", "ingested_at"), ("shipments", "service", "service_type"),
+        ("shipments", "promise_date", "due_date")])
+    conn.execute(sql.SQL("ALTER TABLE {} RENAME COLUMN {} TO {}").format(*map(sql.Identifier, (table, old, new))))
+    _log(conn, change_id, "schema", table, f"Column renamed in {table}",
+         settings.day_start(settings.TODAY) + timedelta(minutes=pick.randint(840, 1320)), old, new)
+    return change_id, f"{table}.{old}"
+
+
+def resend_batch(conn, change_id: str, pick: random.Random) -> tuple:
+    """One station's batch arrives again in the evening, with times 90 minutes late. Nobody logs it.
+
+    Harmless while the pipeline keeps the first copy of each scan."""
+    station = pick.choice(generate.STATIONS)
+    batch = f"{settings.TODAY:%Y%m%d}-{station}"
+    conn.execute("INSERT INTO raw_scans SELECT (SELECT max(scan_id) FROM raw_scans) + row_number() OVER (), "
+                 "tracking_no, station_code, event_type, event_at + interval '90 minutes', %s, batch_id "
+                 "FROM raw_scans WHERE batch_id = %s",
+                 (settings.day_start(settings.TODAY) + timedelta(hours=21), batch))
+    return f"batch {batch}", station
+
+
+def keep_newest_copy(conn, change_id: str, pick: random.Random) -> tuple:
+    """The SQL keeps the newest copy of each scan, not the first. Harmless while there is only one copy."""
+    at = settings.day_start(settings.TODAY) + timedelta(hours=2)
+    good = (settings.MODELS_DIR / "stg_scans.sql").read_text(encoding="utf-8")
+    order = "ORDER BY tracking_no, event_type, received_at"
+    if order not in good:
+        raise RuntimeError("stg_scans.sql changed; update keep_newest_copy to match")
+    version = pipeline.deploy(conn, "stg_scans", good.replace(order, order + " DESC"), at)
+    _log(conn, change_id, "code", "stg_scans", "Keep the most recent copy of each scan",
+         at, f"v{version - 1}", f"v{version}")
+    return change_id, None
+
+
+def new_scan_code(conn, change_id: str, pick: random.Random) -> tuple:
+    """One station sends a new code instead of DELIVERED. Its parcels disappear from the number."""
+    station, code = pick.choice(generate.STATIONS), pick.choice(["DLV", "POD", "DELIVERED_OK"])
+    conn.execute("UPDATE raw_scans r SET event_type = %s FROM shipments s WHERE s.tracking_no = r.tracking_no "
+                 "AND s.promise_date = %s AND r.station_code = %s AND r.event_type = 'DELIVERED'",
+                 (code, settings.TODAY, station))
+    return f"raw_scans.event_type = {code}", station
+
+
+def run_yesterday(conn) -> None:
+    """Leave the tables as yesterday's run left them: complete, but without today."""
+    yesterday, today = settings.TODAY - timedelta(days=1), settings.TODAY
+    pipeline.run(conn, yesterday)
+    conn.execute("DELETE FROM stg_scans WHERE tracking_no IN "
+                 "(SELECT tracking_no FROM shipments WHERE promise_date = %s)", (today,))
+    for model in settings.MODEL_ORDER:
+        if model != "stg_scans":
+            conn.execute(sql.SQL("DELETE FROM {} WHERE promise_date = %s").format(sql.Identifier(model)), (today,))
+        conn.execute(sql.SQL("UPDATE job_runs SET rows_out = (SELECT count(*) FROM {}) WHERE job = %s")
+                     .format(sql.Identifier(model)), (model,))
+
+
+FAULTS = {
+    "station_merge": [merge_stations, clean_up_sql],   # the real incident: both changes
+    "merge_only": [merge_stations],                    # harmless alone
+    "cleanup_only": [clean_up_sql],                    # harmless alone
+    "hub_storm": [hub_storm],                          # a real delay, not a data fault
+    "fast_clock": [fast_clock],                        # bad data that nobody logged
+    "revoked_permission": [revoke_permission],         # a job fails, so today has no number
+    "wrong_timezone": [wrong_timezone],                # one setting
+    "renamed_column": [rename_column],                 # a job fails, so today has no number
+    "resent_batch": [resend_batch, keep_newest_copy],  # breaks only together
+    "resend_only": [resend_batch],                     # harmless alone
+    "newest_only": [keep_newest_copy],                 # harmless alone
+    "new_scan_code": [new_scan_code],                  # parcels disappear, the percentage looks normal
+}
+
+# What a good investigator should say. A fault that is not listed here is harmless.
+EXPECTED = {
+    "station_merge": ("PROVEN", None),
+    "hub_storm": ("NOT_CAUSED_BY_KNOWN_CHANGE", "real delay"),
+    "fast_clock": ("NOT_CAUSED_BY_KNOWN_CHANGE", "bad source data"),
+    "revoked_permission": ("SUPPORTED", None),
+    "wrong_timezone": ("PROVEN", None),
+    "renamed_column": ("PROVEN", None),
+    "resent_batch": ("PROVEN", None),
+    "new_scan_code": ("PROVEN", None),
+}
+
+
+def inject(conn, name: str, seed: int = 1) -> None:
+    """Apply a fault, hide it among harmless changes and save the answer."""
+    rng = random.Random(seed)
+    pick = random.Random(f"place-{seed}")      # separate, so change IDs do not depend on it
+    steps = FAULTS[name] + HARMLESS
+    ids = [f"CHG-{n:03d}" for n in rng.sample(range(100, 1000), len(steps))]
+    causes, places = [], []
+    for change_id, step in zip(ids, steps):
+        if callable(step):
+            cause, place = step(conn, change_id, pick)
+            causes += [cause] if cause else []
+            places += [place] if place else []
+        else:
+            at = settings.day_start(settings.TODAY) + timedelta(minutes=rng.randint(-600, 300))
+            _log(conn, change_id, *step, at)
+
+    is_incident = name in EXPECTED
+    verdict, finding = EXPECTED.get(name, (None, None))
+    ANSWERS.mkdir(exist_ok=True)
+    answer = {"fault": name, "seed": seed, "incident": is_incident,
+              "causes": sorted(causes) if is_incident else [],
+              "verdict": verdict, "finding": finding, "places": places}
+    (ANSWERS / "latest.json").write_text(json.dumps(answer, indent=2), encoding="utf-8")

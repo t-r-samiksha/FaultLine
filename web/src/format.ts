@@ -1,0 +1,52 @@
+// Small helpers that turn report values into readable words. They never invent a value.
+import type { ReplayRun, Suspect, VerdictType } from "./types";
+
+export const NOT_AVAILABLE = "not available";
+
+/** 87.7 becomes "87.7%" when the metric's own name says it is a percentage. */
+export function metricValue(value: number | null | undefined, metric: string): string {
+  if (value === null || value === undefined) return NOT_AVAILABLE;
+  return metric.endsWith("_pct") ? `${value}%` : String(value);
+}
+
+/** "on_time_pct" becomes "On time". */
+export function metricName(metric: string): string {
+  const words = metric.replace(/_pct$/, "").replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+export function dayText(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+  });
+}
+
+export function timeText(time: string): string {
+  const text = new Date(time).toLocaleString("en-GB", {
+    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC",
+  });
+  return `${text} UTC`;
+}
+
+export const VERDICT_WORDS: Record<VerdictType, string> = {
+  PROVEN: "Proven",
+  SUPPORTED: "Supported, not proven",
+  NOT_CAUSED_BY_KNOWN_CHANGE: "No known change caused this",
+  INSUFFICIENT_EVIDENCE: "Not enough evidence",
+};
+
+/** A suspect was tested only if replay ran both with it and without it. */
+export function wasReplayed(suspect: Suspect, runs: ReplayRun[]): boolean {
+  return runs.some((r) => r.changes_on.includes(suspect.suspect_id)) &&
+    runs.some((r) => !r.changes_on.includes(suspect.suspect_id));
+}
+
+export function suspectStatus(suspect: Suspect, runs: ReplayRun[]): string {
+  if (suspect.status === "cleared" && !wasReplayed(suspect, runs)) return "Cleared, not tested";
+  return { cause: "Cause", cleared: "Cleared", dropped: "Dropped", open: "Open" }[suspect.status];
+}
+
+/** The run where exactly these changes were in place, if there was one. */
+export function runWith(changes: string[], runs: ReplayRun[]): ReplayRun | undefined {
+  return runs.find((r) => r.changes_on.length === changes.length && changes.every((c) => r.changes_on.includes(c)));
+}

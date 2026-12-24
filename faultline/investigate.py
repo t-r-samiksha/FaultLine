@@ -1,0 +1,217 @@
+"""Check the latest number. If it looks wrong, find where it goes wrong which changes caused it, and how sure we are.
+
+python -m faultline.investigate
+"""
+import sys
+import time
+from pathlib import Path
+
+from faultline.connectors.base import NotAvailable
+from faultline.connectors.mini_fedex import MiniFedexConnector, PlatformError
+from faultline.engine.checks import read_jobs, run_checks
+from faultline.engine.detect import detect, same_weekdays, severity
+from faultline.engine.evidence import EvidenceLog, UnknownEvidence, reject_unknown_ids
+from faultline.engine.impact import measure_impact
+from faultline.engine.locate import locate, steps_in_order
+from faultline.engine.replay import label_suspects, replay
+from faultline.engine.suspects import list_suspects
+from faultline.engine.trace import TracedConnector
+from faultline.engine.verdict import conclude
+from faultline.formats import DetectionStatus, Investigation, ReplayOutcome
+from faultline.sandbox import SANDBOX_URL, Sandbox, SandboxError, pipeline_with
+
+RUNS = Path(__file__).parent.parent / "runs"
+VERDICT_INPUTS = {"ran", "reproduced_live", "still_bad_with_all_undone", "undone_matches_live", "confirmed_both_ways",
+                  "confirmed_separately", "could_not_undo", "not_ruled_out", "no_live_number"}
+
+
+def investigate(connector, metric: str, folder: Path = RUNS, sandbox_url: str = SANDBOX_URL) -> Investigation:
+    log = EvidenceLog(folder)
+    log.trace.state("detecting")
+    try:
+        run_steps(TracedConnector(connector, log.trace), log, metric, sandbox_url)
+    except Exception as error:
+        log.trace.state("failed", error=f"{type(error).__name__}: {error}")
+        log.save()
+        raise
+    return log.run
+
+
+def run_steps(connector, log, metric: str, sandbox_url: str) -> None:
+    run, results = log.run, {}
+    numbers = [detect(connector, log, name) for name in connector.watched_metrics(metric)]
+    # Investigate the first number that is wrong. The others must be normal before anything counts as fixed.
+    found = next((n for status in (DetectionStatus.INCIDENT, DetectionStatus.UNCERTAIN) for n in numbers
+                  if n.status == status), numbers[0])
+    run.detection, run.watched, metric = found, [n for n in numbers if n is not found], found.metric
+    if found.status == DetectionStatus.NORMAL:
+        log.trace.state("closed_false_alarm")
+    else:
+        log.trace.state("investigating", step="jobs")
+        jobs = read_jobs(connector, log, found)
+        log.trace.state("investigating", step="locate")
+        run.location = locate(connector, log, metric, found.day)
+        if found.status == DetectionStatus.INCIDENT:
+            affected = 100 if found.actual is None else max(
+                abs(n.change) for n in numbers if n.status == DetectionStatus.INCIDENT and n.change is not None)
+            found.severity = severity(affected, run.location.priority_bad)
+            log.trace.rule("severity", affected_pct=affected, priority_bad=run.location.priority_bad, result=found.severity)
+            results = find_cause(connector, log, metric, sandbox_url)
+            if not run.replay.proven:
+                log.trace.state("investigating", step="checks")
+                run.checks = run_checks(connector, log, metric, jobs)
+        log.trace.state("investigating", step="verdict")
+        began = time.monotonic()
+        conclude(run)
+        log.trace.add("rule", "decide_verdict", {
+            "result": run.verdict.verdict, "finding": run.verdict.finding, "cause_ids": run.verdict.cause_ids}
+            | (run.replay.model_dump(include=VERDICT_INPUTS) if run.replay else {}), began)
+        log.trace.state("investigating", step="impact")
+        began = time.monotonic()
+        run.impact = measure_impact(connector, log, results)
+        counted = log.trace.add("rule", "measure_impact", {
+            "available": run.impact.available, "compared_runs": run.impact.compared_runs, "reasons": run.impact.reasons,
+            "groups": {g.name: g.records for g in run.impact.groups}}, began)
+        if run.impact.available:
+            counted.saved_as.append(run.impact.evidence_ids[-1])
+        log.trace.state("verdict_ready")
+    reject_unknown_ids(run)
+    run.complete = True
+    log.save()
+
+
+def find_cause(connector, log, metric: str, sandbox_url: str) -> dict:
+    """List the suspects, copy the inputs to the sandbox and replay. Returns every record's result in each run."""
+    results = {}
+    log.trace.state("investigating", step="suspects")
+    run, day, others = log.run, log.run.detection.day, log.run.watched
+    lineage = connector.lineage(all_versions=True)
+    lineage_id = log.record(lineage)
+    order = steps_in_order(lineage.result, connector.metric_step(metric))
+    inputs = {source for source, step in lineage.result if step in order}
+    run.suspects, undos = list_suspects(connector, log, metric, day, run.location, lineage.result, order)
+    code, metric_sql = connector.code_that_ran(), {
+        d.metric: connector.metric_sql(d.metric) for d in [run.detection] + others}
+
+    clock_steps = [step for step in order if step in code and connector.uses_current_time(code[step])]
+    if run.detection.actual is None and run.detection.failed_error is None:
+        run.replay = no_replay(run, "There is no live number to reproduce", lineage_id)
+        return results
+    if clock_steps:
+        run.replay = no_replay(run, f"Not reliably replayable, because the current time is used by: "
+                               f"{', '.join(clock_steps)}", lineage_id)
+        return results
+    log.trace.state("investigating", step="replay")
+    try:
+        with Sandbox(sandbox_url) as sandbox:
+            began = time.monotonic()
+            copied = sandbox.load(connector, sorted(inputs - set(order)), same_weekdays(day) + [day])
+            copied_id = log.record(copied)
+            log.trace.add("tool_call", "sandbox_load", {"tables": copied.result}, began).saved_as.append(copied_id)
+
+            def run_with(on: set[str]) -> dict:
+                histories, results[frozenset(on)] = sandbox.run(
+                    *pipeline_with(order, code, undos, on), metric_sql, connector.record_results_sql(), day)
+                return histories if others else histories[metric]
+
+            run.replay = replay(run.suspects, run_with, run.detection, log, others)
+            run.replay.evidence_ids = [lineage_id, copied_id]
+    except (SandboxError, NotAvailable) as error:
+        log.trace.add("tool_call", "sandbox", {"error": str(error)})
+        run.replay = no_replay(run, str(error), lineage_id)
+    return results
+
+
+def no_replay(run: Investigation, why: str, evidence_id: str) -> ReplayOutcome:
+    outcome = ReplayOutcome(missing=[f"Replay did not run. {why}"], evidence_ids=[evidence_id])
+    label_suspects(run.suspects, outcome)
+    return outcome
+
+
+def show(run: Investigation) -> None:
+    found, where = run.detection, run.location
+    print(f"\n{run.incident_id}  {found.metric} on {found.day}: {'NO NUMBER' if found.actual is None else found.actual}")
+    if found.actual is None:
+        print(f"  Normal is {found.expected}")
+    elif found.expected is not None:
+        print(f"  Normal is {found.expected}, change {found.change:+}, score {found.score}")
+    print(f"  Result: {found.status.upper()}  {found.severity or ''}  {found.evidence_ids}")
+    for other in run.watched:
+        print(f"  Also checked: {other.metric} {other.actual}, normal is {other.expected}: {other.status.upper()}")
+    if found.jobs:
+        print(f"  Jobs: {found.jobs}")
+    if where:
+        print("\n  Steps")
+        for step in where.steps:
+            mark = {True: "ok ", False: "BAD", None: "?  "}[step.ok]
+            print(f"    {mark} {step.name}  {step.evidence_ids}")
+            for text in [step.finding] if step.finding else []:
+                print(f"          {text}")
+            for text in step.notes:
+                print(f"          note: {text}")
+        print(f"\n  First bad step: {where.first_bad_step or 'unknown'}")
+        for item in where.shared_by_affected:
+            print(f"  Affected records share: {item.field} = {item.value} "
+                  f"({item.bad} of {item.records} bad, explains {item.explains_pct}% of the extra)")
+        if where.priority_bad is not None:
+            print(f"  Bad priority records in that group: {where.priority_bad}")
+        for text in where.missing:
+            print(f"  Missing: {text}")
+    if run.suspects:
+        print("\n  Suspects")
+        for s in run.suspects:
+            print(f"    {s.suspect_id} {s.status.upper():<8}{s.change_ref}  {s.summary}")
+            print(f"           {s.reason}")
+    if run.replay:
+        print("\n  Replay")
+        for r in run.replay.runs:
+            result = {True: "BAD", False: "ok ", None: "?  "}[r.is_bad]
+            print(f"    {r.run_id} {result} {r.metric_value}  on: {', '.join(r.changes_on) or 'nothing'}"
+                  f"  ({r.purpose}, {r.duration_ms} ms)  {r.evidence_id}")
+        print(f"\n  Cause found by replay: {' + '.join(run.replay.cause_ids) or 'none'}")
+        separate = "yes, as separate causes" if run.replay.confirmed_separately else "no"
+        print(f"  Confirmed both ways: {'yes' if run.replay.confirmed_both_ways else separate}")
+        if run.replay.still_bad_with_all_undone:
+            print("  The number is still bad with every replayable change undone")
+    if run.checks:
+        print("\n  Evidence checks")
+        for c in run.checks:
+            if c.result != "unknown":
+                print(f"    {c.result.upper():<11} {c.suspect_id or 'records'}  {c.kind}: {c.text}  {c.evidence_ids}")
+        print(f"    ({sum(c.result == 'unknown' for c in run.checks)} more could not tell)")
+    if run.verdict:
+        print(f"\n  VERDICT: {run.verdict.verdict}" + (f", {run.verdict.finding}" if run.verdict.finding else ""))
+        for claim in run.verdict.causal_chain:
+            print(f"    - {claim.text}  {claim.evidence_ids}")
+        for text in run.verdict.missing:
+            print(f"    Missing: {text}")
+    if run.impact:
+        show_impact(run.impact)
+    totals = run.trace.totals
+    print(f"\n  Trace: {len(run.trace.items)} steps, {totals.tool_calls} tool calls, {totals.replay_runs} of them replay runs")
+    print()
+
+
+def show_impact(impact) -> None:
+    print(f"\n  Impact on {impact.day}  {impact.evidence_ids}")
+    for reason in impact.reasons:
+        print(f"    {reason}")
+    for group in impact.groups:
+        split = ", ".join(f"{count} {priority}" for priority, count in group.by_priority.items())
+        print(f"    {group.records:>5} {group.label}" + (f" ({split})" if split else ""))
+    if impact.available:
+        print(f"    {impact.due:>5} due in total")
+
+
+def main() -> None:
+    try:
+        with MiniFedexConnector() as connector:
+            run = investigate(connector, "on_time_pct")
+    except (PlatformError, UnknownEvidence) as error:
+        sys.exit(str(error))
+    show(run)
+    print(f"  Saved to runs/{run.incident_id}.json\n")
+
+
+if __name__ == "__main__":
+    main()

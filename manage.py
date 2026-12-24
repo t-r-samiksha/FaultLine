@@ -1,0 +1,59 @@
+"""Control Mini FedEx.
+
+python manage.py setup                 create healthy data and run the pipeline
+python manage.py break station_merge   reset, then break it
+python manage.py status                show the dashboard number
+"""
+import argparse
+import sys
+
+import psycopg
+
+from injector import faults
+from mini_fedex import generate, pipeline, settings
+
+
+def show(conn) -> None:
+    print("\nOn-time delivery")
+    for day, parcels, pct, late in pipeline.daily(conn):
+        print(f"  {day}  {pct:5}%  {'#' * int(float(pct) / 2.5):<40}  {late} of {parcels} late")
+    if not conn.execute("SELECT 1 FROM on_time_daily WHERE promise_date = %s", (settings.TODAY,)).fetchone():
+        print(f"  {settings.TODAY}  no number")
+    failed = conn.execute("SELECT job, log_text FROM job_runs WHERE status = 'failed'").fetchall()
+    print(f"  Failed jobs: {len(failed)}")
+    for job, log in failed:
+        print(f"    {job}: {log.splitlines()[-1]}")
+    print()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Control Mini FedEx")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("setup")
+    commands.add_parser("status")
+    breaker = commands.add_parser("break")
+    breaker.add_argument("fault", choices=sorted(faults.FAULTS))
+    breaker.add_argument("--seed", type=int, default=1)
+    args = parser.parse_args()
+
+    try:
+        conn = settings.connect()
+    except psycopg.OperationalError as error:
+        sys.exit(f"Cannot reach the database. Is Docker running? Try: docker compose up -d --wait\n{error}")
+
+    with conn:
+        if args.command in ("setup", "break"):
+            print("Creating healthy data...")
+            generate.generate(conn)
+            pipeline.deploy_all(conn)
+            if args.command == "break":
+                print(f"Injecting: {args.fault}")
+                faults.inject(conn, args.fault, args.seed)
+            pipeline.run(conn)
+        elif conn.execute("SELECT to_regclass('platform.on_time_daily')").fetchone()[0] is None:
+            sys.exit("No data yet. Run: python manage.py setup")
+        show(conn)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,168 @@
+"""Choose the verdict with fixed rules, and explain it with claims that point to evidence. No LLM here."""
+from collections import defaultdict
+
+from faultline.formats import (CheckOutcome, CheckResult, Claim, DetectionStatus, Investigation, ReplayOutcome,
+                               Suspect, SuspectStatus, Verdict, VerdictType)
+
+MIN_CHECKS = 2
+
+
+def decide_verdict(replay: ReplayOutcome, checks: list[CheckResult]) -> tuple[VerdictType, list[str]]:
+    """The first rule that fits wins. Returns the verdict and the changes to blame."""
+    if replay.ran and not replay.reproduced_live:
+        return VerdictType.INSUFFICIENT_EVIDENCE, []
+    if replay.ran and replay.proven:
+        return VerdictType.PROVEN, replay.cause_ids
+    if stayed_bad(replay):
+        hidden = replay.could_not_undo or replay.not_ruled_out
+        if replay.undone_matches_live and not hidden and explanations(checks):
+            return VerdictType.NOT_CAUSED_BY_KNOWN_CHANGE, []
+        return VerdictType.INSUFFICIENT_EVIDENCE, []
+    best = best_supported(replay, checks)
+    if len(best) == 1:
+        return VerdictType.SUPPORTED, best
+    return VerdictType.INSUFFICIENT_EVIDENCE, []
+
+
+def stayed_bad(replay: ReplayOutcome) -> bool:
+    """The sandbox produced a number, and it was still bad with every change undone."""
+    return bool(replay.ran and replay.still_bad_with_all_undone and not replay.no_live_number)
+
+
+def explanations(checks: list[CheckResult]) -> list[CheckResult]:
+    """Checks on the records themselves that explain what happened. The connector lists the most serious first."""
+    return [c for c in checks if c.finding and c.result == CheckOutcome.SUPPORTS]
+
+
+def best_supported(replay: ReplayOutcome, checks: list[CheckResult]) -> list[str]:
+    """Changes with the most kinds of check for them, at least two, and none against. More than one is a tie.
+
+    A change that lost its old version is left out: that missing version is what we would need to know."""
+    agreeing, against = defaultdict(set), set(replay.lost_old_version)
+    for check in checks:
+        if check.suspect_id and check.result == CheckOutcome.SUPPORTS:
+            agreeing[check.suspect_id].add(check.kind)
+        if check.suspect_id and check.result == CheckOutcome.CONTRADICTS:
+            against.add(check.suspect_id)
+    counts = {s: len(kinds) for s, kinds in agreeing.items() if s not in against and len(kinds) >= MIN_CHECKS}
+    return [s for s, count in counts.items() if count == max(counts.values())]
+
+
+def conclude(run: Investigation) -> None:
+    """Decide, then write down why and what is missing."""
+    if run.detection.status == DetectionStatus.UNCERTAIN:
+        run.verdict = Verdict(verdict=VerdictType.INSUFFICIENT_EVIDENCE, causal_chain=what_happened(run),
+                              missing=["Too few past values to tell whether this number is wrong"])
+        return
+    verdict, cause_ids = decide_verdict(run.replay, run.checks)
+    chain, missing, finding = what_happened(run), list(run.replay.missing), None
+    causes = [s for s in run.suspects if s.suspect_id in cause_ids]
+    chain += [Claim(text=f"{s.suspect_id}: {s.summary}", evidence_ids=s.evidence_ids[:1]) for s in causes]
+    runs = [r.evidence_id for r in run.replay.runs]
+
+    if verdict == VerdictType.PROVEN:
+        text = ("The number breaks with this change, and undoing it fixes the number" if len(causes) == 1 else
+                "The number breaks with these changes together, and undoing any one of them fixes it"
+                if run.replay.confirmed_both_ways else
+                "Each cause breaks the number alone, and only undoing all of them fixes it")
+        chain.append(Claim(text=text, evidence_ids=runs))
+        missing = []
+    elif verdict == VerdictType.NOT_CAUSED_BY_KNOWN_CHANGE:
+        clues = explanations(run.checks)
+        chain += why_no_change(run) + [Claim(text=c.text, evidence_ids=c.evidence_ids) for c in clues]
+        finding = clues[0].finding
+    elif stayed_bad(run.replay):
+        found, gaps = what_we_know(run)
+        chain, missing = chain + found, missing + gaps
+    elif verdict == VerdictType.SUPPORTED:
+        for check in run.checks:
+            if check.suspect_id in cause_ids and check.result == CheckOutcome.SUPPORTS:
+                chain.append(Claim(text=f"{check.kind.capitalize()}: {check.text}", evidence_ids=check.evidence_ids))
+        for suspect in causes:
+            suspect.status, suspect.reason = SuspectStatus.CAUSE, "Several checks point to it, but replay did not prove it"
+    else:
+        tied = best_supported(run.replay, run.checks)
+        missing.append(f"The checks point equally to {', '.join(tied)}" if len(tied) > 1
+                       else f"No change is supported by {MIN_CHECKS} independent checks")
+    run.verdict = Verdict(verdict=verdict, finding=finding, cause_ids=cause_ids, causal_chain=chain, missing=missing)
+
+
+def why_no_change(run: Investigation) -> list[Claim]:
+    """The reasons for saying that no known change caused it."""
+    replay, undone = run.replay, run.replay.runs[0].changes_on
+    also = f", and with {', '.join(undone)} undone" if undone else ""
+    chain = [Claim(text=f"The sandbox gives {replay.runs[-1].metric_value} and the live number is {run.detection.actual}, "
+                        f"without any of the untested changes{also}",
+                   evidence_ids=[r.evidence_id for r in replay.runs])]
+    untested = [s for s in run.suspects if not s.replayable]
+    still_open = [s for s in untested if s.status == SuspectStatus.OPEN]
+    if still_open:
+        chain.append(Claim(text=f"{count(still_open, 'This', 'These')} not tested: {names(still_open)}. "
+                                f"The problem appears without {'it' if len(still_open) == 1 else 'them'}", evidence_ids=ids_of(still_open) + [replay.runs[-1].evidence_id]))
+    if untested:
+        targets = sorted({s.target for s in untested})
+        chain.append(Claim(text="No untested change can alter the source data or the calculation, according to the "
+                                f"system inventory and the lineage. They changed: {', '.join(targets)}",
+                           evidence_ids=ids_of(untested) + replay.evidence_ids[:1]))
+    return chain
+
+
+def what_we_know(run: Investigation) -> tuple[list[Claim], list[str]]:
+    """The number stayed bad but the reason is not certain. Say what was found, and what stands in the way."""
+    replay, clues = run.replay, explanations(run.checks)
+    hidden = [s for s in run.suspects if s.suspect_id in set(replay.not_ruled_out + replay.could_not_undo)]
+    doubts = ([f"{len(hidden)} change{'s' if len(hidden) > 1 else ''} to {', '.join(sorted({s.target for s in hidden}))} "
+               f"{'were' if len(hidden) > 1 else 'was'} not ruled out"] if hidden else [])
+    if not replay.undone_matches_live:
+        doubts.append("undoing changes also moved the number")
+    chain = [Claim(text=f"{c.text}, but {' and '.join(doubts)}",
+                   evidence_ids=c.evidence_ids + ids_of(hidden) + ([] if replay.undone_matches_live else
+                                                                   [r.evidence_id for r in replay.runs])) for c in clues]
+    chain += [Claim(text=f"{s.suspect_id} was not tested and could be involved: {s.could_alter_reason}",
+                    evidence_ids=s.evidence_ids + replay.evidence_ids[:1]) for s in hidden]
+    for item in replay.moved:
+        together = " together" if len(item.suspect_ids) > 1 else ""
+        chain.append(Claim(text=f"Undoing {' and '.join(item.suspect_ids)}{together} moved {item.metric} by "
+                                f"{item.after - item.before:+.1f} points, from {item.before} to {item.after}, but did not "
+                                f"fix it. {'They are' if together else 'It is'} not the full cause",
+                           evidence_ids=item.evidence_ids))
+    missing = [f"Not ruled out: {s.suspect_id} {s.change_ref}, {s.summary} (target: {s.target})" for s in hidden]
+    if not replay.undone_matches_live:
+        missing.append("What explains the rest of the change after every known change is undone")
+    if not clues:
+        asked = [c for c in run.checks if c.finding]
+        chain += [Claim(text=f"This does not explain it: {c.text}", evidence_ids=c.evidence_ids) for c in asked]
+        missing.append(f"No check on the records explains what happened. Checked: {', '.join(c.kind for c in asked)}"
+                       if asked else "There is no check on the records that could explain this number")
+    return chain, missing
+
+
+def count(changes: list[Suspect], one: str, many: str) -> str:
+    return f"{one} 1 change was" if len(changes) == 1 else f"{many} {len(changes)} changes were"
+
+
+def names(changes: list[Suspect]) -> str:
+    return ", ".join(s.suspect_id for s in changes)
+
+
+def ids_of(changes: list[Suspect]) -> list[str]:
+    return list(dict.fromkeys(i for s in changes for i in s.evidence_ids))
+
+
+def what_happened(run: Investigation) -> list[Claim]:
+    """The part of the story that is true whatever the cause is."""
+    found, where = run.detection, run.location
+    number = "has no number" if found.actual is None else f"was {found.actual}"
+    chain = [Claim(text=f"{found.metric} {number} on {found.day}; normal is {found.expected}. Jobs: {found.jobs}",
+                   evidence_ids=found.evidence_ids)]
+    for other in run.watched:
+        if other.status == DetectionStatus.INCIDENT and other.actual is not None:
+            chain.append(Claim(text=f"{other.metric} was also wrong: {other.actual}, normally {other.expected}",
+                               evidence_ids=other.evidence_ids))
+    for step in where.steps:
+        if step.name == where.first_bad_step:
+            chain.append(Claim(text=f"It goes wrong at {step.name}. {step.finding}", evidence_ids=step.evidence_ids))
+    for item in where.shared_by_affected[:1]:
+        chain.append(Claim(text=f"{item.bad} of {item.records} records with {item.field} = {item.value} are bad",
+                           evidence_ids=item.evidence_ids))
+    return chain

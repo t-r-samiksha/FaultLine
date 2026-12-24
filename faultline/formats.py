@@ -1,0 +1,257 @@
+"""The shared formats. Every part of FAULTLINE passes these around, so agree on them first."""
+from datetime import date, datetime
+from enum import StrEnum
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+
+class Layer(StrEnum):
+    CODE = "code"
+    CONFIG = "config"
+    SCHEMA = "schema"
+    PERMISSION = "permission"
+    INFRA = "infra"
+    SOURCE = "source"
+    NETWORK = "network"
+
+
+class SuspectStatus(StrEnum):
+    OPEN = "open"
+    DROPPED = "dropped"     # cannot affect the number
+    CLEARED = "cleared"     # tested, not needed for the problem
+    CAUSE = "cause"
+
+
+class VerdictType(StrEnum):
+    PROVEN = "PROVEN"
+    SUPPORTED = "SUPPORTED"
+    NOT_CAUSED_BY_KNOWN_CHANGE = "NOT_CAUSED_BY_KNOWN_CHANGE"
+    INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"
+
+
+class Evidence(BaseModel):
+    """One fact the agent actually retrieved."""
+    evidence_id: str
+    source: str
+    request: str
+    result: Any
+    result_sha256: str
+    retrieved_at: datetime
+
+
+class Suspect(BaseModel):
+    """One recent change that might be the cause."""
+    suspect_id: str
+    change_ref: str             # the ID the platform gave this change
+    summary: str
+    layer: Layer
+    target: str
+    effective_at: datetime
+    before_ref: str | None = None
+    after_ref: str | None = None
+    feeds_metric: bool | None = None    # None when we cannot tell
+    could_alter: bool | None = None     # the source data or the calculation. None is treated as yes
+    could_alter_reason: str | None = None
+    undo: str | None = None             # how the sandbox removes it, in plain words
+    replayable: bool
+    status: SuspectStatus = SuspectStatus.OPEN
+    reason: str | None = None
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class Claim(BaseModel):
+    """One link in the causal chain. It must point to evidence."""
+    text: str
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class CheckOutcome(StrEnum):
+    SUPPORTS = "supports"
+    CONTRADICTS = "contradicts"
+    UNKNOWN = "unknown"
+
+
+class CheckResult(BaseModel):
+    """One evidence check. suspect_id is None when the check is about the records, not a change."""
+    kind: str
+    suspect_id: str | None = None
+    result: CheckOutcome
+    text: str
+    finding: str | None = None      # what it means if it holds, in the connector's words
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class Verdict(BaseModel):
+    verdict: VerdictType
+    finding: str | None = None      # what happened, when no known change is to blame
+    cause_ids: list[str] = []
+    causal_chain: list[Claim] = []
+    missing: list[str] = []
+
+    @model_validator(mode="after")
+    def check_honesty(self):
+        if self.verdict in (VerdictType.PROVEN, VerdictType.SUPPORTED):
+            if not self.cause_ids or not self.causal_chain:
+                raise ValueError("a proven or supported verdict needs a cause and a causal chain")
+        if self.verdict == VerdictType.INSUFFICIENT_EVIDENCE and not self.missing:
+            raise ValueError("say what evidence is missing")
+        return self
+
+
+class DetectionStatus(StrEnum):
+    INCIDENT = "incident"
+    NORMAL = "normal"
+    UNCERTAIN = "uncertain"     # too little history to tell
+
+
+class Detection(BaseModel):
+    """Is the latest number a real incident?"""
+    status: DetectionStatus
+    metric: str
+    day: date
+    actual: float | None        # None when the number is missing or late
+    expected: float | None = None
+    change: float | None = None
+    score: float | None = None
+    severity: str | None = None
+    jobs: str | None = None     # how the pipeline's last run went
+    failed_step: str | None = None      # set when the number is missing and the sandbox could repeat the failure
+    failed_error: str | None = None
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class StepResult(BaseModel):
+    """One pipeline step compared with normal. ok is None when it could not be checked."""
+    name: str
+    ok: bool | None
+    finding: str | None = None
+    notes: list[str] = []       # unusual, but not a fault on its own
+    evidence_ids: list[str] = []
+
+
+class SharedValue(BaseModel):
+    """Something the affected records have in common."""
+    field: str
+    value: str
+    records: int
+    bad: int
+    explains_pct: float         # how much of the extra bad records it accounts for
+    evidence_ids: list[str] = []
+
+
+class Location(BaseModel):
+    first_bad_step: str | None = None
+    steps: list[StepResult] = []
+    shared_by_affected: list[SharedValue] = []
+    priority_bad: int | None = None     # None when no shared group was found
+    first_bad_at: datetime | None = None
+    first_bad_evidence: str | None = None
+    missing: list[str] = []
+    evidence_ids: list[str] = []
+
+
+class ReplayRun(BaseModel):
+    """One run of the pipeline in the sandbox."""
+    run_id: str
+    purpose: str
+    changes_on: list[str]
+    metric_value: float | None = None
+    is_bad: bool | None = None          # None when the run failed
+    duration_ms: int
+    evidence_id: str
+
+
+class Moved(BaseModel):
+    """What undoing some changes did to a number that stayed bad."""
+    suspect_ids: list[str]
+    metric: str
+    before: float
+    after: float
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class ReplayOutcome(BaseModel):
+    """What replay showed. This is not a verdict."""
+    ran: bool = False
+    reproduced_live: bool = False
+    still_bad_with_all_undone: bool | None = None
+    cause_ids: list[str] = []
+    confirmed_both_ways: bool = False   # undoing any one change of the cause fixes the number
+    confirmed_separately: bool = False  # several causes, each confirmed with the others undone
+    could_not_undo: list[str] = []      # changes that feed the number but stayed on in every run
+    not_ruled_out: list[str] = []       # not tested, and able to alter the source data or the calculation
+    undone_matches_live: bool = True    # False when undoing every change moved the number but did not fix it
+    moved: list[Moved] = []             # which undos moved it
+    lost_old_version: list[str] = []    # those that could be undone if the old version were still known
+    no_live_number: bool = False        # a job failed, so there was only its error to compare with
+    runs: list[ReplayRun] = []
+    missing: list[str] = []
+    evidence_ids: list[str] = []
+
+    @property
+    def proven(self) -> bool:
+        return bool(self.cause_ids) and (self.confirmed_both_ways or self.confirmed_separately)
+
+
+class ImpactGroup(BaseModel):
+    """Records with the same result in the bad run, and the same result once the causes are undone."""
+    name: str
+    label: str
+    records: int
+    by_priority: dict[str, int]
+    truly_bad: int | None = None    # only for missing records: how many are bad once they are counted
+
+
+class Impact(BaseModel):
+    """What the incident did to the records of its own day. Counted, never estimated."""
+    day: date
+    available: bool
+    due: int | None = None
+    due_by_priority: dict[str, int] = {}
+    groups: list[ImpactGroup] = []
+    compared_runs: list[str] = []       # the bad run, then the run with only the causes undone
+    reasons: list[str] = []             # why there are no groups
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class TraceStep(BaseModel):
+    """One step of the investigation. saved_as is a link, not a citation: only the report cites evidence."""
+    step_id: int
+    kind: Literal["state", "tool_call", "llm_call", "rule"]
+    name: str
+    detail: dict = {}
+    saved_as: list[str] = []
+    tokens_in: int = 0
+    tokens_out: int = 0
+    duration_ms: int | None = None
+    at: datetime
+
+
+class TraceTotals(BaseModel):
+    tool_calls: int = 0
+    replay_runs: int = 0        # these are tool calls too
+    llm_calls: int = 0
+    tokens_in: int = 0
+    tokens_out: int = 0
+
+
+class Trace(BaseModel):
+    items: list[TraceStep] = []
+    totals: TraceTotals = Field(default_factory=TraceTotals)
+
+
+class Investigation(BaseModel):
+    """One saved run."""
+    incident_id: str
+    complete: bool = False
+    detection: Detection | None = None
+    watched: list[Detection] = []       # the other numbers we checked
+    location: Location | None = None
+    suspects: list[Suspect] = []
+    replay: ReplayOutcome | None = None
+    checks: list[CheckResult] = []
+    verdict: Verdict | None = None      # None when nothing is wrong
+    impact: Impact | None = None        # None when nothing is wrong
+    trace: Trace = Field(default_factory=Trace)
+    evidence: list[Evidence] = []

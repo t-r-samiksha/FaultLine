@@ -1,0 +1,3368 @@
+{
+  "incident_id": "INC-0009",
+  "complete": true,
+  "detection": {
+    "status": "incident",
+    "metric": "on_time_pct",
+    "day": "2027-01-12",
+    "actual": 82.6,
+    "expected": 96.8,
+    "change": -14.2,
+    "score": 28.4,
+    "severity": "S1",
+    "jobs": "no job failed",
+    "evidence_ids": [
+      "EV-0001",
+      "EV-0002"
+    ]
+  },
+  "location": {
+    "first_bad_step": "stg_scans",
+    "steps": [
+      {
+        "name": "stg_scans",
+        "ok": false,
+        "finding": "average minute of DELIVERED: 996.1, normally 965.2; average minute of HUB_DEPARTED: 610.9, normally 580.1; average minute of OUT_FOR_DELIVERY: 906.5, normally 875.4",
+        "notes": [],
+        "evidence_ids": [
+          "EV-0004",
+          "EV-0005"
+        ]
+      },
+      {
+        "name": "int_journey",
+        "ok": false,
+        "finding": "average local delivery time, minutes after midnight: 636.1, normally 605.2",
+        "notes": [],
+        "evidence_ids": [
+          "EV-0006",
+          "EV-0007"
+        ]
+      },
+      {
+        "name": "fct_on_time",
+        "ok": false,
+        "finding": "on-time %: 82.5, normally 96.8",
+        "notes": [],
+        "evidence_ids": [
+          "EV-0008",
+          "EV-0009",
+          "EV-0010"
+        ]
+      },
+      {
+        "name": "on_time_daily",
+        "ok": false,
+        "finding": "on-time %: 82.6, normally 96.8",
+        "notes": [],
+        "evidence_ids": [
+          "EV-0011"
+        ]
+      }
+    ],
+    "shared_by_affected": [
+      {
+        "field": "origin_hub",
+        "value": "MEM",
+        "records": 686,
+        "bad": 297,
+        "explains_pct": 96.4,
+        "evidence_ids": [
+          "EV-0012"
+        ]
+      }
+    ],
+    "priority_bad": 8,
+    "first_bad_at": "2027-01-12T10:50:00Z",
+    "first_bad_evidence": "EV-0015",
+    "missing": [],
+    "evidence_ids": [
+      "EV-0003",
+      "EV-0004",
+      "EV-0005",
+      "EV-0006",
+      "EV-0007",
+      "EV-0008",
+      "EV-0009",
+      "EV-0010",
+      "EV-0011",
+      "EV-0012",
+      "EV-0014",
+      "EV-0015"
+    ]
+  },
+  "suspects": [
+    {
+      "suspect_id": "SUS-01",
+      "change_ref": "CHG-682",
+      "summary": "Worker memory raised from 2 GB to 4 GB",
+      "layer": "infra",
+      "target": "pipeline runner",
+      "effective_at": "2027-01-11T16:00:00Z",
+      "before_ref": null,
+      "after_ref": null,
+      "feeds_metric": null,
+      "undo": null,
+      "replayable": false,
+      "status": "open",
+      "reason": "This kind of change cannot be undone in the sandbox yet",
+      "evidence_ids": [
+        "EV-0014"
+      ]
+    },
+    {
+      "suspect_id": "SUS-02",
+      "change_ref": "CHG-882",
+      "summary": "Service account key rotated",
+      "layer": "permission",
+      "target": "reporting account",
+      "effective_at": "2027-01-11T21:40:00Z",
+      "before_ref": null,
+      "after_ref": null,
+      "feeds_metric": null,
+      "undo": null,
+      "replayable": false,
+      "status": "open",
+      "reason": "This kind of change cannot be undone in the sandbox yet",
+      "evidence_ids": [
+        "EV-0014"
+      ]
+    },
+    {
+      "suspect_id": "SUS-03",
+      "change_ref": "CHG-164",
+      "summary": "Nightly backup moved to 03:00",
+      "layer": "infra",
+      "target": "platform database",
+      "effective_at": "2027-01-11T22:03:00Z",
+      "before_ref": null,
+      "after_ref": null,
+      "feeds_metric": null,
+      "undo": null,
+      "replayable": false,
+      "status": "open",
+      "reason": "This kind of change cannot be undone in the sandbox yet",
+      "evidence_ids": [
+        "EV-0014"
+      ]
+    },
+    {
+      "suspect_id": "SUS-04",
+      "change_ref": "CHG-967",
+      "summary": "On-time chart label renamed",
+      "layer": "code",
+      "target": "dashboard",
+      "effective_at": "2027-01-11T22:27:00Z",
+      "before_ref": null,
+      "after_ref": null,
+      "feeds_metric": false,
+      "undo": null,
+      "replayable": false,
+      "status": "dropped",
+      "reason": "Nothing that feeds the number uses this",
+      "evidence_ids": [
+        "EV-0014"
+      ]
+    },
+    {
+      "suspect_id": "SUS-05",
+      "change_ref": "CHG-361",
+      "summary": "Alert email address updated",
+      "layer": "config",
+      "target": "alerting",
+      "effective_at": "2027-01-12T01:07:00Z",
+      "before_ref": null,
+      "after_ref": null,
+      "feeds_metric": null,
+      "undo": null,
+      "replayable": false,
+      "status": "open",
+      "reason": "This kind of change cannot be undone in the sandbox yet",
+      "evidence_ids": [
+        "EV-0014"
+      ]
+    },
+    {
+      "suspect_id": "SUS-06",
+      "change_ref": "CHG-921",
+      "summary": "Retry limit changed from 2 to 3",
+      "layer": "config",
+      "target": "pipeline runner",
+      "effective_at": "2027-01-12T02:59:00Z",
+      "before_ref": null,
+      "after_ref": null,
+      "feeds_metric": null,
+      "undo": null,
+      "replayable": false,
+      "status": "open",
+      "reason": "This kind of change cannot be undone in the sandbox yet",
+      "evidence_ids": [
+        "EV-0014"
+      ]
+    }
+  ],
+  "replay": {
+    "ran": true,
+    "reproduced_live": true,
+    "still_bad_with_all_undone": true,
+    "cause_ids": [],
+    "confirmed_both_ways": false,
+    "confirmed_separately": false,
+    "could_not_undo": [],
+    "runs": [
+      {
+        "run_id": "RUN-01",
+        "purpose": "All replayable changes on",
+        "changes_on": [],
+        "metric_value": 82.6,
+        "is_bad": true,
+        "duration_ms": 322,
+        "evidence_id": "EV-0017"
+      }
+    ],
+    "missing": [
+      "Not tested, because they cannot be undone: SUS-01, SUS-02, SUS-03, SUS-05, SUS-06"
+    ],
+    "evidence_ids": [
+      "EV-0013",
+      "EV-0016"
+    ]
+  },
+  "checks": [
+    {
+      "kind": "timing",
+      "suspect_id": "SUS-01",
+      "result": "supports",
+      "text": "The change came 18.8 hours before the problem started",
+      "finding": null,
+      "evidence_ids": [
+        "EV-0014",
+        "EV-0015"
+      ]
+    },
+    {
+      "kind": "audit",
+      "suspect_id": "SUS-01",
+      "result": "unknown",
+      "text": "No job error names the same object and account",
+      "finding": null,
+      "evidence_ids": [
+        "EV-0014",
+        "EV-0002"
+      ]
+    },
+    {
+      "kind": "comparison",
+      "suspect_id": "SUS-01",
+      "result": "unknown",
+      "text": "No job failed, so there is nothing to compare",
+      "finding": null,
+      "evidence_ids": [
+        "EV-0014",
+        "EV-0002",
+        "EV-0018"
+      ]
+    },
+    {
+      "kind": "timing",
+      "suspect_id": "SUS-02",
+      "result": "supports",
+      "text": "The change came 13.2 hours before the problem started",
+      "finding": null,
+      "evidence_ids": [
+        "EV-0014",
+        "EV-0015"
+      ]
+    },
+    {
+      "kind": "audit",
+      "suspect_id": "SUS-02",
+      "result": "unknown",
+      "text": "No job error names the same object and account",
+      "finding": null,
+      "evidence_ids": [
+        "EV-0014",
+        "EV-0002"
+      ]
+    },
+    {
+      "kind": "comparison",
+      "suspect_id": "SUS-02",
+      "result": "unknown",
+      "text": "No job failed, so there is nothing to compare",
+      "finding": null,
+      "evidence_ids": [
+        "EV-0014",
+        "EV-0002",
+        "EV-0018"
+      ]
+    },
+    {
+      "kind": "timing",
+      "suspect_id": "SUS-03",
+      "result": "supports",
+      "text": "The change came 12.8 hours before the problem started",
+      "finding": null,
+      "evidence_ids": [
+        "EV-0014",
+        "EV-0015"
+      ]
+    },
+    {
+      "kind": "audit",
+      "suspect_id": "SUS-03",
+      "result": "unknown",
+      "text": "No job error names the same object and account",
+      "finding": null,
+      "evidence_ids": [
+        "EV-0014",
+        "EV-0002"
+      ]
+    },
+    {
+      "kind": "comparison",
+      "suspect_id": "SUS-03",
+      "result": "unknown",
+      "text": "No job failed, so there is nothing to compare",
+      "finding": null,
+      "evidence_ids": [
+        "EV-0014",
+        "EV-0002",
+        "EV-0018"
+      ]
+    },
+    {
+      "kind": "timing",
+      "suspect_id": "SUS-05",
+      "result": "supports",
+      "text": "The change came 9.7 hours before the problem started",
+      "finding": null,
+      "evidence_ids": [
+        "EV-0014",
+        "EV-0015"
+      ]
+    },
+    {
+      "kind": "audit",
+      "suspect_id": "SUS-05",
+      "result": "unknown",
+      "text": "No job error names the same object and account",
+      "finding": null,
+      "evidence_ids": [
+        "EV-0014",
+        "EV-0002"
+      ]
+    },
+    {
+      "kind": "comparison",
+      "suspect_id": "SUS-05",
+      "result": "unknown",
+      "text": "No job failed, so there is nothing to compare",
+      "finding": null,
+      "evidence_ids": [
+        "EV-0014",
+        "EV-0002",
+        "EV-0018"
+      ]
+    },
+    {
+      "kind": "timing",
+      "suspect_id": "SUS-06",
+      "result": "supports",
+      "text": "The change came 7.8 hours before the problem started",
+      "finding": null,
+      "evidence_ids": [
+        "EV-0014",
+        "EV-0015"
+      ]
+    },
+    {
+      "kind": "audit",
+      "suspect_id": "SUS-06",
+      "result": "unknown",
+      "text": "No job error names the same object and account",
+      "finding": null,
+      "evidence_ids": [
+        "EV-0014",
+        "EV-0002"
+      ]
+    },
+    {
+      "kind": "comparison",
+      "suspect_id": "SUS-06",
+      "result": "unknown",
+      "text": "No job failed, so there is nothing to compare",
+      "finding": null,
+      "evidence_ids": [
+        "EV-0014",
+        "EV-0002",
+        "EV-0018"
+      ]
+    },
+    {
+      "kind": "future scan",
+      "suspect_id": null,
+      "result": "unknown",
+      "text": "0 of 297 late parcels were stamped as delivered after the server received the scan",
+      "finding": "bad source data",
+      "evidence_ids": [
+        "EV-0019"
+      ]
+    },
+    {
+      "kind": "scan order",
+      "suspect_id": null,
+      "result": "unknown",
+      "text": "0 of 297 late parcels were delivered before they went out for delivery",
+      "finding": "bad source data",
+      "evidence_ids": [
+        "EV-0019"
+      ]
+    },
+    {
+      "kind": "hub departure",
+      "suspect_id": null,
+      "result": "supports",
+      "text": "297 of 297 late parcels also left their hub later than usual",
+      "finding": "real delay",
+      "evidence_ids": [
+        "EV-0019"
+      ]
+    }
+  ],
+  "verdict": {
+    "verdict": "NOT_CAUSED_BY_KNOWN_CHANGE",
+    "finding": "real delay",
+    "cause_ids": [],
+    "causal_chain": [
+      {
+        "text": "on_time_pct was 82.6 on 2027-01-12; normal is 96.8. Jobs: no job failed",
+        "evidence_ids": [
+          "EV-0001",
+          "EV-0002"
+        ]
+      },
+      {
+        "text": "It goes wrong at stg_scans. average minute of DELIVERED: 996.1, normally 965.2; average minute of HUB_DEPARTED: 610.9, normally 580.1; average minute of OUT_FOR_DELIVERY: 906.5, normally 875.4",
+        "evidence_ids": [
+          "EV-0004",
+          "EV-0005"
+        ]
+      },
+      {
+        "text": "297 of 686 records with origin_hub = MEM are bad",
+        "evidence_ids": [
+          "EV-0012"
+        ]
+      },
+      {
+        "text": "The sandbox gives the same wrong number with every replayable change undone (0 could be replayed)",
+        "evidence_ids": [
+          "EV-0017"
+        ]
+      },
+      {
+        "text": "297 of 297 late parcels also left their hub later than usual",
+        "evidence_ids": [
+          "EV-0019"
+        ]
+      }
+    ],
+    "missing": [
+      "Not tested, because they cannot be undone: SUS-01, SUS-02, SUS-03, SUS-05, SUS-06"
+    ]
+  },
+  "evidence": [
+    {
+      "evidence_id": "EV-0001",
+      "source": "mini_fedex database",
+      "request": "WITH due AS (\n    SELECT max(promise_date) AS day FROM shipments\n    WHERE promise_date <= (greatest((SELECT max(received_at) FROM raw_scans),\n                                    (SELECT max(started_at) FROM job_runs)) AT TIME ZONE 'UTC')::date\n), numbers AS (SELECT promise_date AS day, on_time_pct AS value FROM on_time_daily\n), last_run AS (SELECT status FROM job_runs WHERE job = 'on_time_daily' ORDER BY run_id DESC LIMIT 1\n), all_days AS (\n    SELECT coalesce(n.day, d.day) AS day,\n           CASE WHEN d.day IS NULL OR (SELECT status FROM last_run) = 'success' THEN n.value END AS value\n    FROM numbers n FULL JOIN due d ON d.day = n.day\n)\nSELECT day, value FROM all_days\nWHERE day > (SELECT max(day) FROM all_days) - %s ORDER BY 1\n-- parameters: [57]",
+      "result": [
+        {
+          "day": "2026-11-17",
+          "value": 96.9
+        },
+        {
+          "day": "2026-11-18",
+          "value": 96.0
+        },
+        {
+          "day": "2026-11-19",
+          "value": 97.7
+        },
+        {
+          "day": "2026-11-20",
+          "value": 96.9
+        },
+        {
+          "day": "2026-11-21",
+          "value": 97.6
+        },
+        {
+          "day": "2026-11-22",
+          "value": 97.0
+        },
+        {
+          "day": "2026-11-23",
+          "value": 97.3
+        },
+        {
+          "day": "2026-11-24",
+          "value": 96.2
+        },
+        {
+          "day": "2026-11-25",
+          "value": 97.2
+        },
+        {
+          "day": "2026-11-26",
+          "value": 97.2
+        },
+        {
+          "day": "2026-11-27",
+          "value": 97.0
+        },
+        {
+          "day": "2026-11-28",
+          "value": 96.7
+        },
+        {
+          "day": "2026-11-29",
+          "value": 96.9
+        },
+        {
+          "day": "2026-11-30",
+          "value": 96.6
+        },
+        {
+          "day": "2026-12-01",
+          "value": 96.8
+        },
+        {
+          "day": "2026-12-02",
+          "value": 97.7
+        },
+        {
+          "day": "2026-12-03",
+          "value": 96.2
+        },
+        {
+          "day": "2026-12-04",
+          "value": 96.5
+        },
+        {
+          "day": "2026-12-05",
+          "value": 97.0
+        },
+        {
+          "day": "2026-12-06",
+          "value": 98.1
+        },
+        {
+          "day": "2026-12-07",
+          "value": 97.3
+        },
+        {
+          "day": "2026-12-08",
+          "value": 97.6
+        },
+        {
+          "day": "2026-12-09",
+          "value": 97.0
+        },
+        {
+          "day": "2026-12-10",
+          "value": 96.7
+        },
+        {
+          "day": "2026-12-11",
+          "value": 96.6
+        },
+        {
+          "day": "2026-12-12",
+          "value": 96.5
+        },
+        {
+          "day": "2026-12-13",
+          "value": 96.9
+        },
+        {
+          "day": "2026-12-14",
+          "value": 96.9
+        },
+        {
+          "day": "2026-12-15",
+          "value": 96.7
+        },
+        {
+          "day": "2026-12-16",
+          "value": 97.0
+        },
+        {
+          "day": "2026-12-17",
+          "value": 97.4
+        },
+        {
+          "day": "2026-12-18",
+          "value": 97.5
+        },
+        {
+          "day": "2026-12-19",
+          "value": 96.6
+        },
+        {
+          "day": "2026-12-20",
+          "value": 97.4
+        },
+        {
+          "day": "2026-12-21",
+          "value": 97.2
+        },
+        {
+          "day": "2026-12-22",
+          "value": 96.8
+        },
+        {
+          "day": "2026-12-23",
+          "value": 96.8
+        },
+        {
+          "day": "2026-12-24",
+          "value": 97.1
+        },
+        {
+          "day": "2026-12-25",
+          "value": 97.5
+        },
+        {
+          "day": "2026-12-26",
+          "value": 97.0
+        },
+        {
+          "day": "2026-12-27",
+          "value": 96.8
+        },
+        {
+          "day": "2026-12-28",
+          "value": 96.8
+        },
+        {
+          "day": "2026-12-29",
+          "value": 96.3
+        },
+        {
+          "day": "2026-12-30",
+          "value": 97.1
+        },
+        {
+          "day": "2026-12-31",
+          "value": 96.3
+        },
+        {
+          "day": "2027-01-01",
+          "value": 97.2
+        },
+        {
+          "day": "2027-01-02",
+          "value": 96.8
+        },
+        {
+          "day": "2027-01-03",
+          "value": 96.8
+        },
+        {
+          "day": "2027-01-04",
+          "value": 97.5
+        },
+        {
+          "day": "2027-01-05",
+          "value": 97.4
+        },
+        {
+          "day": "2027-01-06",
+          "value": 97.0
+        },
+        {
+          "day": "2027-01-07",
+          "value": 97.1
+        },
+        {
+          "day": "2027-01-08",
+          "value": 96.7
+        },
+        {
+          "day": "2027-01-09",
+          "value": 96.7
+        },
+        {
+          "day": "2027-01-10",
+          "value": 96.5
+        },
+        {
+          "day": "2027-01-11",
+          "value": 96.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": 82.6
+        }
+      ],
+      "result_sha256": "1c8fb3b7dd112e163d9a98446a4c60db1706eac6713a091fc035880677c6695b",
+      "retrieved_at": "2026-12-24T09:15:45.327034Z"
+    },
+    {
+      "evidence_id": "EV-0002",
+      "source": "mini_fedex database",
+      "request": "SELECT job, status, started_at, finished_at, log_text FROM job_runs\nWHERE started_at >= %s AND started_at < %s ORDER BY run_id\n-- parameters: ['2027-01-11T00:00:00+00:00', '2027-01-14T00:00:00+00:00']\n-- error: read from log_text, the rest of the log is not kept",
+      "result": [
+        {
+          "job": "stg_scans",
+          "status": "success",
+          "started_at": "2027-01-12T23:00:00.001290+00:00",
+          "finished_at": "2027-01-12T23:00:01.715353+00:00",
+          "error": null
+        },
+        {
+          "job": "int_journey",
+          "status": "success",
+          "started_at": "2027-01-12T23:00:01.718532+00:00",
+          "finished_at": "2027-01-12T23:00:03.540161+00:00",
+          "error": null
+        },
+        {
+          "job": "fct_on_time",
+          "status": "success",
+          "started_at": "2027-01-12T23:00:03.541465+00:00",
+          "finished_at": "2027-01-12T23:00:03.973909+00:00",
+          "error": null
+        },
+        {
+          "job": "on_time_daily",
+          "status": "success",
+          "started_at": "2027-01-12T23:00:03.974937+00:00",
+          "finished_at": "2027-01-12T23:00:04.038078+00:00",
+          "error": null
+        }
+      ],
+      "result_sha256": "e3d8d9149a3e40d66ab84121bfc13b02a7a1e25aacc905a9afbe46e3021d6746",
+      "retrieved_at": "2026-12-24T09:15:45.330155Z"
+    },
+    {
+      "evidence_id": "EV-0003",
+      "source": "mini_fedex deployed SQL",
+      "request": "SELECT DISTINCT ON (model) model, sql_text FROM deployed_models ORDER BY model, version DESC\n-- then: table names after FROM and JOIN",
+      "result": [
+        [
+          "delivery_promise",
+          "fct_on_time"
+        ],
+        [
+          "fct_on_time",
+          "on_time_daily"
+        ],
+        [
+          "int_journey",
+          "fct_on_time"
+        ],
+        [
+          "raw_scans",
+          "stg_scans"
+        ],
+        [
+          "shipments",
+          "int_journey"
+        ],
+        [
+          "station_alias",
+          "fct_on_time"
+        ],
+        [
+          "stations",
+          "int_journey"
+        ],
+        [
+          "stg_scans",
+          "int_journey"
+        ]
+      ],
+      "result_sha256": "b527773a1b17585fd28982aa6172f89fd0bc3d037ff24f3a675d30a062f646ff",
+      "retrieved_at": "2026-12-24T09:15:45.349294Z"
+    },
+    {
+      "evidence_id": "EV-0004",
+      "source": "mini_fedex database",
+      "request": "SELECT s.promise_date AS day,\n       100.0 * count(x.tracking_no) / count(DISTINCT s.tracking_no) AS rows_per_100,\n       100.0 * (count(x.tracking_no) - count(DISTINCT (x.tracking_no, x.event_type))\n                FILTER (WHERE x.tracking_no IS NOT NULL)) / nullif(count(x.tracking_no), 0) AS duplicate_pct,\n       avg(extract(epoch FROM x.received_at - x.event_at)) AS delay_seconds\nFROM shipments s LEFT JOIN stg_scans x ON x.tracking_no = s.tracking_no\nWHERE s.promise_date = ANY(%s) GROUP BY 1 ORDER BY 1\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
+      "result": [
+        {
+          "day": "2026-11-17",
+          "rows_per_100": 300.0,
+          "duplicate_pct": 0.0,
+          "delay_seconds": 60.414
+        },
+        {
+          "day": "2026-11-24",
+          "rows_per_100": 300.0,
+          "duplicate_pct": 0.0,
+          "delay_seconds": 60.55
+        },
+        {
+          "day": "2026-12-01",
+          "rows_per_100": 300.0,
+          "duplicate_pct": 0.0,
+          "delay_seconds": 61.1918
+        },
+        {
+          "day": "2026-12-08",
+          "rows_per_100": 300.0,
+          "duplicate_pct": 0.0,
+          "delay_seconds": 60.3317
+        },
+        {
+          "day": "2026-12-15",
+          "rows_per_100": 300.0,
+          "duplicate_pct": 0.0,
+          "delay_seconds": 60.0563
+        },
+        {
+          "day": "2026-12-22",
+          "rows_per_100": 300.0,
+          "duplicate_pct": 0.0,
+          "delay_seconds": 60.1697
+        },
+        {
+          "day": "2026-12-29",
+          "rows_per_100": 300.0,
+          "duplicate_pct": 0.0,
+          "delay_seconds": 60.8303
+        },
+        {
+          "day": "2027-01-05",
+          "rows_per_100": 300.0,
+          "duplicate_pct": 0.0,
+          "delay_seconds": 59.247
+        },
+        {
+          "day": "2027-01-12",
+          "rows_per_100": 300.0,
+          "duplicate_pct": 0.0,
+          "delay_seconds": 60.1378
+        }
+      ],
+      "result_sha256": "f49330526da6f81ae7ec082f52a64e987c34257373c10b17379d3143532766b9",
+      "retrieved_at": "2026-12-24T09:15:45.831943Z"
+    },
+    {
+      "evidence_id": "EV-0005",
+      "source": "mini_fedex database",
+      "request": "SELECT s.promise_date AS day, x.event_type AS value,\n       avg(extract(epoch FROM x.event_at - (s.promise_date::timestamp AT TIME ZONE 'UTC'))) / 60 AS number\nFROM shipments s JOIN stg_scans x ON x.tracking_no = s.tracking_no\nWHERE s.promise_date = ANY(%s) GROUP BY 1, 2 ORDER BY 1, 2\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
+      "result": [
+        {
+          "day": "2026-11-17",
+          "value": "DELIVERED",
+          "number": 965.3635
+        },
+        {
+          "day": "2026-11-17",
+          "value": "HUB_DEPARTED",
+          "number": 580.059
+        },
+        {
+          "day": "2026-11-17",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 874.6785
+        },
+        {
+          "day": "2026-11-24",
+          "value": "DELIVERED",
+          "number": 965.0325
+        },
+        {
+          "day": "2026-11-24",
+          "value": "HUB_DEPARTED",
+          "number": 580.092
+        },
+        {
+          "day": "2026-11-24",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 875.8495
+        },
+        {
+          "day": "2026-12-01",
+          "value": "DELIVERED",
+          "number": 964.834
+        },
+        {
+          "day": "2026-12-01",
+          "value": "HUB_DEPARTED",
+          "number": 580.0905
+        },
+        {
+          "day": "2026-12-01",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 875.388
+        },
+        {
+          "day": "2026-12-08",
+          "value": "DELIVERED",
+          "number": 964.6975
+        },
+        {
+          "day": "2026-12-08",
+          "value": "HUB_DEPARTED",
+          "number": 579.676
+        },
+        {
+          "day": "2026-12-08",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 875.31
+        },
+        {
+          "day": "2026-12-15",
+          "value": "DELIVERED",
+          "number": 965.908
+        },
+        {
+          "day": "2026-12-15",
+          "value": "HUB_DEPARTED",
+          "number": 580.364
+        },
+        {
+          "day": "2026-12-15",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 876.544
+        },
+        {
+          "day": "2026-12-22",
+          "value": "DELIVERED",
+          "number": 965.0795
+        },
+        {
+          "day": "2026-12-22",
+          "value": "HUB_DEPARTED",
+          "number": 579.8185
+        },
+        {
+          "day": "2026-12-22",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 875.3685
+        },
+        {
+          "day": "2026-12-29",
+          "value": "DELIVERED",
+          "number": 966.3425
+        },
+        {
+          "day": "2026-12-29",
+          "value": "HUB_DEPARTED",
+          "number": 580.2995
+        },
+        {
+          "day": "2026-12-29",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 875.599
+        },
+        {
+          "day": "2027-01-05",
+          "value": "DELIVERED",
+          "number": 965.338
+        },
+        {
+          "day": "2027-01-05",
+          "value": "HUB_DEPARTED",
+          "number": 579.5535
+        },
+        {
+          "day": "2027-01-05",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 874.5765
+        },
+        {
+          "day": "2027-01-12",
+          "value": "DELIVERED",
+          "number": 996.071
+        },
+        {
+          "day": "2027-01-12",
+          "value": "HUB_DEPARTED",
+          "number": 610.919
+        },
+        {
+          "day": "2027-01-12",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 906.4525
+        }
+      ],
+      "result_sha256": "b179413398adaf75a033ae2f474aa5a5bf4432c667a78d622769e9a36a888992",
+      "retrieved_at": "2026-12-24T09:15:45.833494Z"
+    },
+    {
+      "evidence_id": "EV-0006",
+      "source": "mini_fedex database",
+      "request": "SELECT s.promise_date AS day,\n       100.0 * count(j.tracking_no) / count(DISTINCT s.tracking_no) AS rows_per_100,\n       100.0 * (count(j.tracking_no) - count(DISTINCT j.tracking_no))\n           / nullif(count(j.tracking_no), 0) AS duplicate_pct,\n       100.0 * count(*) FILTER (WHERE j.tracking_no IS NOT NULL AND\n           (j.hub_departed_at IS NULL OR j.out_for_delivery_at IS NULL OR j.delivered_local IS NULL))\n           / nullif(count(j.tracking_no), 0) AS missing_pct,\n       avg(extract(epoch FROM j.delivered_local - j.promise_date)) / 60 AS delivered_minute\nFROM shipments s LEFT JOIN int_journey j ON j.tracking_no = s.tracking_no\nWHERE s.promise_date = ANY(%s) GROUP BY 1 ORDER BY 1\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
+      "result": [
+        {
+          "day": "2026-11-17",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "missing_pct": 0.0,
+          "delivered_minute": 605.3635
+        },
+        {
+          "day": "2026-11-24",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "missing_pct": 0.0,
+          "delivered_minute": 605.0325
+        },
+        {
+          "day": "2026-12-01",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "missing_pct": 0.0,
+          "delivered_minute": 604.834
+        },
+        {
+          "day": "2026-12-08",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "missing_pct": 0.0,
+          "delivered_minute": 604.6975
+        },
+        {
+          "day": "2026-12-15",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "missing_pct": 0.0,
+          "delivered_minute": 605.908
+        },
+        {
+          "day": "2026-12-22",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "missing_pct": 0.0,
+          "delivered_minute": 605.0795
+        },
+        {
+          "day": "2026-12-29",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "missing_pct": 0.0,
+          "delivered_minute": 606.3425
+        },
+        {
+          "day": "2027-01-05",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "missing_pct": 0.0,
+          "delivered_minute": 605.338
+        },
+        {
+          "day": "2027-01-12",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "missing_pct": 0.0,
+          "delivered_minute": 636.071
+        }
+      ],
+      "result_sha256": "dbd859f9b2357eb9c9d0604e55c5c66e8203b281a24fac02edc4b6b73aa8bdf7",
+      "retrieved_at": "2026-12-24T09:15:45.991776Z"
+    },
+    {
+      "evidence_id": "EV-0007",
+      "source": "mini_fedex database",
+      "request": "SELECT promise_date AS day, coalesce(station_code::text, '(empty)') AS value,\n       100.0 * count(*) / sum(count(*)) OVER (PARTITION BY promise_date) AS number\nFROM int_journey WHERE promise_date = ANY(%s) GROUP BY 1, 2 ORDER BY 1, 2\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
+      "result": [
+        {
+          "day": "2026-11-17",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S09",
+          "number": 11.1
+        }
+      ],
+      "result_sha256": "ee1d57be815135696dfef441a8adeb96299f1eb1d1250d7592ead0459c331c91",
+      "retrieved_at": "2026-12-24T09:15:45.994998Z"
+    },
+    {
+      "evidence_id": "EV-0008",
+      "source": "mini_fedex database",
+      "request": "SELECT j.promise_date AS day,\n       100.0 * count(f.tracking_no) / count(DISTINCT j.tracking_no) AS rows_per_100,\n       100.0 * (count(f.tracking_no) - count(DISTINCT f.tracking_no))\n           / nullif(count(f.tracking_no), 0) AS duplicate_pct,\n       100.0 * avg(f.on_time::int) AS on_time_pct\nFROM int_journey j LEFT JOIN fct_on_time f ON f.tracking_no = j.tracking_no\nWHERE j.promise_date = ANY(%s) GROUP BY 1 ORDER BY 1\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
+      "result": [
+        {
+          "day": "2026-11-17",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "on_time_pct": 96.9
+        },
+        {
+          "day": "2026-11-24",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "on_time_pct": 96.15
+        },
+        {
+          "day": "2026-12-01",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "on_time_pct": 96.75
+        },
+        {
+          "day": "2026-12-08",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "on_time_pct": 97.55
+        },
+        {
+          "day": "2026-12-15",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "on_time_pct": 96.65
+        },
+        {
+          "day": "2026-12-22",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "on_time_pct": 96.75
+        },
+        {
+          "day": "2026-12-29",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "on_time_pct": 96.3
+        },
+        {
+          "day": "2027-01-05",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "on_time_pct": 97.4
+        },
+        {
+          "day": "2027-01-12",
+          "rows_per_100": 100.0,
+          "duplicate_pct": 0.0,
+          "on_time_pct": 82.55
+        }
+      ],
+      "result_sha256": "5ee2e576b1be28b08e0b3286823c15c4b9bbe3ce4eb456a213217fab47a05b57",
+      "retrieved_at": "2026-12-24T09:15:46.221664Z"
+    },
+    {
+      "evidence_id": "EV-0009",
+      "source": "mini_fedex database",
+      "request": "SELECT promise_date AS day, coalesce(promised_time::text, '(empty)') AS value,\n       100.0 * count(*) / sum(count(*)) OVER (PARTITION BY promise_date) AS number\nFROM fct_on_time WHERE promise_date = ANY(%s) GROUP BY 1, 2 ORDER BY 1, 2\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
+      "result": [
+        {
+          "day": "2026-11-17",
+          "value": "10:30:00",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-17",
+          "value": "12:00:00",
+          "number": 88.9
+        },
+        {
+          "day": "2026-11-24",
+          "value": "10:30:00",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-24",
+          "value": "12:00:00",
+          "number": 88.9
+        },
+        {
+          "day": "2026-12-01",
+          "value": "10:30:00",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-01",
+          "value": "12:00:00",
+          "number": 88.9
+        },
+        {
+          "day": "2026-12-08",
+          "value": "10:30:00",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-08",
+          "value": "12:00:00",
+          "number": 88.9
+        },
+        {
+          "day": "2026-12-15",
+          "value": "10:30:00",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-15",
+          "value": "12:00:00",
+          "number": 88.9
+        },
+        {
+          "day": "2026-12-22",
+          "value": "10:30:00",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-22",
+          "value": "12:00:00",
+          "number": 88.9
+        },
+        {
+          "day": "2026-12-29",
+          "value": "10:30:00",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-29",
+          "value": "12:00:00",
+          "number": 88.9
+        },
+        {
+          "day": "2027-01-05",
+          "value": "10:30:00",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-05",
+          "value": "12:00:00",
+          "number": 88.9
+        },
+        {
+          "day": "2027-01-12",
+          "value": "10:30:00",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": "12:00:00",
+          "number": 88.9
+        }
+      ],
+      "result_sha256": "dd58571c5505f76a90e43b31a14b454e1db7fd1372669f72ecd58a82ad037a66",
+      "retrieved_at": "2026-12-24T09:15:46.223290Z"
+    },
+    {
+      "evidence_id": "EV-0010",
+      "source": "mini_fedex database",
+      "request": "SELECT promise_date AS day, coalesce(station_code::text, '(empty)') AS value,\n       100.0 * count(*) / sum(count(*)) OVER (PARTITION BY promise_date) AS number\nFROM fct_on_time WHERE promise_date = ANY(%s) GROUP BY 1, 2 ORDER BY 1, 2\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
+      "result": [
+        {
+          "day": "2026-11-17",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-17",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2026-11-24",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-01",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-08",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-15",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-22",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2026-12-29",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-05",
+          "value": "S09",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S01",
+          "number": 11.15
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S02",
+          "number": 11.15
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S03",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S04",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S05",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S06",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S07",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S08",
+          "number": 11.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": "S09",
+          "number": 11.1
+        }
+      ],
+      "result_sha256": "ee1d57be815135696dfef441a8adeb96299f1eb1d1250d7592ead0459c331c91",
+      "retrieved_at": "2026-12-24T09:15:46.225654Z"
+    },
+    {
+      "evidence_id": "EV-0011",
+      "source": "mini_fedex database",
+      "request": "SELECT x.day, 100.0 * count(DISTINCT d.promise_date) AS rows_per_100, d.on_time_pct,\n       abs(d.on_time_pct - round(100.0 * avg(f.on_time::int), 1)) AS recount_gap\nFROM unnest(%s::date[]) AS x(day) LEFT JOIN on_time_daily d ON d.promise_date = x.day\nLEFT JOIN fct_on_time f ON f.promise_date = d.promise_date\nGROUP BY x.day, d.on_time_pct ORDER BY 1\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
+      "result": [
+        {
+          "day": "2026-11-17",
+          "rows_per_100": 100.0,
+          "on_time_pct": 96.9,
+          "recount_gap": 0.0
+        },
+        {
+          "day": "2026-11-24",
+          "rows_per_100": 100.0,
+          "on_time_pct": 96.2,
+          "recount_gap": 0.0
+        },
+        {
+          "day": "2026-12-01",
+          "rows_per_100": 100.0,
+          "on_time_pct": 96.8,
+          "recount_gap": 0.0
+        },
+        {
+          "day": "2026-12-08",
+          "rows_per_100": 100.0,
+          "on_time_pct": 97.6,
+          "recount_gap": 0.0
+        },
+        {
+          "day": "2026-12-15",
+          "rows_per_100": 100.0,
+          "on_time_pct": 96.7,
+          "recount_gap": 0.0
+        },
+        {
+          "day": "2026-12-22",
+          "rows_per_100": 100.0,
+          "on_time_pct": 96.8,
+          "recount_gap": 0.0
+        },
+        {
+          "day": "2026-12-29",
+          "rows_per_100": 100.0,
+          "on_time_pct": 96.3,
+          "recount_gap": 0.0
+        },
+        {
+          "day": "2027-01-05",
+          "rows_per_100": 100.0,
+          "on_time_pct": 97.4,
+          "recount_gap": 0.0
+        },
+        {
+          "day": "2027-01-12",
+          "rows_per_100": 100.0,
+          "on_time_pct": 82.6,
+          "recount_gap": 0.0
+        }
+      ],
+      "result_sha256": "ebba6e2ba53ea8647acb3ab3291578fa409d3ffb6ca14f7a0658f6c8173a151e",
+      "retrieved_at": "2026-12-24T09:15:46.256416Z"
+    },
+    {
+      "evidence_id": "EV-0012",
+      "source": "mini_fedex database",
+      "request": "SELECT f.promise_date AS day, g.field, g.value, count(*) AS records,\n       count(*) FILTER (WHERE NOT f.on_time) AS bad,\n       count(*) FILTER (WHERE NOT f.on_time AND f.priority = 'healthcare') AS priority_bad\nFROM fct_on_time f\nJOIN shipments s ON s.tracking_no = f.tracking_no\nCROSS JOIN LATERAL (VALUES ('station_code', f.station_code), ('origin_hub', s.origin_hub),\n                           ('service', f.service), ('priority', f.priority)) AS g(field, value)\nWHERE f.promise_date = ANY(%s) GROUP BY 1, 2, 3 ORDER BY 1, 2, 3\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
+      "result": [
+        {
+          "day": "2026-11-17",
+          "field": "origin_hub",
+          "value": "IND",
+          "records": 1295,
+          "bad": 38,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-17",
+          "field": "origin_hub",
+          "value": "MEM",
+          "records": 705,
+          "bad": 24,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-17",
+          "field": "priority",
+          "value": "healthcare",
+          "records": 55,
+          "bad": 0,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-17",
+          "field": "priority",
+          "value": "standard",
+          "records": 1945,
+          "bad": 62,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-17",
+          "field": "service",
+          "value": "PRIORITY_OVERNIGHT",
+          "records": 2000,
+          "bad": 62,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-17",
+          "field": "station_code",
+          "value": "S01",
+          "records": 223,
+          "bad": 3,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-17",
+          "field": "station_code",
+          "value": "S02",
+          "records": 223,
+          "bad": 10,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-17",
+          "field": "station_code",
+          "value": "S03",
+          "records": 222,
+          "bad": 5,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-17",
+          "field": "station_code",
+          "value": "S04",
+          "records": 222,
+          "bad": 9,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-17",
+          "field": "station_code",
+          "value": "S05",
+          "records": 222,
+          "bad": 9,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-17",
+          "field": "station_code",
+          "value": "S06",
+          "records": 222,
+          "bad": 9,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-17",
+          "field": "station_code",
+          "value": "S07",
+          "records": 222,
+          "bad": 4,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-17",
+          "field": "station_code",
+          "value": "S08",
+          "records": 222,
+          "bad": 8,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-17",
+          "field": "station_code",
+          "value": "S09",
+          "records": 222,
+          "bad": 5,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-24",
+          "field": "origin_hub",
+          "value": "IND",
+          "records": 1297,
+          "bad": 43,
+          "priority_bad": 2
+        },
+        {
+          "day": "2026-11-24",
+          "field": "origin_hub",
+          "value": "MEM",
+          "records": 703,
+          "bad": 34,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-24",
+          "field": "priority",
+          "value": "healthcare",
+          "records": 54,
+          "bad": 2,
+          "priority_bad": 2
+        },
+        {
+          "day": "2026-11-24",
+          "field": "priority",
+          "value": "standard",
+          "records": 1946,
+          "bad": 75,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-24",
+          "field": "service",
+          "value": "PRIORITY_OVERNIGHT",
+          "records": 2000,
+          "bad": 77,
+          "priority_bad": 2
+        },
+        {
+          "day": "2026-11-24",
+          "field": "station_code",
+          "value": "S01",
+          "records": 223,
+          "bad": 12,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-24",
+          "field": "station_code",
+          "value": "S02",
+          "records": 223,
+          "bad": 10,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-11-24",
+          "field": "station_code",
+          "value": "S03",
+          "records": 222,
+          "bad": 9,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-24",
+          "field": "station_code",
+          "value": "S04",
+          "records": 222,
+          "bad": 6,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-24",
+          "field": "station_code",
+          "value": "S05",
+          "records": 222,
+          "bad": 8,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-24",
+          "field": "station_code",
+          "value": "S06",
+          "records": 222,
+          "bad": 7,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-11-24",
+          "field": "station_code",
+          "value": "S07",
+          "records": 222,
+          "bad": 12,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-24",
+          "field": "station_code",
+          "value": "S08",
+          "records": 222,
+          "bad": 8,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-11-24",
+          "field": "station_code",
+          "value": "S09",
+          "records": 222,
+          "bad": 5,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-01",
+          "field": "origin_hub",
+          "value": "IND",
+          "records": 1299,
+          "bad": 37,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-01",
+          "field": "origin_hub",
+          "value": "MEM",
+          "records": 701,
+          "bad": 28,
+          "priority_bad": 2
+        },
+        {
+          "day": "2026-12-01",
+          "field": "priority",
+          "value": "healthcare",
+          "records": 58,
+          "bad": 3,
+          "priority_bad": 3
+        },
+        {
+          "day": "2026-12-01",
+          "field": "priority",
+          "value": "standard",
+          "records": 1942,
+          "bad": 62,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-01",
+          "field": "service",
+          "value": "PRIORITY_OVERNIGHT",
+          "records": 2000,
+          "bad": 65,
+          "priority_bad": 3
+        },
+        {
+          "day": "2026-12-01",
+          "field": "station_code",
+          "value": "S01",
+          "records": 223,
+          "bad": 7,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-01",
+          "field": "station_code",
+          "value": "S02",
+          "records": 223,
+          "bad": 8,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-01",
+          "field": "station_code",
+          "value": "S03",
+          "records": 222,
+          "bad": 6,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-01",
+          "field": "station_code",
+          "value": "S04",
+          "records": 222,
+          "bad": 5,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-01",
+          "field": "station_code",
+          "value": "S05",
+          "records": 222,
+          "bad": 10,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-01",
+          "field": "station_code",
+          "value": "S06",
+          "records": 222,
+          "bad": 8,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-01",
+          "field": "station_code",
+          "value": "S07",
+          "records": 222,
+          "bad": 4,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-01",
+          "field": "station_code",
+          "value": "S08",
+          "records": 222,
+          "bad": 7,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-01",
+          "field": "station_code",
+          "value": "S09",
+          "records": 222,
+          "bad": 10,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-08",
+          "field": "origin_hub",
+          "value": "IND",
+          "records": 1262,
+          "bad": 35,
+          "priority_bad": 2
+        },
+        {
+          "day": "2026-12-08",
+          "field": "origin_hub",
+          "value": "MEM",
+          "records": 738,
+          "bad": 14,
+          "priority_bad": 2
+        },
+        {
+          "day": "2026-12-08",
+          "field": "priority",
+          "value": "healthcare",
+          "records": 62,
+          "bad": 4,
+          "priority_bad": 4
+        },
+        {
+          "day": "2026-12-08",
+          "field": "priority",
+          "value": "standard",
+          "records": 1938,
+          "bad": 45,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-08",
+          "field": "service",
+          "value": "PRIORITY_OVERNIGHT",
+          "records": 2000,
+          "bad": 49,
+          "priority_bad": 4
+        },
+        {
+          "day": "2026-12-08",
+          "field": "station_code",
+          "value": "S01",
+          "records": 223,
+          "bad": 8,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-08",
+          "field": "station_code",
+          "value": "S02",
+          "records": 223,
+          "bad": 5,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-08",
+          "field": "station_code",
+          "value": "S03",
+          "records": 222,
+          "bad": 6,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-08",
+          "field": "station_code",
+          "value": "S04",
+          "records": 222,
+          "bad": 6,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-08",
+          "field": "station_code",
+          "value": "S05",
+          "records": 222,
+          "bad": 4,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-08",
+          "field": "station_code",
+          "value": "S06",
+          "records": 222,
+          "bad": 5,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-08",
+          "field": "station_code",
+          "value": "S07",
+          "records": 222,
+          "bad": 4,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-08",
+          "field": "station_code",
+          "value": "S08",
+          "records": 222,
+          "bad": 5,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-08",
+          "field": "station_code",
+          "value": "S09",
+          "records": 222,
+          "bad": 6,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-15",
+          "field": "origin_hub",
+          "value": "IND",
+          "records": 1308,
+          "bad": 40,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-15",
+          "field": "origin_hub",
+          "value": "MEM",
+          "records": 692,
+          "bad": 27,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-15",
+          "field": "priority",
+          "value": "healthcare",
+          "records": 66,
+          "bad": 1,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-15",
+          "field": "priority",
+          "value": "standard",
+          "records": 1934,
+          "bad": 66,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-15",
+          "field": "service",
+          "value": "PRIORITY_OVERNIGHT",
+          "records": 2000,
+          "bad": 67,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-15",
+          "field": "station_code",
+          "value": "S01",
+          "records": 223,
+          "bad": 5,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-15",
+          "field": "station_code",
+          "value": "S02",
+          "records": 223,
+          "bad": 3,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-15",
+          "field": "station_code",
+          "value": "S03",
+          "records": 222,
+          "bad": 12,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-15",
+          "field": "station_code",
+          "value": "S04",
+          "records": 222,
+          "bad": 6,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-15",
+          "field": "station_code",
+          "value": "S05",
+          "records": 222,
+          "bad": 5,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-15",
+          "field": "station_code",
+          "value": "S06",
+          "records": 222,
+          "bad": 11,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-15",
+          "field": "station_code",
+          "value": "S07",
+          "records": 222,
+          "bad": 8,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-15",
+          "field": "station_code",
+          "value": "S08",
+          "records": 222,
+          "bad": 6,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-15",
+          "field": "station_code",
+          "value": "S09",
+          "records": 222,
+          "bad": 11,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-22",
+          "field": "origin_hub",
+          "value": "IND",
+          "records": 1292,
+          "bad": 41,
+          "priority_bad": 4
+        },
+        {
+          "day": "2026-12-22",
+          "field": "origin_hub",
+          "value": "MEM",
+          "records": 708,
+          "bad": 24,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-22",
+          "field": "priority",
+          "value": "healthcare",
+          "records": 64,
+          "bad": 5,
+          "priority_bad": 5
+        },
+        {
+          "day": "2026-12-22",
+          "field": "priority",
+          "value": "standard",
+          "records": 1936,
+          "bad": 60,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-22",
+          "field": "service",
+          "value": "PRIORITY_OVERNIGHT",
+          "records": 2000,
+          "bad": 65,
+          "priority_bad": 5
+        },
+        {
+          "day": "2026-12-22",
+          "field": "station_code",
+          "value": "S01",
+          "records": 223,
+          "bad": 8,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-22",
+          "field": "station_code",
+          "value": "S02",
+          "records": 223,
+          "bad": 6,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-22",
+          "field": "station_code",
+          "value": "S03",
+          "records": 222,
+          "bad": 11,
+          "priority_bad": 3
+        },
+        {
+          "day": "2026-12-22",
+          "field": "station_code",
+          "value": "S04",
+          "records": 222,
+          "bad": 4,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-22",
+          "field": "station_code",
+          "value": "S05",
+          "records": 222,
+          "bad": 9,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-22",
+          "field": "station_code",
+          "value": "S06",
+          "records": 222,
+          "bad": 9,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-22",
+          "field": "station_code",
+          "value": "S07",
+          "records": 222,
+          "bad": 6,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-22",
+          "field": "station_code",
+          "value": "S08",
+          "records": 222,
+          "bad": 7,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-22",
+          "field": "station_code",
+          "value": "S09",
+          "records": 222,
+          "bad": 5,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-29",
+          "field": "origin_hub",
+          "value": "IND",
+          "records": 1308,
+          "bad": 51,
+          "priority_bad": 3
+        },
+        {
+          "day": "2026-12-29",
+          "field": "origin_hub",
+          "value": "MEM",
+          "records": 692,
+          "bad": 23,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-29",
+          "field": "priority",
+          "value": "healthcare",
+          "records": 56,
+          "bad": 4,
+          "priority_bad": 4
+        },
+        {
+          "day": "2026-12-29",
+          "field": "priority",
+          "value": "standard",
+          "records": 1944,
+          "bad": 70,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-29",
+          "field": "service",
+          "value": "PRIORITY_OVERNIGHT",
+          "records": 2000,
+          "bad": 74,
+          "priority_bad": 4
+        },
+        {
+          "day": "2026-12-29",
+          "field": "station_code",
+          "value": "S01",
+          "records": 223,
+          "bad": 16,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-29",
+          "field": "station_code",
+          "value": "S02",
+          "records": 223,
+          "bad": 6,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-29",
+          "field": "station_code",
+          "value": "S03",
+          "records": 222,
+          "bad": 9,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-29",
+          "field": "station_code",
+          "value": "S04",
+          "records": 222,
+          "bad": 5,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-29",
+          "field": "station_code",
+          "value": "S05",
+          "records": 222,
+          "bad": 8,
+          "priority_bad": 1
+        },
+        {
+          "day": "2026-12-29",
+          "field": "station_code",
+          "value": "S06",
+          "records": 222,
+          "bad": 8,
+          "priority_bad": 2
+        },
+        {
+          "day": "2026-12-29",
+          "field": "station_code",
+          "value": "S07",
+          "records": 222,
+          "bad": 6,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-29",
+          "field": "station_code",
+          "value": "S08",
+          "records": 222,
+          "bad": 6,
+          "priority_bad": 0
+        },
+        {
+          "day": "2026-12-29",
+          "field": "station_code",
+          "value": "S09",
+          "records": 222,
+          "bad": 10,
+          "priority_bad": 1
+        },
+        {
+          "day": "2027-01-05",
+          "field": "origin_hub",
+          "value": "IND",
+          "records": 1292,
+          "bad": 34,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-05",
+          "field": "origin_hub",
+          "value": "MEM",
+          "records": 708,
+          "bad": 18,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-05",
+          "field": "priority",
+          "value": "healthcare",
+          "records": 59,
+          "bad": 0,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-05",
+          "field": "priority",
+          "value": "standard",
+          "records": 1941,
+          "bad": 52,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-05",
+          "field": "service",
+          "value": "PRIORITY_OVERNIGHT",
+          "records": 2000,
+          "bad": 52,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-05",
+          "field": "station_code",
+          "value": "S01",
+          "records": 223,
+          "bad": 4,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-05",
+          "field": "station_code",
+          "value": "S02",
+          "records": 223,
+          "bad": 6,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-05",
+          "field": "station_code",
+          "value": "S03",
+          "records": 222,
+          "bad": 7,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-05",
+          "field": "station_code",
+          "value": "S04",
+          "records": 222,
+          "bad": 2,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-05",
+          "field": "station_code",
+          "value": "S05",
+          "records": 222,
+          "bad": 7,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-05",
+          "field": "station_code",
+          "value": "S06",
+          "records": 222,
+          "bad": 6,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-05",
+          "field": "station_code",
+          "value": "S07",
+          "records": 222,
+          "bad": 5,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-05",
+          "field": "station_code",
+          "value": "S08",
+          "records": 222,
+          "bad": 7,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-05",
+          "field": "station_code",
+          "value": "S09",
+          "records": 222,
+          "bad": 8,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-12",
+          "field": "origin_hub",
+          "value": "IND",
+          "records": 1314,
+          "bad": 52,
+          "priority_bad": 1
+        },
+        {
+          "day": "2027-01-12",
+          "field": "origin_hub",
+          "value": "MEM",
+          "records": 686,
+          "bad": 297,
+          "priority_bad": 8
+        },
+        {
+          "day": "2027-01-12",
+          "field": "priority",
+          "value": "healthcare",
+          "records": 67,
+          "bad": 9,
+          "priority_bad": 9
+        },
+        {
+          "day": "2027-01-12",
+          "field": "priority",
+          "value": "standard",
+          "records": 1933,
+          "bad": 340,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-12",
+          "field": "service",
+          "value": "PRIORITY_OVERNIGHT",
+          "records": 2000,
+          "bad": 349,
+          "priority_bad": 9
+        },
+        {
+          "day": "2027-01-12",
+          "field": "station_code",
+          "value": "S01",
+          "records": 223,
+          "bad": 32,
+          "priority_bad": 1
+        },
+        {
+          "day": "2027-01-12",
+          "field": "station_code",
+          "value": "S02",
+          "records": 223,
+          "bad": 36,
+          "priority_bad": 1
+        },
+        {
+          "day": "2027-01-12",
+          "field": "station_code",
+          "value": "S03",
+          "records": 222,
+          "bad": 30,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-12",
+          "field": "station_code",
+          "value": "S04",
+          "records": 222,
+          "bad": 39,
+          "priority_bad": 2
+        },
+        {
+          "day": "2027-01-12",
+          "field": "station_code",
+          "value": "S05",
+          "records": 222,
+          "bad": 37,
+          "priority_bad": 2
+        },
+        {
+          "day": "2027-01-12",
+          "field": "station_code",
+          "value": "S06",
+          "records": 222,
+          "bad": 41,
+          "priority_bad": 1
+        },
+        {
+          "day": "2027-01-12",
+          "field": "station_code",
+          "value": "S07",
+          "records": 222,
+          "bad": 38,
+          "priority_bad": 0
+        },
+        {
+          "day": "2027-01-12",
+          "field": "station_code",
+          "value": "S08",
+          "records": 222,
+          "bad": 34,
+          "priority_bad": 1
+        },
+        {
+          "day": "2027-01-12",
+          "field": "station_code",
+          "value": "S09",
+          "records": 222,
+          "bad": 62,
+          "priority_bad": 1
+        }
+      ],
+      "result_sha256": "945c6b077f22c0fbd9a0da787b417c1c11ee1b70f6d2671e71570bbef582509f",
+      "retrieved_at": "2026-12-24T09:15:46.369503Z"
+    },
+    {
+      "evidence_id": "EV-0013",
+      "source": "mini_fedex deployed SQL",
+      "request": "SELECT model, sql_text FROM deployed_models ORDER BY model, version DESC\n-- then: table names after FROM and JOIN",
+      "result": [
+        [
+          "delivery_promise",
+          "fct_on_time"
+        ],
+        [
+          "fct_on_time",
+          "on_time_daily"
+        ],
+        [
+          "int_journey",
+          "fct_on_time"
+        ],
+        [
+          "raw_scans",
+          "stg_scans"
+        ],
+        [
+          "shipments",
+          "int_journey"
+        ],
+        [
+          "station_alias",
+          "fct_on_time"
+        ],
+        [
+          "stations",
+          "int_journey"
+        ],
+        [
+          "stg_scans",
+          "int_journey"
+        ]
+      ],
+      "result_sha256": "b527773a1b17585fd28982aa6172f89fd0bc3d037ff24f3a675d30a062f646ff",
+      "retrieved_at": "2026-12-24T09:15:46.375609Z"
+    },
+    {
+      "evidence_id": "EV-0014",
+      "source": "mini_fedex database",
+      "request": "SELECT c.change_id AS ref, c.layer, c.target, c.summary, c.before_ref, c.after_ref, c.effective_at,\n       true AS logged\nFROM change_log c WHERE c.effective_at >= %s AND c.effective_at < %s\nUNION ALL\nSELECT 'unlogged ' || m.model || ' v' || m.version, 'code', m.model,\n       'Version ' || m.version || ' was deployed but is not in the change log',\n       'v' || (m.version - 1), 'v' || m.version, m.deployed_at, false\nFROM deployed_models m\nWHERE m.deployed_at >= %s AND m.deployed_at < %s AND m.version > 1\n  AND NOT EXISTS (SELECT 1 FROM change_log c WHERE c.layer = 'code' AND c.after_ref = 'v' || m.version\n                  AND split_part(c.target, '.', 1) = m.model)\nORDER BY effective_at, ref\n-- parameters: ['2027-01-05T00:00:00+00:00', '2027-01-14T00:00:00+00:00', '2027-01-05T00:00:00+00:00', '2027-01-14T00:00:00+00:00']\n-- ran: compared with\nSELECT DISTINCT ON (job) job, version FROM job_runs ORDER BY job, run_id DESC",
+      "result": [
+        {
+          "ref": "CHG-682",
+          "layer": "infra",
+          "target": "pipeline runner",
+          "summary": "Worker memory raised from 2 GB to 4 GB",
+          "before_ref": null,
+          "after_ref": null,
+          "effective_at": "2027-01-11T16:00:00+00:00",
+          "logged": true,
+          "ran": null
+        },
+        {
+          "ref": "CHG-882",
+          "layer": "permission",
+          "target": "reporting account",
+          "summary": "Service account key rotated",
+          "before_ref": null,
+          "after_ref": null,
+          "effective_at": "2027-01-11T21:40:00+00:00",
+          "logged": true,
+          "ran": null
+        },
+        {
+          "ref": "CHG-164",
+          "layer": "infra",
+          "target": "platform database",
+          "summary": "Nightly backup moved to 03:00",
+          "before_ref": null,
+          "after_ref": null,
+          "effective_at": "2027-01-11T22:03:00+00:00",
+          "logged": true,
+          "ran": null
+        },
+        {
+          "ref": "CHG-967",
+          "layer": "code",
+          "target": "dashboard",
+          "summary": "On-time chart label renamed",
+          "before_ref": null,
+          "after_ref": null,
+          "effective_at": "2027-01-11T22:27:00+00:00",
+          "logged": true,
+          "ran": null
+        },
+        {
+          "ref": "CHG-361",
+          "layer": "config",
+          "target": "alerting",
+          "summary": "Alert email address updated",
+          "before_ref": null,
+          "after_ref": null,
+          "effective_at": "2027-01-12T01:07:00+00:00",
+          "logged": true,
+          "ran": null
+        },
+        {
+          "ref": "CHG-921",
+          "layer": "config",
+          "target": "pipeline runner",
+          "summary": "Retry limit changed from 2 to 3",
+          "before_ref": null,
+          "after_ref": null,
+          "effective_at": "2027-01-12T02:59:00+00:00",
+          "logged": true,
+          "ran": null
+        }
+      ],
+      "result_sha256": "aacfa2063ff94d9726bde08d08358ad250fb8ddfcf59d4d80f3439c522a24a5f",
+      "retrieved_at": "2026-12-24T09:15:46.383133Z"
+    },
+    {
+      "evidence_id": "EV-0015",
+      "source": "mini_fedex database",
+      "request": "SELECT min(r.event_at) AS first_bad_at\nFROM fct_on_time f JOIN shipments s ON s.tracking_no = f.tracking_no\nJOIN raw_scans r ON r.tracking_no = f.tracking_no\nWHERE f.promise_date = %s AND NOT f.on_time AND s.origin_hub = %s\n-- parameters: ['2027-01-12', 'MEM']",
+      "result": [
+        {
+          "first_bad_at": "2027-01-12T10:50:00+00:00"
+        }
+      ],
+      "result_sha256": "ecd49e8c38f48a3e5d3b4cceb5db0ba8d3a7d9f511a36654345a5b3d4a9c61b6",
+      "retrieved_at": "2026-12-24T09:15:46.468933Z"
+    },
+    {
+      "evidence_id": "EV-0016",
+      "source": "mini_fedex database",
+      "request": "Copy raw tables to the sandbox for ['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12'], record IDs replaced",
+      "result": [
+        {
+          "table": "delivery_promise",
+          "rows": 8
+        },
+        {
+          "table": "raw_scans",
+          "rows": 54000
+        },
+        {
+          "table": "shipments",
+          "rows": 18000
+        },
+        {
+          "table": "station_alias",
+          "rows": 0
+        },
+        {
+          "table": "stations",
+          "rows": 11
+        }
+      ],
+      "result_sha256": "39da62db4673067be5b29e9129959b4ce73eb7c6ecb4513585298ffc7bd568d8",
+      "retrieved_at": "2026-12-24T09:15:47.399548Z"
+    },
+    {
+      "evidence_id": "EV-0017",
+      "source": "sandbox",
+      "request": "Run the pipeline. All replayable changes on",
+      "result": {
+        "value": 82.6,
+        "is_bad": true,
+        "error": null,
+        "changes_on": [],
+        "undone": []
+      },
+      "result_sha256": "5fdeeaeb24df547447054b1bb3987f4cccf0899dada357419ac08591c74a1974",
+      "retrieved_at": "2026-12-24T09:15:47.721254Z"
+    },
+    {
+      "evidence_id": "EV-0018",
+      "source": "mini_fedex deployed SQL",
+      "request": "SELECT DISTINCT ON (model) model, sql_text FROM deployed_models ORDER BY model, version DESC\n-- then: table names after FROM and JOIN",
+      "result": [
+        [
+          "delivery_promise",
+          "fct_on_time"
+        ],
+        [
+          "fct_on_time",
+          "on_time_daily"
+        ],
+        [
+          "int_journey",
+          "fct_on_time"
+        ],
+        [
+          "raw_scans",
+          "stg_scans"
+        ],
+        [
+          "shipments",
+          "int_journey"
+        ],
+        [
+          "station_alias",
+          "fct_on_time"
+        ],
+        [
+          "stations",
+          "int_journey"
+        ],
+        [
+          "stg_scans",
+          "int_journey"
+        ]
+      ],
+      "result_sha256": "b527773a1b17585fd28982aa6172f89fd0bc3d037ff24f3a675d30a062f646ff",
+      "retrieved_at": "2026-12-24T09:15:47.747096Z"
+    },
+    {
+      "evidence_id": "EV-0019",
+      "source": "mini_fedex database",
+      "request": "WITH hub AS (\n    SELECT s.promise_date, s.origin_hub, j.tracking_no,\n           (j.hub_departed_at AT TIME ZONE h.timezone) - s.promise_date AS left_hub\n    FROM int_journey j JOIN shipments s ON s.tracking_no = j.tracking_no\n    JOIN stations h ON h.station_code = s.origin_hub WHERE s.promise_date = ANY(%s)\n), latest AS (\n    SELECT origin_hub, max(left_hub) AS left_hub FROM hub WHERE promise_date <> %s GROUP BY origin_hub, promise_date\n), usual AS (\n    SELECT origin_hub, percentile_cont(0.5) WITHIN GROUP (ORDER BY left_hub) AS left_hub FROM latest GROUP BY 1\n)\nSELECT count(*) AS late,\n       count(*) FILTER (WHERE j.delivered_at > j.delivered_received_at + interval '5 minutes') AS future_scan,\n       count(*) FILTER (WHERE j.delivered_at < j.out_for_delivery_at) AS wrong_order,\n       count(*) FILTER (WHERE hub.left_hub > usual.left_hub + interval '15 minutes') AS left_hub_late\nFROM fct_on_time f JOIN shipments s ON s.tracking_no = f.tracking_no\nJOIN int_journey j ON j.tracking_no = f.tracking_no\nLEFT JOIN hub ON hub.tracking_no = f.tracking_no LEFT JOIN usual ON usual.origin_hub = s.origin_hub\nWHERE f.promise_date = %s AND NOT f.on_time AND s.origin_hub = %s\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12'], '2027-01-12', '2027-01-12', 'MEM']",
+      "result": [
+        {
+          "late": 297,
+          "future_scan": 0,
+          "wrong_order": 0,
+          "left_hub_late": 297
+        }
+      ],
+      "result_sha256": "9eb0627ad47c23def9e32a713e885c4aa2754fbc53664c3c7bf0eb12c2914fde",
+      "retrieved_at": "2026-12-24T09:15:47.865235Z"
+    }
+  ]
+}

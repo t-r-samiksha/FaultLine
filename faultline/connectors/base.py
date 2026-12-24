@@ -1,0 +1,118 @@
+"""What the engine needs from any platform. A new platform means a new connector."""
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Any, Iterator, Protocol
+
+
+@dataclass
+class Fact:
+    """One answer from the platform, with the exact request that produced it."""
+    source: str
+    request: str
+    result: Any         # plain JSON values only
+
+
+class NotAvailable(Exception):
+    """The platform cannot provide this safely."""
+
+
+@dataclass
+class Check:
+    """One number per day. The engine compares the newest day with the earlier ones."""
+    name: str
+    values: dict[date, float]
+    min_change: float           # smaller changes are ignored
+    floor: float                # smallest normal day-to-day variation
+    is_note: bool = False       # worth mentioning, but never a fault on its own
+
+
+@dataclass
+class Undo:
+    """How the sandbox removes one change. The SQL is never saved in the evidence."""
+    label: str
+    name: str                   # the step or raw table it applies to
+    sql: str                    # step: its earlier SELECT. table: a statement that restores the data
+    version: int | None = None  # set for steps, so several edits are undone newest first
+    params: tuple = ()
+    changes_shape: bool = False     # undone first, because the other repairs expect the old shape
+
+
+@dataclass
+class DomainCheck:
+    """A question only this platform can ask about its bad records."""
+    kind: str
+    found: bool | None          # None when there was nothing to check
+    text: str
+    finding: str                # what it means when found, such as "bad source data"
+
+
+class Connector(Protocol):
+    name: str
+    record_words: dict[str, str]    # what to call the records, and a good and a bad result: {records, good, bad}
+
+    def watched_metrics(self, metric: str) -> list[str]:
+        """The metric, and any others that must stay normal for it to be trusted."""
+
+    def metric_step(self, metric: str) -> str:
+        """The pipeline step that produces the metric."""
+
+    def metric_history(self, metric: str, days: int) -> Fact:
+        """Rows of {day, value}, oldest first. A day that is due but has no number has value None."""
+
+    def lineage(self, all_versions: bool = False) -> Fact:
+        """Pairs of [input, step]. Old versions of a step may need inputs the newest one does not."""
+
+    def components(self) -> Fact:
+        """Rows of {name, can_alter}: the parts of the platform that are not tables or steps, and the
+        tables each one can write to. Something that is not listed is treated as able to alter anything."""
+
+    def step_checks(self, step: str, days: list[date]) -> list[tuple[Fact, list[Check]]]:
+        """The health checks of one step. An empty list means the step has none."""
+
+    def affected_groups(self, metric: str, days: list[date]) -> Fact:
+        """Rows of {day, field, value, records, bad, priority_bad}."""
+
+    def first_bad_at(self, metric: str, day: date, field: str | None, value: str | None) -> Fact:
+        """One row {first_bad_at}: the earliest event among the bad records, within a group if given."""
+
+    def changes(self, since: datetime, until: datetime) -> Fact:
+        """Rows of {ref, layer, target, summary, before_ref, after_ref, effective_at, logged, ran}.
+
+        ran is False when a code version was deployed but not used by the last run.
+        rewrites is True when the change alters earlier records, so its time proves nothing.
+        clean is True for a source-data change whose records break no data rule."""
+
+    def undo(self, change: dict, days: list[date]) -> tuple[Undo | None, str, Fact | None]:
+        """How to undo a change, or None with the reason, and any fact that was needed to decide."""
+
+    def job_runs(self, since: datetime, until: datetime) -> Fact:
+        """Rows of {job, status, started_at, finished_at, error}, oldest first.
+
+        status is success, failed or skipped. error is None or {kind, object, account, text}."""
+
+    def domain_checks(self, metric: str, days: list[date], field: str | None,
+                      value: str | None) -> tuple[Fact | None, list[DomainCheck]]:
+        """Checks on the bad records of the last day, within a group if given. Most serious first.
+
+        No fact when the platform has no such checks for this metric."""
+
+    def code_that_ran(self) -> dict[str, str]:
+        """The SELECT each step used in its last run."""
+
+    def uses_current_time(self, code: str) -> bool:
+        """Would this code give another answer when it is run on another day?"""
+
+    def metric_sql(self, metric: str) -> str:
+        """A query for {day, value} that also works in the sandbox."""
+
+    def record_results_sql(self) -> str:
+        """A query, with the day as its parameter, for {record, priority, result} of every record due that day.
+        result is good, bad or missing. It runs in the sandbox."""
+
+    def records_due(self, day: date) -> Fact:
+        """Rows of {priority, records}: how many records the metric should cover that day."""
+
+    def copy_table(self, table: str, days: list[date]) -> tuple[list[tuple[str, str]], Iterator[bytes]]:
+        """Column names and types, and the rows of those days with record IDs replaced.
+
+        Raises NotAvailable if the record IDs cannot be found, so they are never copied by mistake."""
