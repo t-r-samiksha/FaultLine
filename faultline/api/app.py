@@ -13,9 +13,10 @@ import psycopg
 from fastapi import APIRouter, Depends, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown, usage_of
@@ -28,6 +29,7 @@ from faultline.llm.client import LLMClient
 from faultline.sandbox import SANDBOX_URL
 
 BASE = "/api/v1"
+PAGE = Path(__file__).parents[2] / "web" / "dist"       # made by `npm --prefix web run build`
 WEB_PAGE = ["http://localhost:5173", "http://127.0.0.1:5173"]       # the only pages that may read this from a browser
 KEEP_ALIVE = 15     # seconds. An empty comment, so a closed connection is noticed
 EVENT_NAMES = {"replay_run": "replay", "decide_verdict": "verdict"}
@@ -48,7 +50,7 @@ class Signal(BaseModel):
 
 
 def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str = READER_URL,
-               sandbox_url: str = SANDBOX_URL, every: float = 3, new_llm=LLMClient.off) -> FastAPI:
+               sandbox_url: str = SANDBOX_URL, every: float = 3, new_llm=LLMClient.off, page: Path | None = None) -> FastAPI:
     store = Store(folder)
     worker = Worker(store, platform_url, sandbox_url, every, new_llm)
 
@@ -162,7 +164,21 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
                                  media_type="text/event-stream", headers={"Cache-Control": "no-store"})
 
     app.include_router(api)
+    if page and (page / "index.html").exists():
+        add_page(app, page)
     return app
+
+
+def add_page(app: FastAPI, folder: Path) -> None:
+    """Serve the built web page. It may load nothing from other websites."""
+    app.mount("/assets", StaticFiles(directory=folder / "assets"))
+    only_here = {"Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
+                 "Cache-Control": "no-cache"}
+
+    def show():
+        return FileResponse(folder / "index.html", headers=only_here)
+    for path in ("/", "/live", "/saved", "/incidents/{incident_id}", "/saved/incidents/{incident_id}"):
+        app.get(path, include_in_schema=False)(show)
 
 
 async def stream(live: Live, after: int, final_status):

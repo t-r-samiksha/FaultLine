@@ -37,8 +37,8 @@ WEB = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 class Api:
     """A running server. The watcher looks five times a second, so the tests do not wait long."""
 
-    def __init__(self, folder, platform_url=READER_URL, token=TOKEN):
-        self.folder, app = folder, create_app(folder, token, platform_url, every=0.2)
+    def __init__(self, folder, platform_url=READER_URL, token=TOKEN, app=None):
+        self.folder, app = folder, app or create_app(folder, token, platform_url, every=0.2)
         taken = take_port(0)
         self.port, self.worker = taken.getsockname()[1], app.state.worker
         self.server = uvicorn.Server(uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=1))
@@ -559,3 +559,19 @@ def test_usage_and_llm_state(tmp_path):
     assert (usage["incidents"], usage["llm_calls"], usage["tokens_in"], usage["tokens_out"]) == (1, 2, 1000, 200)
     model = usage["models"][0]
     assert (model["model"], model["calls"], model["calls_not_used"], model["seconds"], model["list_price_usd"]) == ("openai/gpt-oss-20b", 2, 1, 3.0, 0.0002)
+
+
+def test_the_built_page_is_served_and_nothing_else(tmp_path):
+    page = tmp_path / "dist"
+    (page / "assets").mkdir(parents=True)
+    (page / "index.html").write_text("<p>the page</p>", encoding="utf-8")
+    (page / "assets" / "a.js").write_text("1", encoding="utf-8")
+    (tmp_path / "secret.txt").write_text("secret", encoding="utf-8")
+    app = create_app(tmp_path / "runs", None, NOWHERE, page=page)
+    with Api(tmp_path / "runs", platform_url=NOWHERE, app=app) as api:
+        for path in ("/", "/live", "/saved", "/incidents/INC-0001", "/saved/incidents/INC-0042"):
+            assert api.ask(path, base="") == (200, "<p>the page</p>")
+        assert api.ask("/assets/a.js", base="") == (200, 1)
+        for path in ("/secret.txt", "/assets/../../secret.txt", "/assets/%2e%2e/%2e%2e/secret.txt", "/api/v1/nothing"):
+            status, answer = api.ask(path, base="")
+            assert status == 404 and "secret" not in str(answer)

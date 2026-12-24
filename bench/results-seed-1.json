@@ -1,0 +1,129 @@
+[
+ {
+  "fault": "cleanup_only",
+  "seed": 1,
+  "truth": {
+   "incident": false,
+   "causes": [],
+   "finding": null,
+   "verdict": null
+  },
+  "faultline": {
+   "said": "nothing_wrong",
+   "causes": [],
+   "verdict": "normal",
+   "seconds": 0.3,
+   "incident_id": "INC-0001",
+   "grade": "right"
+  },
+  "llm_inside": null,
+  "without_replay": {
+   "said": "nothing_wrong",
+   "causes": [],
+   "verdict": "normal",
+   "seconds": 0.3,
+   "incident_id": "INC-0002",
+   "grade": "right"
+  },
+  "llm_alone": {
+   "seconds": 0.9,
+   "calls": 1,
+   "tokens": 2237,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "reason": "The on‑time percentage dropped to 96.4 % on 2027‑01‑12, below the normal 96.8 %. The only change that could affect the on‑time calculation was CHG‑237, which simplified the fct_on_time model at 01:10 UTC, and it aligns with the observed dip.",
+   "grade": "wrong"
+  }
+ },
+ {
+  "fault": "earlier_promise",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "CHG-237"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 10.9,
+   "incident_id": "INC-0003",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 2,
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "tokens_in": 2767,
+   "tokens_out": 572,
+   "seconds": 1.6,
+   "waited": 0.0,
+   "leads": [
+    [
+     "Changed the MEM timezone setting from US/Central to America/Chicago",
+     "confirmed",
+     "SUS-08"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "On 2027-01-12, the on_time_pct was 86.3, below the normal 96.8, and no job failed.",
+     "All 56 past days had a different on_time_pct than when first published, moving by -12.4 to -9.2 points.",
+     "The error occurs at fct_on_time, where the on-time % is 86.2 instead of the normal 96.8.",
+     "SUS-05, titled \"Tidied the on-time comparison\", is one of the changes to blame.",
+     "The number breaks when SUS-05 is applied, and undoing it restores the correct number.",
+     "Of 2000 records due on 2027-01-12, 202 were wrongly marked late, 73 were genuinely late in both runs, and 1725 were on time in both runs.",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "on_time_pct was 86.3 on 2027-01-12; normal is 96.8. Jobs: no job failed",
+     "56 of 56 past days have another number than when they were first published (on_time_pct). They moved by -12.4 to -9.2 points",
+     "It goes wrong at fct_on_time. on-time %: 86.2, normally 96.8",
+     "SUS-05: Tidied the on-time comparison",
+     "The number breaks with this change, and undoing it fixes the number"
+    ]
+   }
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 5.2,
+   "incident_id": "INC-0004",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.7,
+   "calls": 1,
+   "tokens": 2250,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "reason": "The on‑time calculation was altered on 2027‑01‑12 to add a 30‑minute buffer, raising the on‑time percentage for that day.",
+   "grade": "right"
+  }
+ }
+]

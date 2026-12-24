@@ -1,3 +1,8 @@
+# Everything:            docker compose up --build            then open http://127.0.0.1:8000/live
+# Break the platform:    docker compose run --rm platform break station_merge
+# Only the databases:    docker compose up -d --wait platform-db sandbox-db
+#
+# Every port is open to this computer only, and no container can control Docker.
 services:
   platform-db:
     image: postgres:16
@@ -6,7 +11,7 @@ services:
       POSTGRES_PASSWORD: pipeline
       POSTGRES_DB: platform
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - ./mini_fedex/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
@@ -38,5 +43,45 @@ services:
       timeout: 3s
       retries: 30
 
+  # Creates healthy data the first time and then stops. Also used to break the platform.
+  platform:
+    build: {context: ., target: platform}
+    command: setup --if-empty
+    environment:
+      PIPELINE_DB_URL: postgresql://pipeline:pipeline@platform-db:5432/platform
+    depends_on:
+      platform-db: {condition: service_healthy}
+
+  # The API, the watcher and the web page. It has only the read-only login. Without LLM_API_KEY the LLM is off.
+  faultline:
+    build: {context: ., target: faultline}
+    environment:
+      PLATFORM_DB_URL: postgresql://faultline_reader:reader@platform-db:5432/platform
+      SANDBOX_DB_URL: postgresql://sandbox:sandbox@sandbox-db:5432/sandbox
+      LLM_ENABLED: ${LLM_ENABLED:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      MONITOR_TOKEN: ${MONITOR_TOKEN:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - runs:/app/runs
+    networks:
+      - default
+      - sandbox
+    depends_on:
+      platform: {condition: service_completed_successfully}
+      sandbox-db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    init: true
+
 networks:
   sandbox:
+
+volumes:
+  runs:

@@ -35,7 +35,7 @@ def show(conn) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Control Mini FedEx")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("setup")
+    commands.add_parser("setup").add_argument("--if-empty", action="store_true", help="do nothing if there is data")
     commands.add_parser("status")
     breaker = commands.add_parser("break")
     breaker.add_argument("fault", choices=sorted(FAULTS))
@@ -48,7 +48,10 @@ def main() -> None:
         sys.exit(f"Cannot reach the database. Is Docker running? Try: docker compose up -d --wait\n{error}")
 
     with conn:
-        if args.command in ("setup", "break"):
+        ready = conn.execute("SELECT to_regclass('platform.on_time_daily')").fetchone()[0] is not None
+        if args.command == "setup" and args.if_empty and ready:
+            print("There is data already, so nothing was changed.")
+        elif args.command in ("setup", "break"):
             print("Creating healthy data...")
             generate.generate(conn)
             pipeline.deploy_all(conn)
@@ -58,7 +61,7 @@ def main() -> None:
                 print(f"Injecting: {args.fault}")
                 faults.inject(conn, args.fault, args.seed, FAULTS, EXPECTED)
             pipeline.run(conn)
-        elif conn.execute("SELECT to_regclass('platform.on_time_daily')").fetchone()[0] is None:
+        elif not ready:
             sys.exit("No data yet. Run: python manage.py setup")
         show(conn)
 
