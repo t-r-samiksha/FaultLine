@@ -5,35 +5,35 @@ Status: `verdict_ready`
 | Step | Kind | Name | Detail | Evidence | Time (ms) |
 | --- | --- | --- | --- | --- | --- |
 | 1 | state | detecting |  |  |  |
-| 2 | tool_call | metric\_history | arguments: \["on\_time\_pct", 57\]; rows: 57 | EV-0001 | 101 |
+| 2 | tool_call | metric\_history | arguments: \["on\_time\_pct", 57\]; rows: 57 | EV-0001 | 116 |
 | 3 | tool_call | published\_history | arguments: \["on\_time\_pct", 57\]; rows: 56 | EV-0002 | 6 |
 | 4 | rule | compare\_past\_days | metric: on\_time\_pct; limit: 0.1; days: 56; result: Not possible: only one run has published these days, so there is nothing earlier to compare with |  |  |
 | 5 | rule | missing\_number | metric: on\_time\_pct; day: 2027-01-12; result: incident |  |  |
-| 6 | tool_call | metric\_history | arguments: \["parcels\_counted\_pct", 57\]; rows: 57 | EV-0003 | 89 |
-| 7 | tool_call | published\_history | arguments: \["parcels\_counted\_pct", 57\]; rows: 56 | EV-0004 | 52 |
+| 6 | tool_call | metric\_history | arguments: \["parcels\_counted\_pct", 57\]; rows: 57 | EV-0003 | 97 |
+| 7 | tool_call | published\_history | arguments: \["parcels\_counted\_pct", 57\]; rows: 56 | EV-0004 | 67 |
 | 8 | rule | compare\_past\_days | metric: parcels\_counted\_pct; limit: 0.1; days: 56; result: Not possible: only one run has published these days, so there is nothing earlier to compare with |  |  |
 | 9 | rule | missing\_number | metric: parcels\_counted\_pct; day: 2027-01-12; result: incident |  |  |
 | 10 | state | investigating | step: jobs |  |  |
-| 11 | tool_call | job\_runs | arguments: \["2027-01-11T00:00:00+00:00", "2027-01-14T00:00:00+00:00"\]; rows: 8 | EV-0005 | 5 |
+| 11 | tool_call | job\_runs | arguments: \["2027-01-11T00:00:00+00:00", "2027-01-14T00:00:00+00:00"\]; rows: 8 | EV-0005 | 6 |
 | 12 | rule | can\_replay\_failure | result: false; failed\_step: null |  |  |
 | 13 | state | investigating | step: locate |  |  |
-| 14 | tool_call | lineage | arguments: \[\]; rows: 10 | EV-0006 | 9 |
-| 15 | tool_call | step\_checks | arguments: \["stg\_scans", \["2026-11-17", "2026-11-24", "2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29", "2027-01-05", "2027-01-12"\]\]; rows: 135 | EV-0007, EV-0008, EV-0009, EV-0010 | 353 |
+| 14 | tool_call | lineage | arguments: \[\]; rows: 10 | EV-0006 | 10 |
+| 15 | tool_call | step\_checks | arguments: \["stg\_scans", \["2026-11-17", "2026-11-24", "2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29", "2027-01-05", "2027-01-12"\]\]; rows: 135 | EV-0007, EV-0008, EV-0009, EV-0010 | 403 |
 | 16 | rule | check\_step | step: stg\_scans; ok: true; finding: null |  |  |
-| 17 | tool_call | step\_checks | arguments: \["int\_journey", \["2026-11-17", "2026-11-24", "2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29", "2027-01-05", "2027-01-12"\]\]; rows: 194 | EV-0011, EV-0012, EV-0013 | 123 |
+| 17 | tool_call | step\_checks | arguments: \["int\_journey", \["2026-11-17", "2026-11-24", "2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29", "2027-01-05", "2027-01-12"\]\]; rows: 194 | EV-0011, EV-0012, EV-0013 | 141 |
 | 18 | rule | check\_step | step: int\_journey; ok: true; finding: null |  |  |
-| 19 | tool_call | step\_checks | arguments: \["fct\_on\_time", \["2026-11-17", "2026-11-24", "2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29", "2027-01-05", "2027-01-12"\]\]; rows: 209 | EV-0014, EV-0015, EV-0016, EV-0017 | 146 |
+| 19 | tool_call | step\_checks | arguments: \["fct\_on\_time", \["2026-11-17", "2026-11-24", "2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29", "2027-01-05", "2027-01-12"\]\]; rows: 209 | EV-0014, EV-0015, EV-0016, EV-0017 | 153 |
 | 20 | rule | check\_step | step: fct\_on\_time; ok: false; finding: rows per 100 input records: 0.0, normally 100.0 |  |  |
-| 21 | tool_call | step\_checks | arguments: \["on\_time\_daily", \["2026-11-17", "2026-11-24", "2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29", "2027-01-05", "2027-01-12"\]\]; rows: 33 | EV-0018, EV-0019 | 42 |
+| 21 | tool_call | step\_checks | arguments: \["on\_time\_daily", \["2026-11-17", "2026-11-24", "2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29", "2027-01-05", "2027-01-12"\]\]; rows: 33 | EV-0018, EV-0019 | 37 |
 | 22 | rule | check\_step | step: on\_time\_daily; ok: false; finding: rows per 100 input records: 0.0, normally 100.0 |  |  |
-| 23 | tool_call | affected\_groups | arguments: \["on\_time\_pct", \["2026-11-17", "2026-11-24", "2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29", "2027-01-05", "2027-01-12"\]\]; rows: 112 | EV-0020 | 66 |
+| 23 | tool_call | affected\_groups | arguments: \["on\_time\_pct", \["2026-11-17", "2026-11-24", "2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29", "2027-01-05", "2027-01-12"\]\]; rows: 112 | EV-0020 | 69 |
 | 24 | rule | find\_shared\_value | result: \[\] |  |  |
 | 25 | rule | severity | affected\_pct: 100; priority\_bad: null; priority\_limit: 10; result: S1 |  |  |
 | 26 | state | investigating | step: suspects |  |  |
 | 27 | tool_call | lineage | arguments: \[true\]; rows: 10 | EV-0021 | 5 |
 | 28 | tool_call | components | arguments: \[\]; rows: 6 | EV-0022 | 4 |
-| 29 | tool_call | changes | arguments: \["2027-01-05T00:00:00+00:00", "2027-01-14T00:00:00+00:00"\]; rows: 7 | EV-0023 | 1800 |
-| 30 | tool_call | first\_bad\_at | arguments: \["on\_time\_pct", "2027-01-12", null, null\]; rows: 1 | EV-0024 | 67 |
+| 29 | tool_call | changes | arguments: \["2027-01-05T00:00:00+00:00", "2027-01-14T00:00:00+00:00"\]; rows: 7 | EV-0023 | 1721 |
+| 30 | tool_call | first\_bad\_at | arguments: \["on\_time\_pct", "2027-01-12", null, null\]; rows: 1 | EV-0024 | 61 |
 | 31 | rule | could\_alter\_data | suspect\_id: SUS-01; result: false; reason: pipeline runner cannot alter the source data |  |  |
 | 32 | rule | drop\_suspect | suspect\_id: SUS-01; result: false; reason: null |  |  |
 | 33 | tool_call | undo | arguments: \["CHG-682", \["2026-11-17", "2026-11-24", "2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29", "2027-01-05", "2027-01-12"\]\] |  | 0 |
@@ -78,15 +78,15 @@ Status: `verdict_ready`
 | 72 | state | investigating | step: verdict |  |  |
 | 73 | rule | decide\_verdict | result: SUPPORTED; finding: null; cause\_ids: \["SUS-07"\]; ran: false; reproduced\_live: false; still\_bad\_with\_all\_undone: null; confirmed\_both\_ways: false; confirmed\_separately: false; could\_not\_undo: \[\]; not\_ruled\_out: \["SUS-07"\]; undone\_matches\_live: true; no\_live\_number: false |  | 0 |
 | 74 | state | investigating | step: impact |  |  |
-| 75 | tool_call | records\_due | arguments: \["2027-01-12"\]; rows: 2 | EV-0026 | 15 |
-| 76 | rule | measure\_impact | available: false; compared\_runs: \[\]; reasons: \["Today's number is missing. 2000 parcels were due", "Impact is not available, because no cause was proven (verdict: SUPPORTED)"\]; summary: null; groups: {}; results: {}; not\_compared: \[\]; past\_days: Not possible: only one run has published these days, so there is nothing earlier to compare with |  | 20 |
+| 75 | tool_call | records\_due | arguments: \["2027-01-12"\]; rows: 2 | EV-0026 | 16 |
+| 76 | rule | measure\_impact | available: false; compared\_runs: \[\]; reasons: \["Today's number is missing. 2000 parcels were due", "Impact is not available, because no cause was proven (verdict: SUPPORTED)"\]; summary: null; groups: {}; results: {}; not\_compared: \[\]; past\_days: Not possible: only one run has published these days, so there is nothing earlier to compare with |  | 19 |
 | 77 | state | investigating | step: notes |  |  |
-| 78 | tool_call | notes | arguments: \["2026-12-13T00:00:00+00:00", "2027-01-14T00:00:00+00:00"\]; rows: 11 | EV-0027 | 6 |
-| 79 | llm_call | extract\_changes | attempt: 1; provider: groq; model: openai/gpt-oss-20b; model\_answered: openai/gpt-oss-20b; library: urllib of Python 3.14.5; prompt\_version: p1; prompt\_sha256: 40c0a4c6933d2cc197f531c7f9f4a45985e1aaba0b075367278da3c721aebe41; settings: {"effort": "low", "max\_output\_tokens": 2000, "timeout\_seconds": 30.0, "temperature": 0, "seed": 1}; list\_price\_usd: 0.000367; request\_id: chatcmpl-47b8590b-e28f-4b23-961c-fddae4717daf; stop\_reason: end\_turn; outcome: ok |  | 731 |
-| 80 | tool_call | changes | arguments: \["2026-12-13T00:00:00+00:00", "2027-01-05T00:00:00+00:00"\]; rows: 1 | EV-0028 | 1565 |
+| 78 | tool_call | notes | arguments: \["2026-12-13T00:00:00+00:00", "2027-01-14T00:00:00+00:00"\]; rows: 11 | EV-0027 | 5 |
+| 79 | llm_call | extract\_changes | attempt: 1; provider: groq; model: openai/gpt-oss-20b; model\_answered: openai/gpt-oss-20b; library: urllib of Python 3.14.5; prompt\_version: p1; prompt\_sha256: 40c0a4c6933d2cc197f531c7f9f4a45985e1aaba0b075367278da3c721aebe41; settings: {"effort": "low", "max\_output\_tokens": 2000, "timeout\_seconds": 30.0, "temperature": 0, "seed": 1}; list\_price\_usd: 0.000367; request\_id: chatcmpl-98e9d188-51ec-40f3-9444-d2e96c6d0499; stop\_reason: end\_turn; outcome: ok |  | 547 |
+| 80 | tool_call | changes | arguments: \["2026-12-13T00:00:00+00:00", "2027-01-05T00:00:00+00:00"\]; rows: 1 | EV-0028 | 1621 |
 | 81 | rule | confirm\_lead | target: MEM timezone setting; result: confirmed; suspect\_id: SUS-08; reason: The platform's own records show it: stations.MEM.timezone was changed but is not in the change log |  |  |
 | 82 | state | investigating | step: report |  |  |
-| 83 | llm_call | write\_report | attempt: 1; provider: groq; model: openai/gpt-oss-20b; model\_answered: openai/gpt-oss-20b; library: urllib of Python 3.14.5; prompt\_version: p1; prompt\_sha256: 3c241087ffd294cb00c78a3d2a6b67c513b3ae2a802f965af1d8316e516d990d; settings: {"effort": "low", "max\_output\_tokens": 2000, "timeout\_seconds": 30.0, "temperature": 0, "seed": 1}; list\_price\_usd: 0.000298; request\_id: chatcmpl-f4529ad3-4df9-466b-b7c8-bbd4ca20f005; stop\_reason: end\_turn; outcome: ok |  | 785 |
+| 83 | llm_call | write\_report | attempt: 1; provider: groq; model: openai/gpt-oss-20b; model\_answered: openai/gpt-oss-20b; library: urllib of Python 3.14.5; prompt\_version: p1; prompt\_sha256: 3c241087ffd294cb00c78a3d2a6b67c513b3ae2a802f965af1d8316e516d990d; settings: {"effort": "low", "max\_output\_tokens": 2000, "timeout\_seconds": 30.0, "temperature": 0, "seed": 1}; list\_price\_usd: 0.000298; request\_id: chatcmpl-8e2af584-15ae-45a1-ae81-b30eb16bf8e8; stop\_reason: end\_turn; outcome: ok |  | 821 |
 | 84 | state | verdict\_ready |  |  |  |
 
 Totals: 26 tool calls, 0 of them replay runs, 2 LLM calls.
