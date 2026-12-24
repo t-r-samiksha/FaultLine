@@ -40,7 +40,7 @@ def investigate(connector, metric: str, folder: Path = RUNS, sandbox_url: str = 
 
 
 def run_steps(connector, log, metric: str, sandbox_url: str) -> None:
-    run, results = log.run, {}
+    run, results, histories = log.run, {}, {}
     numbers = [detect(connector, log, name) for name in connector.watched_metrics(metric)]
     # Investigate the first number that is wrong. The others must be normal before anything counts as fixed.
     found = next((n for status in (DetectionStatus.INCIDENT, DetectionStatus.UNCERTAIN) for n in numbers
@@ -52,7 +52,7 @@ def run_steps(connector, log, metric: str, sandbox_url: str) -> None:
         log.trace.state("investigating", step="jobs")
         jobs = read_jobs(connector, log, found)
         log.trace.state("investigating", step="locate")
-        run.location = locate(connector, log, metric, found.day)
+        run.location = locate(connector, log, metric, found.day, past_changed=bool(found.changed_days))
         if found.status == DetectionStatus.INCIDENT:
             count_priority(connector, log, [found.metric] + [n.metric for n in run.watched if n.status == DetectionStatus.INCIDENT])
             affected = 100 if found.actual is None else max(
@@ -60,7 +60,7 @@ def run_steps(connector, log, metric: str, sandbox_url: str) -> None:
             found.severity = severity(affected, run.location.priority_bad, connector.priority_limit)
             log.trace.rule("severity", affected_pct=affected, priority_bad=run.location.priority_bad,
                            priority_limit=connector.priority_limit, result=found.severity)
-            results = find_cause(connector, log, metric, sandbox_url)
+            results, histories = find_cause(connector, log, metric, sandbox_url)
             if not run.replay.proven:
                 log.trace.state("investigating", step="checks")
                 run.checks = run_checks(connector, log, metric, jobs)
@@ -71,15 +71,14 @@ def run_steps(connector, log, metric: str, sandbox_url: str) -> None:
             "result": run.verdict.verdict, "finding": run.verdict.finding, "cause_ids": run.verdict.cause_ids}
             | (run.replay.model_dump(include=VERDICT_INPUTS) if run.replay else {}), began)
         log.trace.state("investigating", step="impact")
-        began = time.monotonic()
-        run.impact = measure_impact(connector, log, results)
+        began, saved = time.monotonic(), len(run.evidence)
+        run.impact = measure_impact(connector, log, results, histories)
         counted = log.trace.add("rule", "measure_impact", {
             "available": run.impact.available, "compared_runs": run.impact.compared_runs, "reasons": run.impact.reasons,
             "summary": run.impact.summary, "groups": {g.name: g.records for g in run.impact.groups},
             "results": {r.label: {g.name: g.records for g in r.groups} for r in run.impact.results},
-            "not_compared": run.impact.not_compared}, began)
-        if run.impact.available:
-            counted.saved_as.append(run.impact.evidence_ids[-1])
+            "not_compared": run.impact.not_compared, "past_days": run.impact.past_summary}, began)
+        counted.saved_as += [e.evidence_id for e in run.evidence[saved:] if e.source == "sandbox"]
         log.trace.state("verdict_ready")
     reject_unknown_ids(run)
     run.complete = True
@@ -98,9 +97,11 @@ def count_priority(connector, log, wrong: list[str]) -> None:
         run.location.priority_bad = fact.result[0]["priority_bad"]
 
 
-def find_cause(connector, log, metric: str, sandbox_url: str) -> dict:
-    """List the suspects, copy the inputs to the sandbox and replay. Returns every record's result in each run."""
-    results = {}
+def find_cause(connector, log, metric: str, sandbox_url: str) -> tuple[dict, dict]:
+    """List the suspects, copy the inputs to the sandbox and replay.
+
+    Returns every record's result in each run, and every number by day in each run."""
+    results, by_run = {}, {}
     log.trace.state("investigating", step="suspects")
     run, day, others = log.run, log.run.detection.day, log.run.watched
     lineage = connector.lineage(all_versions=True)
@@ -114,11 +115,11 @@ def find_cause(connector, log, metric: str, sandbox_url: str) -> dict:
     clock_steps = [step for step in order if step in code and connector.uses_current_time(code[step])]
     if run.detection.actual is None and run.detection.failed_error is None:
         run.replay = no_replay(run, "There is no live number to reproduce", lineage_id)
-        return results
+        return results, by_run
     if clock_steps:
         run.replay = no_replay(run, f"Not reliably replayable, because the current time is used by: "
                                f"{', '.join(clock_steps)}", lineage_id)
-        return results
+        return results, by_run
     log.trace.state("investigating", step="replay")
     try:
         with Sandbox(sandbox_url) as sandbox:
@@ -130,6 +131,7 @@ def find_cause(connector, log, metric: str, sandbox_url: str) -> dict:
             def run_with(on: set[str]) -> dict:
                 histories, results[frozenset(on)] = sandbox.run(
                     *pipeline_with(order, code, undos, on), metric_sql, connector.record_results_sql(), day)
+                by_run[frozenset(on)] = histories
                 return histories if others else histories[metric]
 
             run.replay = replay(run.suspects, run_with, run.detection, log, others)
@@ -137,7 +139,7 @@ def find_cause(connector, log, metric: str, sandbox_url: str) -> dict:
     except (SandboxError, NotAvailable) as error:
         log.trace.add("tool_call", "sandbox", {"error": str(error)})
         run.replay = no_replay(run, str(error), lineage_id)
-    return results
+    return results, by_run
 
 
 def no_replay(run: Investigation, why: str, evidence_id: str) -> ReplayOutcome:
@@ -156,6 +158,8 @@ def show(run: Investigation) -> None:
     print(f"  Result: {found.status.upper()}  {found.severity or ''}  {found.evidence_ids}")
     for other in run.watched:
         print(f"  Also checked: {other.metric} {other.actual}, normal is {other.expected}: {other.status.upper()}")
+    for number in [found] + run.watched:
+        print(f"  Past days, {number.metric}: {number.past_check}")
     if found.jobs:
         print(f"  Jobs: {found.jobs}")
     if where:
@@ -231,6 +235,8 @@ def show_impact(impact) -> None:
         print(f"    {text}")
     if impact.available:
         print(f"    {impact.due:>5} due in total")
+    if impact.past_days:
+        print(f"    {impact.past_summary}")
 
 
 def show_groups(groups) -> None:

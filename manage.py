@@ -52,6 +52,8 @@ def main() -> None:
             print("Creating healthy data...")
             generate.generate(conn)
             pipeline.deploy_all(conn)
+            print("Running and publishing yesterday's pipeline...")
+            pipeline.run_yesterday(conn)
             if args.command == "break":
                 print(f"Injecting: {args.fault}")
                 faults.inject(conn, args.fault, args.seed, FAULTS, EXPECTED)

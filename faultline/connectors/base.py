@@ -70,6 +70,8 @@ class Connector(Protocol):
     priority_limit: int             # this many bad priority records make an incident S1
     record_words: dict[str, str]    # what to call the records, and a good and a bad result: {records, good, bad}
 
+    history_tables: list[str]       # append-only records of earlier results. Writing to them changes no result
+
     main_metric: str                # the one to check when a pipeline run ends
     metrics: list[str]              # every metric that can be investigated
 
@@ -84,6 +86,12 @@ class Connector(Protocol):
 
     def metric_history(self, metric: str, days: int) -> Fact:
         """Rows of {day, value}, oldest first. A day that is due but has no number has value None."""
+
+    def published_history(self, metric: str, days: int) -> Fact:
+        """Rows of {day, first, now, runs}, oldest first: the number each day had when it was first published, the
+        number the platform shows now, and how many runs have published it. Leave this function out, or return
+        no rows, if the platform keeps no such record. step_checks and affected_groups should use the first
+        published values for past days too, if the platform has them."""
 
     def lineage(self, all_versions: bool = False) -> Fact:
         """Pairs of [input, step]. Old versions of a step may need inputs the newest one does not."""

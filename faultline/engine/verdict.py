@@ -1,7 +1,7 @@
 """Choose the verdict with fixed rules, and explain it with claims that point to evidence. No LLM here."""
 from collections import defaultdict
 
-from faultline.formats import (CheckOutcome, CheckResult, Claim, DetectionStatus, Investigation, ReplayOutcome,
+from faultline.formats import (ChangedDay, CheckOutcome, CheckResult, Claim, DetectionStatus, Investigation, ReplayOutcome,
                                Suspect, SuspectStatus, Verdict, VerdictType)
 
 MIN_CHECKS = 2
@@ -176,6 +176,14 @@ def ids_of(changes: list[Suspect]) -> list[str]:
     return list(dict.fromkeys(i for s in changes for i in s.evidence_ids))
 
 
+def how_far(days: list[ChangedDay]) -> str:
+    """By how much past days moved since they were first published."""
+    moves = sorted(round(d.now - d.first, 2) for d in days if d.now is not None)
+    if not moves:
+        return "Their numbers are gone"
+    return f"They moved by {moves[0]:+}" + (f" to {moves[-1]:+}" if moves[0] != moves[-1] else "") + " points"
+
+
 def what_happened(run: Investigation) -> list[Claim]:
     """The part of the story that is true whatever the cause is."""
     found, where = run.detection, run.location
@@ -186,6 +194,10 @@ def what_happened(run: Investigation) -> list[Claim]:
         if other.status == DetectionStatus.INCIDENT and other.actual is not None:
             chain.append(Claim(text=f"{other.metric} was also wrong: {other.actual}, normally {other.expected}",
                                evidence_ids=other.evidence_ids))
+    for item in [found] + run.watched:
+        if item.changed_days:
+            chain.append(Claim(text=f"{item.past_check} ({item.metric}). {how_far(item.changed_days)}",
+                               evidence_ids=item.evidence_ids[1:2]))
     for step in where.steps:
         if step.name == where.first_bad_step:
             chain.append(Claim(text=f"It goes wrong at {step.name}. {step.finding}", evidence_ids=step.evidence_ids))

@@ -11,7 +11,8 @@ MIN_EXPLAINED = 0.8     # a shared value must explain most of the extra bad reco
 MIN_LIFT = 1.5          # and hold more of them than its size alone would give
 
 
-def locate(connector, log, metric: str, day: date) -> Location:
+def locate(connector, log, metric: str, day: date, past_changed: bool = False) -> Location:
+    """past_changed: past days no longer show what was first published, so rebuilt tables are a poor comparison."""
     past = same_weekdays(day)
     fact = connector.lineage()
     location = Location(evidence_ids=[log.record(fact)])
@@ -26,7 +27,8 @@ def locate(connector, log, metric: str, day: date) -> Location:
         if step.ok is False and location.first_bad_step is None:
             location.first_bad_step = name
     if location.first_bad_step is None:
-        location.missing.append("No step differs from normal, so the first bad step is unknown")
+        location.missing.append("No step differs from normal, so the first bad step is unknown" + (
+            ". Past days changed too, and the platform keeps no earlier measurements of its steps" if past_changed else ""))
 
     fact = connector.affected_groups(metric, past + [day])
     groups_id = log.record(fact)

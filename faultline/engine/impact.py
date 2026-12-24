@@ -2,6 +2,8 @@
 from collections import Counter
 
 from faultline.connectors.base import Fact
+from faultline.engine.detect import PAST_CHANGE
+from faultline.engine.verdict import how_far
 from faultline.formats import Impact, ImpactGroup, ImpactResult
 
 # (result in the bad run, result with the causes undone) -> group. The connector supplies the words.
@@ -22,8 +24,41 @@ class CannotCompare(ValueError):
     """The two runs do not describe the same records."""
 
 
-def measure_impact(connector, log, results: dict[frozenset, list[tuple] | None]) -> Impact:
-    """results holds the records of each replay run: (record, priority, result)."""
+def measure_impact(connector, log, results: dict[frozenset, list[tuple] | None],
+                   histories: dict[frozenset, dict] | None = None) -> Impact:
+    """results holds the records of each replay run: (record, priority, result). histories holds its numbers by day."""
+    impact = count_records(connector, log, results)
+    add_past_days(log, impact, histories or {})
+    return impact
+
+
+def add_past_days(log, impact: Impact, histories: dict[frozenset, dict]) -> None:
+    """Say which past days changed since they were first published, and what undoing the causes gives for them."""
+    run = log.run
+    found = next((n for n in [run.detection] + run.watched if n.changed_days), run.detection)
+    impact.past_summary = found.past_check
+    if not found.changed_days:
+        return
+    impact.past_days = [day.model_copy() for day in found.changed_days]
+    impact.past_summary = f"{found.metric}: {found.past_check}. {how_far(found.changed_days)}"
+    impact.evidence_ids = list(dict.fromkeys(impact.evidence_ids + found.evidence_ids[1:2]))
+    if not (run.replay and run.replay.proven):
+        return
+    fixed = frozenset(s.suspect_id for s in run.suspects if s.replayable) - set(run.replay.cause_ids)
+    history = histories.get(fixed, {}).get(found.metric, {})
+    again = [day for day in impact.past_days if day.day in history]
+    for day in again:
+        day.undone = round(history[day.day], 2)
+    if again:
+        back = sum(abs(day.undone - day.first) < PAST_CHANGE for day in again)
+        impact.past_summary += (f". The sandbox re-ran {len(again)} of them with every cause undone, and {back} show the "
+                                "first published number again")
+        impact.evidence_ids.append(log.record(Fact(
+            "sandbox", f"Read {found.metric} for past days in the run with every cause undone",
+            [{"day": day.day.isoformat(), "first": day.first, "now": day.now, "undone": day.undone} for day in again])))
+
+
+def count_records(connector, log, results: dict[frozenset, list[tuple] | None]) -> Impact:
     run, words = log.run, connector.record_words
     day, reasons, ids = run.detection.day, [], []
     due, replayed = None, [r.evidence_id for r in run.replay.runs] if run.replay else []

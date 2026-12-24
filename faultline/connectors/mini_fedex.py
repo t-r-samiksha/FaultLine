@@ -21,6 +21,9 @@ READER_URL = os.getenv("PLATFORM_DB_URL",
 # Tables that must never be copied unless we know which column to replace.
 HOLDS_TRACKING_NUMBERS = {"shipments", "raw_scans"}
 
+# Append-only: what each earlier run said about every day. A rebuild cannot change them.
+HISTORY_TABLES = ["published_results", "published_steps", "published_groups"]
+
 # Average times are in UTC, so weeks on both sides of a clock change would differ by an hour.
 SCANS = """
 SELECT s.promise_date AS day,
@@ -87,6 +90,22 @@ WITH clock AS (
 )
 SELECT day, value FROM all_days
 WHERE day > (SELECT max(day) FROM all_days) - %s ORDER BY 1"""
+
+# What a day's number was when it was first published, and what the platform shows now.
+PUBLISHED = """
+WITH published AS ({published}), numbers AS ({numbers}),
+first AS (SELECT DISTINCT ON (day) day, value, count(*) OVER (PARTITION BY day) AS runs
+          FROM published ORDER BY day, run_no)
+SELECT f.day, f.value AS first, n.value AS now, f.runs FROM first f LEFT JOIN numbers n ON n.day = f.day
+WHERE f.day > (SELECT max(day) FROM first) - %s ORDER BY 1"""
+
+FIRST_STEPS = """
+SELECT DISTINCT ON (measure, item, day) day, measure, item, value FROM published_steps
+WHERE step = %s AND day = ANY(%s) ORDER BY measure, item, day, run_no"""
+
+FIRST_GROUPS = """
+SELECT DISTINCT ON (day, field, value) day, field, value, records, bad, priority_bad FROM published_groups
+WHERE metric = %s AND day = ANY(%s) ORDER BY day, field, value, run_no"""
 
 ON_TIME_VALUE = "SELECT promise_date AS day, on_time_pct AS value FROM on_time_daily"
 
@@ -170,14 +189,19 @@ class Metric:
     bad: str                # which records are bad
     join: str               # how shipments join to fct_on_time to find them
     fields: dict[str, str]  # descriptive fields that bad records can share, and where to find them
+    published: str          # a query for {run_no, day, value} in the append-only record
 
 
 SHIPMENT_FIELDS = {"origin_hub": "s.origin_hub", "service": "s.service", "priority": "s.priority"}
 METRICS = {
     "on_time_pct": Metric("on_time_daily", ON_TIME_VALUE, "NOT f.on_time", "JOIN",
-                          {"station_code": "f.station_code"} | SHIPMENT_FIELDS),
+                          {"station_code": "f.station_code"} | SHIPMENT_FIELDS,
+                          "SELECT run_no, day, on_time_pct AS value FROM published_results"),
     "parcels_counted_pct": Metric("on_time_daily", COUNTED_VALUE, "f.tracking_no IS NULL", "LEFT JOIN",
-                                  {"station_code": "s.dest_station"} | SHIPMENT_FIELDS),
+                                  {"station_code": "s.dest_station"} | SHIPMENT_FIELDS,
+                                  """SELECT p.run_no, p.day, 100.0 * p.parcels_counted / s.due AS value
+FROM published_results p JOIN (SELECT promise_date, count(*) AS due FROM shipments GROUP BY 1) s
+  ON s.promise_date = p.day"""),
 }
 
 LAST_RUNS = """
@@ -330,6 +354,7 @@ class MiniFedexConnector:
     priority_limit = PRIORITY_LIMIT
     record_words = {"records": "parcels", "good": "on time", "bad": "late"}
     main_metric, metrics = "on_time_pct", list(METRICS)
+    history_tables = HISTORY_TABLES
 
     def __init__(self, url: str = READER_URL, hold: bool = False):
         """hold makes a reset wait until we have finished reading. A snapshot alone does not stop one."""
@@ -459,6 +484,10 @@ class MiniFedexConnector:
         newest_scan = "(SELECT max(received_at) FROM raw_scans)" if self._has("raw_scans", "received_at") else "NULL"
         return self._ask(HISTORY.format(newest_scan=newest_scan, due=due, numbers=numbers, step=chosen.step), (days,))
 
+    def published_history(self, metric: str, days: int) -> Fact:
+        chosen = METRICS[metric]
+        return self._ask(PUBLISHED.format(published=chosen.published, numbers=chosen.value), (days,))
+
     def lineage(self, all_versions: bool = False) -> Fact:
         """Read the inputs of each step from its SQL. Only the pairs are kept, not the SQL."""
         newest = "" if all_versions else "DISTINCT ON (model) "
@@ -477,42 +506,50 @@ class MiniFedexConnector:
         return self._ask("SELECT name, can_alter FROM components ORDER BY name")
 
     def step_checks(self, step: str, days: list[date]) -> list[tuple[Fact, list[Check]]]:
+        """Today is measured in the tables. Past days use what was first published, because a rebuild changes them too."""
+        first = self._ask(FIRST_STEPS, (step, [day for day in days if day != max(days)]))
+        numbers = lambda query: self._numbers(query, days, first.result)
+        by_value = lambda query, *rest, **more: self._by_value(query, days, first.result, *rest, **more)
         if step == "stg_scans":
-            return [self._numbers(SCANS, days),
-                    self._by_value(SCAN_TIMES, days, "average minute of {}", 5, 1, fill=None),
-                    self._by_value(SCAN_SHARES, days, "% of scans with type {}", 2, 0.5, is_note=True)]
-        if step == "int_journey":
-            return [self._numbers(JOURNEYS, days),
-                    self._by_value(shares(step, "station_code"), days, "% with station_code {}",
-                                   2, 0.5, is_note=True)]
-        if step == "fct_on_time":
-            return [self._numbers(ON_TIME, days),
-                    self._by_value(shares(step, "promised_time"), days, "% with promised_time {}", 2, 0.5),
-                    self._by_value(shares(step, "station_code"), days, "% with station_code {}",
-                                   2, 0.5, is_note=True)]
-        if step == "on_time_daily":
-            return [self._numbers(DASHBOARD, days)]
-        return []
+            checks = [numbers(SCANS),
+                      by_value(SCAN_TIMES, "scan_minute", "average minute of {}", 5, 1, fill=None),
+                      by_value(SCAN_SHARES, "scan_type_pct", "% of scans with type {}", 2, 0.5, is_note=True)]
+        elif step == "int_journey":
+            checks = [numbers(JOURNEYS),
+                      by_value(shares(step, "station_code"), "station_pct", "% with station_code {}", 2, 0.5, is_note=True)]
+        elif step == "fct_on_time":
+            checks = [numbers(ON_TIME),
+                      by_value(shares(step, "promised_time"), "promised_time_pct", "% with promised_time {}", 2, 0.5),
+                      by_value(shares(step, "station_code"), "station_pct", "% with station_code {}", 2, 0.5, is_note=True)]
+        elif step == "on_time_daily":
+            checks = [numbers(DASHBOARD)]
+        else:
+            return []
+        return [(first, [])] + checks
 
-    def _numbers(self, query: str, days: list[date]) -> tuple[Fact, list[Check]]:
+    def _numbers(self, query: str, days: list[date], first: list[dict]) -> tuple[Fact, list[Check]]:
         """One check for each number column in the query."""
         fact = self._ask(query, (days,))
         checks = []
         for column, (name, min_change, floor) in NUMBERS.items():
             if fact.result and column in fact.result[0]:
-                values = {date.fromisoformat(r["day"]): r[column] for r in fact.result if r[column] is not None}
-                checks.append(Check(name, values, min_change, floor))
+                values = {r["day"]: r[column] for r in fact.result}
+                values |= {r["day"]: r["value"] for r in first if r["measure"] == column}
+                checks.append(Check(name, {date.fromisoformat(day): value for day, value in values.items()
+                                           if value is not None}, min_change, floor))
         return fact, checks
 
-    def _by_value(self, query: str, days: list[date], name: str, min_change: float, floor: float,
-                  is_note: bool = False, fill: float | None = 0.0) -> tuple[Fact, list[Check]]:
+    def _by_value(self, query: str, days: list[date], first: list[dict], measure: str, name: str, min_change: float,
+                  floor: float, is_note: bool = False, fill: float | None = 0.0) -> tuple[Fact, list[Check]]:
         """One check for each value. A value that is absent on a day counts as `fill`."""
         fact = self._ask(query, (days,))
-        seen = {date.fromisoformat(r["day"]) for r in fact.result}
+        earlier = [r | {"value": r["item"], "number": r["value"]} for r in first if r["measure"] == measure]
+        rows = earlier + [r for r in fact.result if r["day"] not in {e["day"] for e in earlier}]
+        seen = {date.fromisoformat(r["day"]) for r in rows}
         checks = []
-        for value in sorted({r["value"] for r in fact.result}):
+        for value in sorted({r["value"] for r in rows}):
             values = {} if fill is None else dict.fromkeys(seen, fill)
-            values |= {date.fromisoformat(r["day"]): r["number"] for r in fact.result if r["value"] == value}
+            values |= {date.fromisoformat(r["day"]): r["number"] for r in rows if r["value"] == value}
             if fill is None and len(values) == 1:
                 continue        # a brand-new value has nothing to compare with; its share is noted instead
             checks.append(Check(name.format(value), values, min_change, floor, is_note))
@@ -521,8 +558,12 @@ class MiniFedexConnector:
     def affected_groups(self, metric: str, days: list[date]) -> Fact:
         chosen = METRICS[metric]
         fields = ", ".join(f"('{name}', {place})" for name, place in chosen.fields.items())
-        return self._ask(GROUPS.format(bad=chosen.bad, join=chosen.join, fields=fields, priority=PRIORITY),
-                         (days,))
+        fact = self._ask(GROUPS.format(bad=chosen.bad, join=chosen.join, fields=fields, priority=PRIORITY), (days,))
+        first = self._ask(FIRST_GROUPS, (metric, [day for day in days if day != max(days)]))
+        published = {row["day"] for row in first.result}
+        fact.result = first.result + [row for row in fact.result if row["day"] not in published]
+        fact.request += f"\n-- and, for past days, as first published:\n{first.request}"
+        return fact
 
     def priority_bad(self, metrics: list[str], day: date, field: str | None, value: str | None) -> Fact:
         first, *others = [METRICS[name] for name in metrics]

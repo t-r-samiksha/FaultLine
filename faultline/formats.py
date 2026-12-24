@@ -107,6 +107,14 @@ class DetectionStatus(StrEnum):
     UNCERTAIN = "uncertain"     # too little history to tell
 
 
+class ChangedDay(BaseModel):
+    """A past day that no longer shows the number it was first published with."""
+    day: date
+    first: float
+    now: float | None           # None when the number is gone
+    undone: float | None = None     # what the sandbox gives with every cause undone. Only for the days it re-ran
+
+
 class Detection(BaseModel):
     """Is the latest number a real incident?"""
     status: DetectionStatus
@@ -120,6 +128,9 @@ class Detection(BaseModel):
     jobs: str | None = None     # how the pipeline's last run went
     failed_step: str | None = None      # set when the number is missing and the sandbox could repeat the failure
     failed_error: str | None = None
+    past: dict[date, float] = {}        # past values as first published. Empty when the platform keeps no record
+    changed_days: list[ChangedDay] = []
+    past_check: str | None = None       # what comparing the past days with their first numbers showed
     evidence_ids: list[str] = Field(min_length=1)
 
 
@@ -226,6 +237,8 @@ class Impact(BaseModel):
     not_compared: list[str] = []        # comparisons that were not possible, and why
     compared_runs: list[str] = []       # the bad run, then the runs it was compared with
     reasons: list[str] = []             # why there are no groups
+    past_days: list[ChangedDay] = []    # past days whose number changed, whatever the verdict is
+    past_summary: str | None = None
     evidence_ids: list[str] = Field(min_length=1)
 
 

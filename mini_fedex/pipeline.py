@@ -6,6 +6,7 @@ import psycopg
 from psycopg import sql
 
 from . import settings
+from .publish import PUBLISHED, publish
 
 # The jobs use this limited account. The main login owns the database, so no permission can stop it.
 JOB_ACCOUNT = "pipeline_job"
@@ -50,7 +51,8 @@ CREATE TABLE IF NOT EXISTS components (
     can_alter text[] NOT NULL           -- the tables it can write to
 )"""
 COMPONENTS = {
-    "pipeline runner": settings.MODEL_ORDER,        # it rebuilds these from the source tables
+    # it rebuilds the models from the source tables, and only adds rows to the published ones
+    "pipeline runner": settings.MODEL_ORDER + PUBLISHED,
     "platform database": ["shipments", "raw_scans", "stations", "station_alias", "delivery_promise",
                           "settings_history"],
     "backup job": [], "reporting account": [], "alerting": [], "dashboard": [],
@@ -101,9 +103,9 @@ def deploy_all(conn) -> None:
 
 
 def run(conn, day: date = settings.TODAY) -> None:
-    """Rebuild every table from the newest deployed models, as if at the end of `day`.
+    """Rebuild every table from the newest deployed models, as if at the end of `day`, then publish.
 
-    If a job fails, its old table stays and the jobs after it are skipped."""
+    If a job fails, its old table stays, the jobs after it are skipped, and nothing is published."""
     began = time.monotonic()
 
     def clock() -> datetime:
@@ -130,6 +132,23 @@ def run(conn, day: date = settings.TODAY) -> None:
             "VALUES (%s, %s, %s, %s, %s, %s, %s)",
             (model, version, status, rows, started, clock(), log),
         )
+    if not failed:
+        publish(conn, day, clock())
+
+
+def run_yesterday(conn) -> None:
+    """Leave the tables as yesterday's run left them: complete, but without today. Does nothing if it already ran."""
+    yesterday, today = settings.TODAY - timedelta(days=1), settings.TODAY
+    if conn.execute("SELECT max(day) FROM published_results").fetchone()[0] == yesterday:
+        return
+    run(conn, yesterday)
+    conn.execute("DELETE FROM stg_scans WHERE tracking_no IN "
+                 "(SELECT tracking_no FROM shipments WHERE promise_date = %s)", (today,))
+    for model in settings.MODEL_ORDER:
+        if model != "stg_scans":
+            conn.execute(sql.SQL("DELETE FROM {} WHERE promise_date = %s").format(sql.Identifier(model)), (today,))
+        conn.execute(sql.SQL("UPDATE job_runs SET rows_out = (SELECT count(*) FROM {}) WHERE job = %s")
+                     .format(sql.Identifier(model)), (model,))
 
 
 def build(conn, model: str, text: str) -> int:
@@ -141,6 +160,7 @@ def build(conn, model: str, text: str) -> int:
         conn.execute(sql.SQL("CREATE TABLE {} AS ").format(table) + sql.SQL(text))
         rows = conn.execute(sql.SQL("SELECT count(*) FROM {}").format(table)).fetchone()[0]
         conn.execute("RESET ROLE")
+        conn.execute(sql.SQL("ANALYZE {}").format(table))      # so the next step is planned well
     return rows
 
 

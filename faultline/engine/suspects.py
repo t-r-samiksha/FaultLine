@@ -21,7 +21,9 @@ def list_suspects(connector, log, metric: str, day: date, location: Location,
     unrelated = {name for pair in lineage for name in pair} - upstream
     inventory = connector.components()
     inventory_id = log.record(inventory)
-    components = {row["name"]: row["can_alter"] for row in inventory.result}
+    # A record that only grows cannot change an earlier result, so writing to one makes nothing suspicious.
+    history = set(getattr(connector, "history_tables", ()))
+    components = {row["name"]: [table for table in row["can_alter"] if table not in history] for row in inventory.result}
     start = datetime.combine(day, time(), timezone.utc)
     fact = connector.changes(start - LOOK_BACK, start + timedelta(days=2))
     changes_id = log.record(fact)

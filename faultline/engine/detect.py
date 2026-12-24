@@ -3,13 +3,14 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from statistics import median
 
-from faultline.formats import Detection, DetectionStatus
+from faultline.formats import ChangedDay, Detection, DetectionStatus
 
 WEEKS = 8
 MIN_PAST_VALUES = 4
 MAX_SCORE = 4
 MIN_CHANGE = 2.0        # percentage points
 MIN_SPREAD = 0.5        # percentage points
+PAST_CHANGE = 0.1       # percentage points. A past day that moved less than this only differs by rounding
 
 
 @dataclass
@@ -46,20 +47,44 @@ def detect(connector, log, metric: str) -> Detection:
         raise ValueError(f"No values found for {metric}")
     day = max(date.fromisoformat(r["day"]) for r in fact.result)
     history = {date.fromisoformat(r["day"]): r["value"] for r in fact.result if r["value"] is not None}
-    past = [history[d] for d in same_weekdays(day) if d in history]
+    published = first_published(connector, log, metric, day)
+    evidence_ids = [evidence_id] + published.pop("evidence_ids")
+    # A new calculation rebuilds the past days as well, so today is compared with what was first published.
+    known = history | published["past"]
+    past = [known[d] for d in same_weekdays(day) if d in known]
     if day not in history:      # a missing number is a problem itself, so never use an older one instead
         log.trace.rule("missing_number", metric=metric, day=day, result=DetectionStatus.INCIDENT)
         return Detection(status=DetectionStatus.INCIDENT, metric=metric, day=day, actual=None,
-                         expected=rounded(median(past)) if past else None, evidence_ids=[evidence_id])
+                         expected=rounded(median(past)) if past else None, evidence_ids=evidence_ids, **published)
     result = compare(history[day], past)
     status = {None: DetectionStatus.UNCERTAIN, True: DetectionStatus.INCIDENT,
               False: DetectionStatus.NORMAL}[result.abnormal]
     log.trace.rule("compare_with_past", metric=metric, day=day, actual=history[day], expected=rounded(result.expected),
                    change=rounded(result.change), score=rounded(result.score),
-                   limits={"score": MAX_SCORE, "change": MIN_CHANGE}, result=status)
+                   limits={"score": MAX_SCORE, "change": MIN_CHANGE}, result=status,
+                   past="as first published" if published["past"] else "as it is now")
     return Detection(status=status, metric=metric, day=day, actual=history[day],
                      expected=rounded(result.expected), change=rounded(result.change),
-                     score=rounded(result.score), evidence_ids=[evidence_id])
+                     score=rounded(result.score), evidence_ids=evidence_ids, **published)
+
+
+def first_published(connector, log, metric: str, day: date) -> dict:
+    """The past values as they were first published, and the days that have another number now."""
+    ask = getattr(connector, "published_history", None)     # a platform without such a record has no function for it
+    fact = ask(metric, WEEKS * 7 + 1) if ask else None
+    ids = [log.record(fact)] if fact else []
+    rows = [row for row in fact.result if date.fromisoformat(row["day"]) < day] if fact else []
+    changed = [ChangedDay(day=row["day"], first=rounded(row["first"]), now=rounded(row["now"])) for row in rows
+               if row["now"] is None or round(abs(row["now"] - row["first"]), 6) >= PAST_CHANGE]
+    if not rows:
+        text = "Not possible: the platform keeps no record of the numbers it published earlier"
+    elif not changed and max(row["runs"] for row in rows) < 2:
+        text = "Not possible: only one run has published these days, so there is nothing earlier to compare with"
+    else:
+        text = f"{len(changed)} of {len(rows)} past days have another number than when they were first published"
+    log.trace.rule("compare_past_days", metric=metric, limit=PAST_CHANGE, days=len(rows), result=text)
+    return {"past": {date.fromisoformat(row["day"]): row["first"] for row in rows}, "changed_days": changed, "past_check": text,
+            "evidence_ids": ids}
 
 
 def rounded(value: float | None) -> float | None:

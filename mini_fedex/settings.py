@@ -26,4 +26,5 @@ def first_day() -> date:
 
 
 def connect() -> psycopg.Connection:
-    return psycopg.connect(PIPELINE_URL, options="-c search_path=platform", connect_timeout=5)
+    # More memory for sorting. Without it, each run writes its sorts to disk and takes about twice as long.
+    return psycopg.connect(PIPELINE_URL, options="-c search_path=platform -c work_mem=64MB -c jit=off", connect_timeout=5)

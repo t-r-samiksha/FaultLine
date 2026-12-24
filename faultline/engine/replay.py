@@ -73,7 +73,8 @@ class Runner:
                 and problem.error is not None and mask(problem.error)[:300] == live.failed_error)
 
     def judge(self, histories: dict[str, dict[date, float]]) -> bool | None:
-        """The same rule as detection. Bad: a number is wrong the way it is live. Good: every number is normal.
+        """The same rule as detection, against the same past: as first published, if the platform keeps that.
+        Otherwise a change that shifts every day would look normal here. Bad: a number is wrong the way it is live. Good: every number is normal.
 
         None: something else is wrong, such as records lost by an undo. That is neither proof nor a fix."""
         same_problem = another_problem = False
@@ -81,7 +82,8 @@ class Runner:
             history, day = histories[live.metric], self.detection.day
             if day not in history:
                 return None
-            result = compare(history[day], [history[d] for d in same_weekdays(day) if d in history])
+            past = live.past or history
+            result = compare(history[day], [past[d] for d in same_weekdays(day) if d in past])
             if result.abnormal is None:
                 return None
             if result.abnormal and live.status == DetectionStatus.INCIDENT and live.change is not None \

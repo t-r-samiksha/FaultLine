@@ -147,17 +147,32 @@ def new_scan_code(conn, change_id: str, pick: random.Random) -> tuple:
     return f"raw_scans.event_type = {code}", station
 
 
-def run_yesterday(conn) -> None:
-    """Leave the tables as yesterday's run left them: complete, but without today."""
-    yesterday, today = settings.TODAY - timedelta(days=1), settings.TODAY
-    pipeline.run(conn, yesterday)
-    conn.execute("DELETE FROM stg_scans WHERE tracking_no IN "
-                 "(SELECT tracking_no FROM shipments WHERE promise_date = %s)", (today,))
-    for model in settings.MODEL_ORDER:
-        if model != "stg_scans":
-            conn.execute(sql.SQL("DELETE FROM {} WHERE promise_date = %s").format(sql.Identifier(model)), (today,))
-        conn.execute(sql.SQL("UPDATE job_runs SET rows_out = (SELECT count(*) FROM {}) WHERE job = %s")
-                     .format(sql.Identifier(model)), (model,))
+def tighten_promise(conn, change_id: str, pick: random.Random) -> tuple:
+    """New SQL wants every parcel 30 minutes before its promise. Past days are rebuilt too, so every day drops."""
+    at = settings.day_start(settings.TODAY) + timedelta(hours=1)
+    good = (settings.MODELS_DIR / "fct_on_time.sql").read_text(encoding="utf-8")
+    rule = "COALESCE(p.promised_time, TIME '10:30') AS on_time"
+    if good.count(rule) != 1:
+        raise RuntimeError("fct_on_time.sql changed; update tighten_promise to match")
+    bad = good.replace(rule, "COALESCE(p.promised_time, TIME '10:30') - interval '30 minutes' AS on_time")
+    version = pipeline.deploy(conn, "fct_on_time", bad, at)
+    _log(conn, change_id, "code", "fct_on_time", "Tidied the on-time comparison", at, f"v{version - 1}", f"v{version}")
+    return change_id, None
+
+
+def rewrite_daily_sql(conn, change_id: str, pick: random.Random) -> tuple:
+    """The same percentage, written another way. No day changes."""
+    at = settings.day_start(settings.TODAY) + timedelta(hours=1)
+    good = (settings.MODELS_DIR / "on_time_daily.sql").read_text(encoding="utf-8")
+    old, new = "100.0 * avg(on_time::int)", "100.0 * count(*) FILTER (WHERE on_time) / count(*)"
+    if good.count(old) != 1:
+        raise RuntimeError("on_time_daily.sql changed; update rewrite_daily_sql to match")
+    version = pipeline.deploy(conn, "on_time_daily", good.replace(old, new), at)
+    _log(conn, change_id, "code", "on_time_daily", "Rewrote the daily percentage", at, f"v{version - 1}", f"v{version}")
+    return change_id, None
+
+
+run_yesterday = pipeline.run_yesterday
 
 
 FAULTS = {
@@ -173,6 +188,8 @@ FAULTS = {
     "resend_only": [resend_batch],                     # harmless alone
     "newest_only": [keep_newest_copy],                 # harmless alone
     "new_scan_code": [new_scan_code],                  # parcels disappear, the percentage looks normal
+    "earlier_promise": [tighten_promise],              # one SQL change, every day including the past
+    "same_sum": [rewrite_daily_sql],                   # one SQL change that changes no number
 }
 
 # What a good investigator should say. A fault that is not listed here is harmless.
@@ -185,6 +202,7 @@ EXPECTED = {
     "renamed_column": ("PROVEN", None),
     "resent_batch": ("PROVEN", None),
     "new_scan_code": ("PROVEN", None),
+    "earlier_promise": ("PROVEN", None),
 }
 
 
