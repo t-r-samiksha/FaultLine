@@ -2,7 +2,7 @@
 from collections import Counter
 
 from faultline.connectors.base import Fact
-from faultline.formats import Impact, ImpactGroup
+from faultline.formats import Impact, ImpactGroup, ImpactResult
 
 # (result in the bad run, result with the causes undone) -> group. The connector supplies the words.
 GROUPS = {
@@ -43,22 +43,79 @@ def measure_impact(connector, log, results: dict[frozenset, list[tuple] | None])
         return impact
 
     everything = [s.suspect_id for s in run.suspects if s.replayable]
-    fixed = [i for i in everything if i not in run.replay.cause_ids]
-    pair = [next(r for r in run.replay.runs if r.changes_on == on) for on in (everything, fixed)]
-    try:
-        groups = compare_records(results.get(frozenset(everything)), results.get(frozenset(fixed)), words)
-        if sum((Counter(g.by_priority) for g in groups), Counter()) != Counter(due or {}):
-            raise CannotCompare(f"the groups do not add up to the {impact.due} {words['records']} that were due")
-    except CannotCompare as problem:
-        impact.reasons.append(f"Impact is not available, because {problem}")
-        impact.evidence_ids += [r.evidence_id for r in pair]
+    names = {s.suspect_id: f"{s.change_ref} ({s.summary})" for s in run.suspects}
+    runs = {frozenset(r.changes_on): r for r in run.replay.runs}
+    bad_run = runs[frozenset(everything)]
+    problems = []
+    for undone, label in comparisons(run.replay.cause_sets or [run.replay.cause_ids], names):
+        on = frozenset(everything) - set(undone)
+        try:
+            if on not in runs:
+                raise CannotCompare("replay has no such run")
+            groups = compare_records(results.get(frozenset(everything)), results.get(on), words)
+            if sum((Counter(g.by_priority) for g in groups), Counter()) != Counter(due or {}):
+                raise CannotCompare(f"the groups do not add up to the {impact.due} {words['records']} that were due")
+        except CannotCompare as problem:
+            problems.append(str(problem))
+            impact.not_compared.append(f"Not compared: {label}, because {problem}")
+            continue
+        impact.results.append(ImpactResult(undone=undone, label=label, run_id=runs[on].run_id, groups=groups))
+    impact.evidence_ids += [bad_run.evidence_id] + [runs[frozenset(everything) - set(r.undone)].evidence_id
+                                                    for r in impact.results]
+    if not impact.results:
+        impact.reasons.append(f"Impact is not available, because {problems[0]}")
         return impact
-    impact.available, impact.groups = True, groups
-    impact.compared_runs = [r.run_id for r in pair]
-    counted = log.record(Fact("sandbox", f"Compare every record of {day} in {pair[0].run_id} and {pair[1].run_id}",
-                              [g.model_dump() for g in groups]))
-    impact.evidence_ids += [r.evidence_id for r in pair] + [counted]
+    impact.available, impact.compared_runs = True, [bad_run.run_id] + [r.run_id for r in impact.results]
+    impact.evidence_ids.append(log.record(Fact(
+        "sandbox", f"Compare every record of {day} in {bad_run.run_id} with {', '.join(impact.compared_runs[1:])}",
+        [r.model_dump() for r in impact.results])))
+    summarise(impact, words)
     return impact
+
+
+def comparisons(causes: list[list[str]], names: dict[str, str]) -> list[tuple[list[str], str]]:
+    """What to undo: every cause, and then one change at a time, in case another change was intended.
+
+    Separate causes each break the number, so while one is tested the others stay undone."""
+    everything = [i for cause in causes for i in cause]
+    pairs = [(everything, "undoing every cause" if len(everything) > 1 else f"undoing {names[everything[0]]}")]
+    for cause in causes:
+        others = [i for other in causes if other is not cause for i in other]
+        for change in cause:
+            if len(cause) > 1:      # otherwise this is the same as undoing every cause
+                pairs.append((others + [change], f"undoing only {names[change]}"
+                              + (", with the other separate causes also undone" if others else "")))
+    return pairs
+
+
+def summarise(impact: Impact, words: dict[str, str]) -> None:
+    """One result when they all agree. Otherwise a range, because we do not know which change was intended."""
+    if len(impact.results) == 1:
+        impact.groups = impact.results[0].groups
+        if impact.not_compared:
+            impact.summary = f"Only one comparison was possible: {impact.results[0].label}"
+        else:
+            impact.results = []
+        return
+    totals = {g.name: [next(x.records for x in r.groups if x.name == g.name) for r in impact.results]
+              for g in impact.results[0].groups}
+    if all([g.model_dump() for g in r.groups] == [g.model_dump() for g in impact.results[0].groups] for r in impact.results):
+        impact.groups = impact.results[0].groups
+        impact.summary = ("The count is the same in every run that could be compared" if impact.not_compared
+                          else "The count is the same whichever change is undone")
+        return
+    labels = group_labels(words)
+    ranges = [f"between {min(found)} and {max(found)} {words['records']} {labels[name]}"
+              for name, found in totals.items() if min(found) != max(found) and name != "correct"]
+    text = ", ".join(ranges) or "the same totals, but another split"
+    impact.summary = f"{text[0].upper()}{text[1:]}, depending on which change was intended"
+
+
+def group_labels(words: dict[str, str]) -> dict[str, str]:
+    return {"wrongly_bad": f"wrongly marked {words['bad']}", "wrongly_good": f"wrongly marked {words['good']}",
+            "missing": "missing from the count", "truly_bad": f"genuinely {words['bad']} in both runs",
+            "correct": f"{words['good']} in both runs", "missing_in_both": "missing in both runs",
+            "only_in_bad_run": "counted only in the bad run"}
 
 
 def compare_records(broken: list[tuple] | None, fixed: list[tuple] | None, words: dict[str, str]) -> list[ImpactGroup]:
@@ -77,10 +134,8 @@ def compare_records(broken: list[tuple] | None, fixed: list[tuple] | None, words
             raise CannotCompare("a record has no clear result")
         counts[GROUPS[pair]][priority] += 1
         missing_bad += pair == ("missing", "bad")
-    labels = {"wrongly_bad": f"wrongly marked {words['bad']}", "wrongly_good": f"wrongly marked {words['good']}",
-              "missing": "missing from the count" + (f", {missing_bad} of them really {words['bad']}" if counts["missing"] else ""),
-              "truly_bad": f"genuinely {words['bad']} in both runs",
-              "correct": f"{words['good']} in both runs", "missing_in_both": "missing in both runs",
-              "only_in_bad_run": "counted only in the bad run"}
+    labels = group_labels(words)
+    if counts["missing"]:
+        labels["missing"] += f", {missing_bad} of them really {words['bad']}"
     return [ImpactGroup(name=name, label=labels[name], records=sum(found.values()), by_priority=dict(sorted(found.items())),
                         truly_bad=missing_bad if name == "missing" else None) for name, found in counts.items()]

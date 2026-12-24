@@ -12,8 +12,27 @@ class Fact:
     result: Any         # plain JSON values only
 
 
+class PlatformError(Exception):
+    """The platform cannot be read safely."""
+
+
+class PlatformUnavailable(PlatformError):
+    """It cannot be read right now. Trying again later may work."""
+
+
+class PlatformBusy(PlatformUnavailable):
+    """Its tables are locked, for example while the pipeline is writing."""
+
+
 class NotAvailable(Exception):
     """The platform cannot provide this safely."""
+
+
+@dataclass
+class LastRun:
+    """The newest pipeline run. The key is different for every run, even when the platform reuses its run IDs."""
+    key: str
+    finished: bool
 
 
 @dataclass
@@ -48,7 +67,14 @@ class DomainCheck:
 
 class Connector(Protocol):
     name: str
+    priority_limit: int             # this many bad priority records make an incident S1
     record_words: dict[str, str]    # what to call the records, and a good and a bad result: {records, good, bad}
+
+    main_metric: str                # the one to check when a pipeline run ends
+    metrics: list[str]              # every metric that can be investigated
+
+    def last_run(self) -> LastRun | None:
+        """The newest pipeline run, or None if there is none."""
 
     def watched_metrics(self, metric: str) -> list[str]:
         """The metric, and any others that must stay normal for it to be trusted."""
@@ -71,6 +97,11 @@ class Connector(Protocol):
 
     def affected_groups(self, metric: str, days: list[date]) -> Fact:
         """Rows of {day, field, value, records, bad, priority_bad}."""
+
+    def priority_bad(self, metrics: list[str], day: date, field: str | None, value: str | None) -> Fact:
+        """One row {priority_bad}: priority records that are bad for any of these metrics, each counted once.
+
+        A group, if given, limits only the first metric, because it was found for that one."""
 
     def first_bad_at(self, metric: str, day: date, field: str | None, value: str | None) -> Fact:
         """One row {first_bad_at}: the earliest event among the bad records, within a group if given."""

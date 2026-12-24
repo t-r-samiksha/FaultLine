@@ -1,0 +1,24 @@
+# Demo Courier's own database. It shares nothing with Mini FedEx.
+# Start it: docker compose -f demo_courier/docker-compose.yml up -d --wait
+name: demo-courier
+
+services:
+  courier-db:
+    image: postgres:16
+    # Tuned for speed, not crash safety. Setup can always make this data again.
+    command: postgres -c fsync=off -c wal_level=minimal -c max_wal_senders=0 -c shared_buffers=512MB -c work_mem=64MB -c jit=off
+    environment:
+      POSTGRES_USER: courier_owner
+      POSTGRES_PASSWORD: courier_owner
+      POSTGRES_DB: courier
+      POSTGRES_INITDB_ARGS: --locale=C --encoding=UTF8      # plain byte order, so sorting parcel IDs is fast
+    ports:
+      - "127.0.0.1:5436:5432"
+    volumes:
+      - ./db/logins.sql:/docker-entrypoint-initdb.d/logins.sql:ro
+    healthcheck:
+      # -h 127.0.0.1 waits for the real server, not the temporary one used while logins.sql runs.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U courier_owner -d courier"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

@@ -83,6 +83,14 @@ export function Proof({ report }: { report: Report }) {
       {verdict?.missing.length
         ? <ul className="missing">{verdict.missing.map((m) => <li key={m}>{m}</li>)}</ul>
         : <p>{NOT_AVAILABLE}</p>}
+      {verdict?.verdict === "INSUFFICIENT_EVIDENCE" && (
+        <>
+          <h3>What would settle it</h3>
+          {verdict.would_settle?.length
+            ? <ul className="settle">{verdict.would_settle.map((w) => <li key={w}>{w}</li>)}</ul>
+            : <p>{NOT_AVAILABLE}</p>}
+        </>
+      )}
       <h3>Replay runs</h3>
       {runs.length ? <RunList runs={runs} metric={metric} anyReplayable={anyReplayable} /> : <p>None</p>}
       {report.checks && report.checks.length > 0 && (

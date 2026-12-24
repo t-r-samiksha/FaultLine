@@ -18,6 +18,8 @@ export interface Suspect {
   target: string;
   effective_at: string;
   replayable: boolean;
+  could_alter_reason?: string | null;
+  would_settle?: string | null;
   status: "open" | "dropped" | "cleared" | "cause";
   reason: string | null;
   evidence_ids: string[];
@@ -45,6 +47,7 @@ export interface Verdict {
   cause_ids: string[];
   causal_chain: Claim[];
   missing: string[];
+  would_settle?: string[];
 }
 
 export interface Detection {
@@ -97,6 +100,56 @@ export interface Replay {
   runs: ReplayRun[];
 }
 
+/** Records with the same result in the bad run, and the same result once the causes are undone. */
+export interface ImpactGroup {
+  name: string;
+  label: string;
+  records: number;
+  by_priority: Record<string, number>;
+}
+
+export interface ImpactResult {
+  label: string;
+  run_id: string;
+  groups: ImpactGroup[];
+}
+
+export interface Impact {
+  available: boolean;
+  due: number | null;
+  due_by_priority: Record<string, number>;
+  summary?: string | null;
+  groups: ImpactGroup[]; // empty when the results differ
+  results?: ImpactResult[]; // one for each comparison, when there is more than one
+  not_compared?: string[];
+  reasons: string[];
+  evidence_ids: string[];
+}
+
+export interface TraceStep {
+  step_id: number;
+  kind: "state" | "tool_call" | "llm_call" | "rule";
+  name: string;
+  detail: Record<string, unknown>;
+  saved_as: string[];
+  duration_ms: number | null;
+}
+
+export interface Trace {
+  items: TraceStep[];
+  totals: { tool_calls: number; replay_runs: number; llm_calls: number; tokens_in: number; tokens_out: number };
+}
+
+/** One row of the Incidents page. */
+export interface IncidentRow {
+  incident_id: string;
+  detection: Detection | null;
+  also_wrong: Detection[];
+  verdict: VerdictType | null;
+  finding: string | null;
+  causes: string[];
+}
+
 export interface Report {
   incident_id: string;
   complete: boolean;
@@ -107,5 +160,7 @@ export interface Report {
   replay?: Replay | null;
   checks?: Check[];
   verdict?: Verdict | null;
+  impact?: Impact | null;
+  trace?: Trace;
   evidence: Evidence[];
 }

@@ -52,7 +52,8 @@ def conclude(run: Investigation) -> None:
     """Decide, then write down why and what is missing."""
     if run.detection.status == DetectionStatus.UNCERTAIN:
         run.verdict = Verdict(verdict=VerdictType.INSUFFICIENT_EVIDENCE, causal_chain=what_happened(run),
-                              missing=["Too few past values to tell whether this number is wrong"])
+                              missing=["Too few past values to tell whether this number is wrong"],
+                              would_settle=["More past values of this number, from the same weekday"])
         return
     verdict, cause_ids = decide_verdict(run.replay, run.checks)
     chain, missing, finding = what_happened(run), list(run.replay.missing), None
@@ -84,7 +85,8 @@ def conclude(run: Investigation) -> None:
         tied = best_supported(run.replay, run.checks)
         missing.append(f"The checks point equally to {', '.join(tied)}" if len(tied) > 1
                        else f"No change is supported by {MIN_CHECKS} independent checks")
-    run.verdict = Verdict(verdict=verdict, finding=finding, cause_ids=cause_ids, causal_chain=chain, missing=missing)
+    run.verdict = Verdict(verdict=verdict, finding=finding, cause_ids=cause_ids, causal_chain=chain, missing=missing,
+                          would_settle=what_would_settle(run) if verdict == VerdictType.INSUFFICIENT_EVIDENCE else [])
 
 
 def why_no_change(run: Investigation) -> list[Claim]:
@@ -135,6 +137,31 @@ def what_we_know(run: Investigation) -> tuple[list[Claim], list[str]]:
         missing.append(f"No check on the records explains what happened. Checked: {', '.join(c.kind for c in asked)}"
                        if asked else "There is no check on the records that could explain this number")
     return chain, missing
+
+
+def what_would_settle(run: Investigation) -> list[str]:
+    """The information that would turn "we cannot tell" into an answer. Never empty."""
+    replay, needed = run.replay, []
+    doubtful = set(replay.not_ruled_out + replay.could_not_undo + replay.lost_old_version)
+    for suspect in run.suspects:
+        if suspect.suspect_id in doubtful:
+            what = suspect.would_settle or f"What {suspect.target} was before the change"
+            old = f" ({suspect.before_ref})" if suspect.before_ref and suspect.suspect_id in replay.lost_old_version else ""
+            needed.append(f"{suspect.suspect_id} {suspect.change_ref}: {what}{old}")
+    if not replay.ran:
+        needed.append("A finished pipeline run, so there is a number to compare with" if run.detection.actual is None
+                      else "A replay that can run. " + "; ".join(replay.missing[:1]))
+    elif not replay.reproduced_live:
+        needed.append("What is different between the sandbox and the live platform")
+    elif stayed_bad(replay):
+        if not explanations(run.checks):
+            needed.append("Independent records of what really happened to the affected records")
+        if not replay.undone_matches_live:
+            needed.append("Anything else that happened that day and is not in the change log")
+    tied = best_supported(replay, run.checks)
+    if len(tied) > 1:
+        needed.append(f"Evidence that separates {' and '.join(tied)}")
+    return needed or ["A replay that finishes and confirms one set of changes both ways"]
 
 
 def count(changes: list[Suspect], one: str, many: str) -> str:

@@ -25,8 +25,10 @@ VERDICT_INPUTS = {"ran", "reproduced_live", "still_bad_with_all_undone", "undone
                   "confirmed_separately", "could_not_undo", "not_ruled_out", "no_live_number"}
 
 
-def investigate(connector, metric: str, folder: Path = RUNS, sandbox_url: str = SANDBOX_URL) -> Investigation:
-    log = EvidenceLog(folder)
+def investigate(connector, metric: str, folder: Path = RUNS, sandbox_url: str = SANDBOX_URL,
+                log: EvidenceLog | None = None) -> Investigation:
+    """The API brings its own log, because it needs the incident ID before the investigation starts."""
+    log = log or EvidenceLog(folder)
     log.trace.state("detecting")
     try:
         run_steps(TracedConnector(connector, log.trace), log, metric, sandbox_url)
@@ -52,10 +54,12 @@ def run_steps(connector, log, metric: str, sandbox_url: str) -> None:
         log.trace.state("investigating", step="locate")
         run.location = locate(connector, log, metric, found.day)
         if found.status == DetectionStatus.INCIDENT:
+            count_priority(connector, log, [found.metric] + [n.metric for n in run.watched if n.status == DetectionStatus.INCIDENT])
             affected = 100 if found.actual is None else max(
                 abs(n.change) for n in numbers if n.status == DetectionStatus.INCIDENT and n.change is not None)
-            found.severity = severity(affected, run.location.priority_bad)
-            log.trace.rule("severity", affected_pct=affected, priority_bad=run.location.priority_bad, result=found.severity)
+            found.severity = severity(affected, run.location.priority_bad, connector.priority_limit)
+            log.trace.rule("severity", affected_pct=affected, priority_bad=run.location.priority_bad,
+                           priority_limit=connector.priority_limit, result=found.severity)
             results = find_cause(connector, log, metric, sandbox_url)
             if not run.replay.proven:
                 log.trace.state("investigating", step="checks")
@@ -71,13 +75,27 @@ def run_steps(connector, log, metric: str, sandbox_url: str) -> None:
         run.impact = measure_impact(connector, log, results)
         counted = log.trace.add("rule", "measure_impact", {
             "available": run.impact.available, "compared_runs": run.impact.compared_runs, "reasons": run.impact.reasons,
-            "groups": {g.name: g.records for g in run.impact.groups}}, began)
+            "summary": run.impact.summary, "groups": {g.name: g.records for g in run.impact.groups},
+            "results": {r.label: {g.name: g.records for g in r.groups} for r in run.impact.results},
+            "not_compared": run.impact.not_compared}, began)
         if run.impact.available:
             counted.saved_as.append(run.impact.evidence_ids[-1])
         log.trace.state("verdict_ready")
     reject_unknown_ids(run)
     run.complete = True
     log.save()
+
+
+def count_priority(connector, log, wrong: list[str]) -> None:
+    """Locate looks at one number. When more are wrong, count the bad priority records of all of them, each once."""
+    run = log.run
+    if len(wrong) == 1 or run.detection.actual is None:
+        return
+    group = run.location.shared_by_affected[0] if run.location.shared_by_affected else None
+    fact = connector.priority_bad(wrong, run.detection.day, group and group.field, group and group.value)
+    run.location.evidence_ids.append(log.record(fact))
+    if fact.result:
+        run.location.priority_bad = fact.result[0]["priority_bad"]
 
 
 def find_cause(connector, log, metric: str, sandbox_url: str) -> dict:
@@ -153,8 +171,9 @@ def show(run: Investigation) -> None:
         for item in where.shared_by_affected:
             print(f"  Affected records share: {item.field} = {item.value} "
                   f"({item.bad} of {item.records} bad, explains {item.explains_pct}% of the extra)")
+        several = any(n.status == DetectionStatus.INCIDENT for n in run.watched)
         if where.priority_bad is not None:
-            print(f"  Bad priority records in that group: {where.priority_bad}")
+            print(f"  Bad priority records {'for every wrong number' if several else 'in that group' if where.shared_by_affected else 'that day'}: {where.priority_bad}")
         for text in where.missing:
             print(f"  Missing: {text}")
     if run.suspects:
@@ -185,6 +204,8 @@ def show(run: Investigation) -> None:
             print(f"    - {claim.text}  {claim.evidence_ids}")
         for text in run.verdict.missing:
             print(f"    Missing: {text}")
+        for text in run.verdict.would_settle:
+            print(f"    Would settle it: {text}")
     if run.impact:
         show_impact(run.impact)
     totals = run.trace.totals
@@ -196,11 +217,26 @@ def show_impact(impact) -> None:
     print(f"\n  Impact on {impact.day}  {impact.evidence_ids}")
     for reason in impact.reasons:
         print(f"    {reason}")
-    for group in impact.groups:
-        split = ", ".join(f"{count} {priority}" for priority, count in group.by_priority.items())
-        print(f"    {group.records:>5} {group.label}" + (f" ({split})" if split else ""))
+    if impact.summary:
+        print(f"    {impact.summary}")
+    if impact.groups:
+        show_groups(impact.groups)
+    else:
+        for result in impact.results:
+            print(f"    Compared with {result.label}  ({result.run_id})")
+            show_groups(result.groups)
+        if impact.results:
+            print("    The right count depends on which change was intended. We do not know which")
+    for text in impact.not_compared if impact.available else ():
+        print(f"    {text}")
     if impact.available:
         print(f"    {impact.due:>5} due in total")
+
+
+def show_groups(groups) -> None:
+    for group in groups:
+        split = ", ".join(f"{count} {priority}" for priority, count in group.by_priority.items())
+        print(f"    {group.records:>5} {group.label}" + (f" ({split})" if split else ""))
 
 
 def main() -> None:

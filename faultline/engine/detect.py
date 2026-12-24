@@ -66,8 +66,9 @@ def rounded(value: float | None) -> float | None:
     return None if value is None else round(value, 2)
 
 
-def severity(affected_pct: float, priority_bad: int | None) -> str:
-    """priority_bad is None when no affected group was found, so only size can be used."""
-    if affected_pct >= 20 or priority_bad:
+def severity(affected_pct: float, priority_bad: int | None, priority_limit: int | None = None) -> str:
+    """The connector sets the limit for priority records. priority_bad is None when they could not be counted."""
+    many_priority = None not in (priority_bad, priority_limit) and priority_bad >= priority_limit
+    if affected_pct >= 20 or many_priority:
         return "S1"
     return "S2" if affected_pct >= 5 else "S3"

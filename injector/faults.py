@@ -188,11 +188,11 @@ EXPECTED = {
 }
 
 
-def inject(conn, name: str, seed: int = 1) -> None:
+def inject(conn, name: str, seed: int = 1, known: dict = FAULTS, expected: dict = EXPECTED) -> None:
     """Apply a fault, hide it among harmless changes and save the answer."""
     rng = random.Random(seed)
     pick = random.Random(f"place-{seed}")      # separate, so change IDs do not depend on it
-    steps = FAULTS[name] + HARMLESS
+    steps = known[name] + HARMLESS
     ids = [f"CHG-{n:03d}" for n in rng.sample(range(100, 1000), len(steps))]
     causes, places = [], []
     for change_id, step in zip(ids, steps):
@@ -204,8 +204,8 @@ def inject(conn, name: str, seed: int = 1) -> None:
             at = settings.day_start(settings.TODAY) + timedelta(minutes=rng.randint(-600, 300))
             _log(conn, change_id, *step, at)
 
-    is_incident = name in EXPECTED
-    verdict, finding = EXPECTED.get(name, (None, None))
+    is_incident = name in expected
+    verdict, finding = expected.get(name, (None, None))
     ANSWERS.mkdir(exist_ok=True)
     answer = {"fault": name, "seed": seed, "incident": is_incident,
               "causes": sorted(causes) if is_incident else [],

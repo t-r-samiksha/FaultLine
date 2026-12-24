@@ -12,6 +12,12 @@ import psycopg
 from injector import faults
 from mini_fedex import generate, pipeline, settings
 
+try:                    # kept out of Git, so a fresh copy of the project may not have it
+    from injector import secret_faults
+    FAULTS, EXPECTED = faults.FAULTS | secret_faults.FAULTS, faults.EXPECTED | secret_faults.EXPECTED
+except ImportError:
+    FAULTS, EXPECTED = faults.FAULTS, faults.EXPECTED
+
 
 def show(conn) -> None:
     print("\nOn-time delivery")
@@ -32,7 +38,7 @@ def main() -> None:
     commands.add_parser("setup")
     commands.add_parser("status")
     breaker = commands.add_parser("break")
-    breaker.add_argument("fault", choices=sorted(faults.FAULTS))
+    breaker.add_argument("fault", choices=sorted(FAULTS))
     breaker.add_argument("--seed", type=int, default=1)
     args = parser.parse_args()
 
@@ -48,7 +54,7 @@ def main() -> None:
             pipeline.deploy_all(conn)
             if args.command == "break":
                 print(f"Injecting: {args.fault}")
-                faults.inject(conn, args.fault, args.seed)
+                faults.inject(conn, args.fault, args.seed, FAULTS, EXPECTED)
             pipeline.run(conn)
         elif conn.execute("SELECT to_regclass('platform.on_time_daily')").fetchone()[0] is None:
             sys.exit("No data yet. Run: python manage.py setup")

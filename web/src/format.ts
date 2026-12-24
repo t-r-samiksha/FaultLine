@@ -50,3 +50,16 @@ export function suspectStatus(suspect: Suspect, runs: ReplayRun[]): string {
 export function runWith(changes: string[], runs: ReplayRun[]): ReplayRun | undefined {
   return runs.find((r) => r.changes_on.length === changes.length && changes.every((c) => r.changes_on.includes(c)));
 }
+
+/** The words and the look of a verdict. A normal number has no verdict. */
+export function verdictWords(verdict: VerdictType | null | undefined, status?: string): { text: string; look: string } {
+  if (verdict) return { text: VERDICT_WORDS[verdict], look: verdict === "PROVEN" ? "proven" : "weak" };
+  if (status === "normal") return { text: "No incident", look: "normal" };
+  return { text: "Verdict not available", look: "weak" };
+}
+
+/** "173", or "216 to 222" when the comparisons do not agree. */
+export function range(counts: number[]): string {
+  const low = Math.min(...counts), high = Math.max(...counts);
+  return low === high ? String(low) : `${low} to ${high}`;
+}

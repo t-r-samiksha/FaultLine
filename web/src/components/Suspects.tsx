@@ -18,8 +18,13 @@ export function Suspects({ report }: { report: Report }) {
             <div>
               <strong>{s.summary}</strong>
               <p>{s.reason ?? `Reason: ${NOT_AVAILABLE}`}</p>
-              <p className="quiet">{s.suspect_id}, {s.change_ref}, {s.layer}: {s.target}, {timeText(s.effective_at)}</p>
-              <Tags ids={s.evidence_ids} />
+              {s.status === "cause" && <Tags ids={s.evidence_ids} />}
+              <details>
+                <summary>{s.suspect_id} details{s.status !== "cause" && " and evidence"}</summary>
+                <p className="quiet">{s.change_ref}, {s.layer}: {s.target}, {timeText(s.effective_at)}</p>
+                {s.could_alter_reason && <p className="quiet">{s.could_alter_reason}</p>}
+                {s.status !== "cause" && <Tags ids={s.evidence_ids} />}
+              </details>
             </div>
           </li>
         ))}

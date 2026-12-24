@@ -56,7 +56,7 @@ def test_station_merge(tmp_path):
     load("station_merge")
     run = run_it(tmp_path)
     assert run.detection.status == "incident"
-    assert run.detection.severity == "S1"       # late healthcare parcels are in the group
+    assert run.detection.severity == "S2"       # 9.1%, and only 3 healthcare parcels
     assert run.location.first_bad_step == "fct_on_time"
     assert [(s.name, s.ok) for s in run.location.steps[:2]] == [("stg_scans", True), ("int_journey", True)]
     assert [(s.field, s.value) for s in run.location.shared_by_affected] == [("station_code", "S70")]
@@ -123,7 +123,7 @@ def test_detect_rules(values, expected, tmp_path):
 
 def test_severity_rules():
     assert [severity(p, 0) for p in (20, 19.9, 5, 4.9)] == ["S1", "S2", "S2", "S3"]
-    assert severity(1, 1) == "S1"
+    assert [severity(1, n, 10) for n in (9, 10)] == ["S3", "S1"]
     assert severity(9, None) == "S2"
 
 

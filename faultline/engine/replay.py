@@ -230,6 +230,7 @@ def find_causes(ids: list[str], runner: Runner, outcome: ReplayOutcome) -> None:
                 if overlap not in found:
                     found.append(overlap)
 
+    outcome.cause_sets = causes
     outcome.cause_ids = [i for i in ids if any(i in cause for cause in found)]
     outcome.confirmed_both_ways = confirmed and len(causes) == 1
     outcome.confirmed_separately = confirmed and len(causes) > 1
@@ -241,7 +242,12 @@ def find_causes(ids: list[str], runner: Runner, outcome: ReplayOutcome) -> None:
 def label_suspects(suspects: list[Suspect], outcome: ReplayOutcome) -> None:
     """Only a confirmed cause blames or clears anything. Otherwise every suspect stays open."""
     waiting, lost = [], [s for s in hidden_changes(suspects) if s.layer in CAN_BE_UNDONE]
-    outcome.not_ruled_out = [s.suspect_id for s in suspects if not s.replayable and s.could_alter is not False]
+    # A proven cause settles the question. Without one, a change that could be involved must stay open.
+    doubtful = [] if outcome.proven else [s for s in suspects if not s.replayable and s.could_alter is not False]
+    outcome.not_ruled_out = [s.suspect_id for s in doubtful]
+    reopened = [s for s in doubtful if s.status == SuspectStatus.DROPPED]
+    for suspect in reopened:
+        suspect.status, suspect.reason = SuspectStatus.OPEN, f"{suspect.reason}, but it was not ruled out"
     moved = {i for item in outcome.moved if len(item.suspect_ids) == 1 for i in item.suspect_ids}
     outcome.lost_old_version = [s.suspect_id for s in lost]
     outcome.missing += [f"{s.suspect_id} feeds the number but could not be undone: {s.reason}" for s in lost]
@@ -254,7 +260,7 @@ def label_suspects(suspects: list[Suspect], outcome: ReplayOutcome) -> None:
             if suspect.suspect_id in moved:
                 suspect.reason = "Undoing it moves the number but does not fix it"
             suspect.reason = suspect.reason or ("Replay could not decide" if outcome.ran else "Not tested")
-            waiting += [] if suspect.replayable else [suspect.suspect_id]
+            waiting += [] if suspect.replayable or suspect in reopened else [suspect.suspect_id]
             continue
         suspect.evidence_ids += [r.evidence_id for r in outcome.runs]
         if suspect.suspect_id in outcome.cause_ids:
@@ -263,5 +269,7 @@ def label_suspects(suspects: list[Suspect], outcome: ReplayOutcome) -> None:
             suspect.status, suspect.reason = SuspectStatus.CLEARED, "The problem appears without this change"
         else:
             suspect.status, suspect.reason = SuspectStatus.CLEARED, "Not tested; the problem appears without it"
+    if reopened:
+        outcome.missing.append(f"Not tested, and not ruled out: {', '.join(s.suspect_id for s in reopened)}")
     if waiting:
         outcome.missing.append(f"Not tested, because they cannot be undone: {', '.join(waiting)}")

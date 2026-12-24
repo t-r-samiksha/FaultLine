@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { EvidenceDialog, EvidenceLog, OpenEvidence, Tags } from "../components/Evidence";
+import { Impact } from "../components/Impact";
 import { MetricChart } from "../components/MetricChart";
 import { Progress } from "../components/Progress";
 import { Proof } from "../components/Proof";
 import { Suspects } from "../components/Suspects";
+import { Top } from "../components/Top";
+import { Trace } from "../components/Trace";
 import { Where } from "../components/Where";
-import { Impact, OtherNumbers, Why } from "../components/Why";
+import { OtherNumbers, Why } from "../components/Why";
 import { loadInvestigation, NotFound, type Loaded } from "../data";
-import { dayText, metricName, metricValue, VERDICT_WORDS } from "../format";
+import { dayText, metricName, metricValue, verdictWords } from "../format";
 import type { Report } from "../types";
 
 /** Loads one report, and shows loading, not found and failed states. */
@@ -25,7 +28,7 @@ export function InvestigationPage({ id }: { id: string }) {
   }, [id, attempt]);
 
   if (error instanceof NotFound)
-    return <main className="message"><h1>No investigation called {id}</h1><p>Check the ID in the address.</p></main>;
+    return <main className="message"><h1>No investigation called {id}</h1><p><a href="/">See all incidents</a></p></main>;
   if (error)
     return (
       <main className="message" role="alert">
@@ -46,51 +49,69 @@ function headline(report: Report): string {
   return `${metricName(d.metric)} was ${metricValue(d.actual, d.metric)}, ${normally}`;
 }
 
-function verdictWords(report: Report): { text: string; look: string } {
-  if (report.verdict) return { text: VERDICT_WORDS[report.verdict.verdict], look: report.verdict.verdict === "PROVEN" ? "proven" : "weak" };
-  if (report.detection?.status === "normal") return { text: "No incident", look: "normal" };
-  return { text: "Verdict not available", look: "weak" };
+/** What was found, in one line. Every word after the label comes from the report. */
+function ResultLine({ report }: { report: Report }) {
+  const verdict = report.verdict;
+  const causes = (report.suspects ?? []).filter((s) => verdict?.cause_ids.includes(s.suspect_id));
+  const alsoWrong = (report.watched ?? []).filter((w) => w.status === "incident");
+  return (
+    <div className="result">
+      {alsoWrong.map((w) => (
+        <p key={w.metric}>Also wrong: <b>{metricName(w.metric)} {metricValue(w.actual, w.metric)}</b>, normally {metricValue(w.expected, w.metric)} <Tags ids={w.evidence_ids} /></p>
+      ))}
+      {causes.length > 0 && <p>{causes.length > 1 ? "Causes" : "Cause"}: <b>{causes.map((c) => c.summary).join(" + ")}</b></p>}
+      {verdict?.finding && <p>Finding: <b>{verdict.finding}</b></p>}
+      {verdict?.verdict === "INSUFFICIENT_EVIDENCE" && <p>No cause is named, because the evidence does not settle it.</p>}
+    </div>
+  );
 }
 
 /** The page for one loaded report. It only shows what the report contains. */
-export function Investigation({ report, isSample }: Loaded) {
+export function Investigation({ report, isSaved }: Loaded) {
   const [openId, setOpenId] = useState<string | null>(null);
   const d = report.detection;
-  const verdict = verdictWords(report);
+  const verdict = verdictWords(report.verdict?.verdict, d?.status);
   return (
     <OpenEvidence.Provider value={setOpenId}>
-      <header className="top">
-        <span className="brand">FAULTLINE</span>
-        {isSample && <span className="sample">Sample data</span>}
-      </header>
+      <Top isSaved={isSaved} />
       <main>
         <div className="title">
           <div>
-            <p className="quiet">{report.incident_id}{d && <>, {dayText(d.day)}, <code>{d.metric}</code></>}</p>
+            <p className="quiet"><a href="/">All incidents</a>, {report.incident_id}{d && <>, {dayText(d.day)}, <code>{d.metric}</code></>}</p>
             <h1>{headline(report)}</h1>
+            <ResultLine report={report} />
           </div>
-          <p className="labels">
-            {d?.status === "incident" && <span className="severity">Severity {d.severity ?? "not available"}</span>}
-            <span className={`verdict ${verdict.look}`}>{verdict.text}</span>
-          </p>
+          <div className="right">
+            <p className="labels">
+              {d?.status === "incident" && <span className="severity">Severity {d.severity ?? "not available"}</span>}
+              <span className={`verdict ${verdict.look}`}>{verdict.text}</span>
+            </p>
+            <Progress report={report} />
+          </div>
         </div>
         {!report.complete && <p className="panel">This investigation did not finish, so the report is incomplete.</p>}
-        <Progress report={report} />
         {d && (d.status === "normal" ? (
           <div className="columns">
             <MetricChart report={report} />
-            <section className="panel">
-              <h2>No incident</h2>
-              <p>The latest number is within its normal range, so nothing was investigated. <Tags ids={d.evidence_ids} /></p>
-            </section>
+            <div className="stack">
+              <section className="panel">
+                <h2>No incident</h2>
+                <p>The latest number is within its normal range, so nothing was investigated. <Tags ids={d.evidence_ids} /></p>
+              </section>
+              <OtherNumbers report={report} />
+            </div>
           </div>
         ) : (
           <>
-            <div className="columns"><MetricChart report={report} /><Where location={report.location} /></div>
-            <div className="columns"><Suspects report={report} /><div className="stack"><Proof report={report} /><Why report={report} /><Impact report={report} /></div></div>
+            <div className="board">
+              <div className="stack"><MetricChart report={report} /><Where location={report.location} /></div>
+              <Suspects report={report} />
+              <div className="stack"><Proof report={report} /><Impact impact={report.impact} /></div>
+            </div>
+            <div className="columns"><Why report={report} /><OtherNumbers report={report} /></div>
           </>
         ))}
-        <OtherNumbers report={report} />
+        <Trace trace={report.trace} />
         <EvidenceLog items={report.evidence} />
       </main>
       {openId && (

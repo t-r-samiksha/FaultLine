@@ -31,12 +31,13 @@ export function Where({ location }: { location: Location | null }) {
         </>
       ) : <p>First wrong step: {NOT_AVAILABLE}</p>}
       <h3>Shared by the affected records</h3>
-      {location.shared_by_affected.length === 0 && <p>{NOT_AVAILABLE}</p>}
+      {location.shared_by_affected.length === 0 && <p>No single shared value was found.</p>}
       {location.shared_by_affected.map((s) => (
         <p key={s.field + s.value}>
-          <code>{s.field} = {s.value}</code>, which explains {s.explains_pct}% of the extra bad records <Tags ids={s.evidence_ids} />
+          <code>{s.field} = {s.value}</code>: {s.bad} of {s.records} are bad, which explains {s.explains_pct}% of the extra bad records <Tags ids={s.evidence_ids} />
         </p>
       ))}
+      <p>Bad priority records counted for severity: {location.priority_bad ?? NOT_AVAILABLE}</p>
       {location.missing.map((m) => <p key={m}>Missing: {m}</p>)}
     </section>
   );

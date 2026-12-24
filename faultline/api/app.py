@@ -1,0 +1,210 @@
+"""The local API. It reads reports, streams progress and accepts alerts. Nothing here can change the platform."""
+import asyncio
+import hmac
+import json
+import re
+import secrets
+from contextlib import asynccontextmanager
+from datetime import datetime
+from pathlib import Path
+from typing import Literal
+
+import psycopg
+from fastapi import APIRouter, Depends, FastAPI, Header, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from pydantic import BaseModel, Field
+from starlette.exceptions import HTTPException
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown
+from faultline.api.worker import Live, Worker
+from faultline.connectors.base import PlatformUnavailable
+from faultline.connectors.mini_fedex import READER_URL, MiniFedexConnector
+from faultline.formats import Trace
+from faultline.investigate import RUNS
+from faultline.sandbox import SANDBOX_URL
+
+BASE = "/api/v1"
+WEB_PAGE = ["http://localhost:5173", "http://127.0.0.1:5173"]       # the only pages that may read this from a browser
+KEEP_ALIVE = 15     # seconds. An empty comment, so a closed connection is noticed
+EVENT_NAMES = {"replay_run": "replay", "decide_verdict": "verdict"}
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, code: str, message: str):
+        self.status, self.code, self.message = status, code, message
+
+
+class Signal(BaseModel):
+    """An alert. FAULTLINE measures the number itself, so the value and time are never trusted."""
+    signal_id: str = Field(min_length=1, max_length=200)
+    metric: str = Field(max_length=100)
+    observed_at: datetime
+    value: float | None = None
+    source: str = Field(max_length=100)
+
+
+def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str = READER_URL,
+               sandbox_url: str = SANDBOX_URL, every: float = 3) -> FastAPI:
+    store = Store(folder)
+    worker = Worker(store, platform_url, sandbox_url, every)
+
+    @asynccontextmanager
+    async def lifespan(_):
+        worker.start()
+        yield
+        worker.stop()
+
+    app = FastAPI(title="FAULTLINE", lifespan=lifespan)
+    app.state.worker = worker
+    app.add_middleware(CORSMiddleware, allow_origins=WEB_PAGE, allow_methods=["GET"], allow_headers=["Last-Event-ID"])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+    add_error_answers(app)
+    api = APIRouter(prefix=BASE)
+
+    def find(incident_id: str) -> dict:
+        report = store.read(incident_id)
+        if report is None:
+            raise ApiError(404, "not_found", "No such incident")
+        return report
+
+    @api.get("/health")
+    def health() -> dict:
+        sandbox, queued = sandbox_state(sandbox_url), [job.incident_id for job in list(worker.jobs)]
+        good = worker.platform == sandbox == "ok"
+        return {"status": "ok" if good else "degraded", "platform": worker.platform, "platform_access": "read_only",
+                "sandbox": sandbox, "watcher": "ok" if worker.threads[1].is_alive() else "down", "storage": "files",
+                "llm": "off", "investigating": queued[0] if queued else None, "queued": max(len(queued) - 1, 0)}
+
+    def check_token(authorization: str = Header("")) -> None:
+        """compare_digest takes the same time for every wrong token, so it gives no hints."""
+        if not token or not hmac.compare_digest(authorization.encode("utf-8"), f"Bearer {token}".encode("utf-8")):
+            raise ApiError(401, "not_logged_in", "A valid token is needed to send an alert")
+
+    @api.post("/signals", status_code=202, dependencies=[Depends(check_token)])
+    def signals(signal: Signal) -> dict:
+        if signal.source != MiniFedexConnector.name:
+            raise ApiError(400, "bad_request", "Unknown source")
+        if signal.metric not in MiniFedexConnector.metrics:
+            raise ApiError(400, "bad_request", "Unknown metric")
+        try:
+            run = MiniFedexConnector.newest_run(platform_url)
+        except PlatformUnavailable:
+            run = None
+        if run is None or not run.finished:
+            raise ApiError(503, "platform_unavailable", "The platform cannot be read right now. Try again")
+        incident_id = worker.request(run.key, signal.metric, signal.signal_id)
+        return {"incident_id": incident_id, "status": status_of(find(incident_id)), "url": f"{BASE}/incidents/{incident_id}"}
+
+    @api.get("/incidents")
+    def incidents(status: str | None = None, severity: str | None = None, limit: int = Query(20, ge=1, le=100),
+                  cursor: str | None = None) -> dict:
+        if (status and status not in STATES) or (severity and severity not in ("S1", "S2", "S3")):
+            raise ApiError(400, "bad_request", "Unknown filter")
+        ids = store.ids()
+        if cursor:
+            if cursor not in ids:
+                raise ApiError(400, "bad_request", "Unknown cursor")
+            ids = ids[ids.index(cursor) + 1:]
+        items = []
+        for incident_id in ids:
+            line = store.summary(incident_id)
+            if line and status in (None, line["status"]) and severity in (None, line["severity"]):
+                if len(items) == limit:         # one more exists, so there is a next page
+                    return {"items": items, "next_cursor": items[-1]["incident_id"]}
+                items.append(line)
+        return {"items": items, "next_cursor": None}
+
+    @api.get("/incidents/{incident_id}")
+    def incident(incident_id: str) -> dict:
+        live = worker.live(incident_id)     # asked first, so a run that ends now is read from its finished file
+        report = find(incident_id)
+        steps = live.read()[0] if live else steps_of(report)
+        progress = progress_of(steps)
+        if live and not steps:
+            progress["step"] = live.waiting_for
+        status = status_of({"trace": {"items": steps}})
+        if live is None or status in FINAL:         # it has only ended when the file says so
+            status = status_of(report)
+        return report | {"status": status, "created_at": store.created_at(report), "progress": progress}
+
+    @api.get("/incidents/{incident_id}/trace")
+    def trace(incident_id: str, format: Literal["json", "md"] = "json"):
+        report = find(incident_id)
+        if format == "md":
+            return PlainTextResponse(trace_markdown(report), media_type="text/markdown",
+                                     headers={"X-Content-Type-Options": "nosniff"})
+        return report.get("trace") or Trace().model_dump()
+
+    @api.get("/incidents/{incident_id}/events")
+    def events(incident_id: str, last_event_id: str | None = Header(None)) -> StreamingResponse:
+        live = worker.live(incident_id)
+        report = find(incident_id)
+        after = int(last_event_id) if re.fullmatch("[0-9]{1,9}", last_event_id or "") else 0
+        if live is None:                    # already over, so tell the story from the saved trace
+            live = Live()
+            live.steps = [{k: v for k, v in step.items() if k != "saved_as"} for step in steps_of(report)]
+            live.done = True
+        return StreamingResponse(stream(live, after, lambda: status_of(find(incident_id))),
+                                 media_type="text/event-stream", headers={"Cache-Control": "no-store"})
+
+    app.include_router(api)
+    return app
+
+
+async def stream(live: Live, after: int, final_status):
+    """Send each step once, when it happens. The ID is the step number, so a reader can continue later."""
+    listener = live.listen()
+    try:
+        while True:
+            listener[1].clear()
+            steps, done = live.read()
+            for step in steps[after:]:
+                name = EVENT_NAMES.get(step["name"], step["kind"])
+                yield f"id: {step['step_id']}\nevent: {name}\ndata: {json.dumps(step)}\n\n"
+            after = max(after, len(steps))
+            if done:
+                yield f"event: end\ndata: {json.dumps({'status': await asyncio.to_thread(final_status)})}\n\n"
+                return
+            try:
+                await asyncio.wait_for(listener[1].wait(), KEEP_ALIVE)
+            except TimeoutError:
+                yield ": still here\n\n"
+    finally:
+        live.leave(listener)
+
+
+def sandbox_state(url: str) -> str:
+    try:
+        with psycopg.connect(url, connect_timeout=2) as conn:
+            conn.execute("SELECT 1")
+        return "ok"
+    except psycopg.Error:
+        return "down"
+
+
+def add_error_answers(app: FastAPI) -> None:
+    """Every error has the same shape (section 14.21). It never repeats what was sent."""
+    def answer(status: int, code: str, message: str) -> JSONResponse:
+        return JSONResponse({"error": {"code": code, "message": message, "request_id": f"req-{secrets.token_hex(4)}"}},
+                            status_code=status)
+
+    @app.exception_handler(ApiError)
+    async def known(_: Request, error: ApiError):
+        return answer(error.status, error.code, error.message)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(_: Request, error: RequestValidationError):
+        fields = sorted({str(item["loc"][-1]) for item in error.errors() if item["loc"][0] != "body" or len(item["loc"]) > 1})
+        return answer(422, "invalid_input", f"Missing or wrong: {', '.join(fields)[:200] or 'the request body'}")
+
+    @app.exception_handler(HTTPException)
+    async def http(_: Request, error: HTTPException):
+        code = {404: "not_found", 405: "not_allowed"}.get(error.status_code, "bad_request")
+        return answer(error.status_code, code, str(error.detail))
+
+    @app.exception_handler(Exception)
+    async def unknown(_: Request, error: Exception):
+        return answer(500, "internal_error", "Something went wrong inside FAULTLINE")

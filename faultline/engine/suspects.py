@@ -42,7 +42,7 @@ def list_suspects(connector, log, metric: str, day: date, location: Location,
             before_ref=change["before_ref"], after_ref=change["after_ref"],
             feeds_metric=feeds(change, upstream), replayable=False, evidence_ids=[changes_id])
         suspects.append(suspect)
-        suspect.could_alter, suspect.could_alter_reason = could_alter(change, sources, set(steps), unrelated, components)
+        suspect.could_alter, suspect.could_alter_reason, suspect.would_settle = could_alter(change, sources, set(steps), unrelated, components)
         suspect.evidence_ids.append(inventory_id)
         log.trace.rule("could_alter_data", suspect_id=suspect.suspect_id, result=suspect.could_alter,
                        reason=suspect.could_alter_reason)
@@ -67,23 +67,28 @@ def list_suspects(connector, log, metric: str, day: date, location: Location,
 
 
 def could_alter(change: dict, sources: set[str], steps: set[str], unrelated: set[str],
-                components: dict[str, list[str]]) -> tuple[bool, str]:
-    """Could this change alter the source data or the calculation? Decided from its target, never its summary."""
+                components: dict[str, list[str]]) -> tuple[bool, str, str | None]:
+    """Could this change alter the source data or the calculation? Decided from its target, never its summary.
+
+    Also says why, and what information would settle it."""
     target = change["target"]
     if change["ran"] is False:
-        return False, "this version was not used by the run that produced the number"
+        return False, "this version was not used by the run that produced the number", None
     named = set(re.split(r"[./]", target))
     if named & (sources | steps):
-        return True, f"{', '.join(sorted(named & (sources | steps)))} feeds the number"
+        settle = (f"A copy of {target} from before the change, or the sender's own record of what it sent"
+                  if change.get("layer") in DATA_LAYERS else f"What {target} was before the change")
+        return True, f"{', '.join(sorted(named & (sources | steps)))} feeds the number", settle
     if named & unrelated:
-        return False, f"{target} does not feed the number"
+        return False, f"{target} does not feed the number", None
     if target not in components:
-        return True, f"{target} is not in the system inventory, so we cannot tell what it touches"
+        return True, f"{target} is not in the system inventory, so we cannot tell what it touches", \
+            f"What {target} can write to, as an entry in the system inventory"
     # The sandbox rebuilds the steps from the sources, so writing to a step's table cannot explain its result.
     risky = sorted(set(components[target]) - steps - unrelated)
     if risky:
-        return True, f"{target} can alter {', '.join(risky)}"
-    return False, f"{target} cannot alter the source data"
+        return True, f"{target} can alter {', '.join(risky)}", f"What {target} wrote to {', '.join(risky)} after the change"
+    return False, f"{target} cannot alter the source data", None
 
 
 def feeds(change: dict, upstream: set[str]) -> bool | None:

@@ -227,6 +227,8 @@ stateDiagram-v2
     failed --> [*]
 ```
 
+An incident that waits in the queue is `detecting`, with the step `queued`. A finished Level 1 investigation stops at `closed_false_alarm`, `closed_report_only`, `verdict_ready` or `failed`.
+
 An incident can go round this loop at most three times. After that FAULTLINE hands everything it learned to the engineer and closes as `closed_report_only`.
 
 ---
@@ -335,6 +337,7 @@ class Connector(Protocol):
     def metric_history(self, metric: str, days: int) -> list[dict[str, Any]]: ...
     def lineage(self) -> list[tuple[str, str]]: ...
     def job_runs(self, since: datetime, until: datetime) -> Fact: ...
+    def last_run(self) -> LastRun | None: ...       # for the watcher: which pipeline run is the newest
     def changes(self, since: datetime, until: datetime) -> list[dict[str, Any]]: ...
     def logs(self, job: str, since: datetime, limit: int) -> list[str]: ...
     def code_at(self, version: str) -> dict[str, str]: ...
@@ -352,6 +355,7 @@ class Connector(Protocol):
     def metric_step(self, metric: str) -> str: ...
     def step_checks(self, step: str, days: list[date]) -> list[tuple[Fact, list[Check]]]: ...
     def affected_groups(self, metric: str, days: list[date]) -> Fact: ...
+    def priority_bad(self, metrics: list[str], day: date, field: str | None, value: str | None) -> Fact: ...    # for severity (10.1)
 
     # Used by suspects and replay (sections 10.3 and 10.4)
     def first_bad_at(self, metric: str, day: date, field: str | None, value: str | None) -> Fact: ...
@@ -360,6 +364,9 @@ class Connector(Protocol):
     def uses_current_time(self, code: str) -> bool: ...
     def metric_sql(self, metric: str) -> str: ...
     def copy_table(self, table: str, days: list[date]) -> tuple[list, Iterator[bytes]]: ...
+
+    # Used by severity (section 10.1): this many bad priority records make an incident S1
+    priority_limit: int
 
     # Used by impact (section 10.9)
     record_words: dict[str, str]        # such as {"records": "parcels", "good": "on time", "bad": "late"}
@@ -372,6 +379,8 @@ Each function that reads the platform returns a `Fact`: the source, the exact re
 ---
 
 ## 7. Tech stack
+
+For now, FAULTLINE has no database of its own. Its storage is one JSON file per incident in `runs/`.
 
 | Layer | Choice | Why |
 | --- | --- | --- |
@@ -421,7 +430,11 @@ faultline/
 │   ├── faults/
 │   └── answers/                # true causes, used only for scoring
 ├── faultline/
-│   ├── api/                    # FastAPI routes
+│   ├── api/
+│   │   ├── __main__.py         # python -m faultline.api
+│   │   ├── app.py              # endpoints, token and errors
+│   │   ├── store.py            # reads the reports in runs/
+│   │   └── worker.py           # queue and watcher
 │   ├── connectors/mini_fedex/
 │   ├── engine/
 │   │   ├── detect.py
@@ -438,7 +451,7 @@ faultline/
 ├── web/
 │   └── src/pages/
 ├── bench/                      # incident benchmark and scoring
-├── runs/                       # saved traces and packages
+├── runs/                       # one JSON report per incident, and api_state.json
 └── scripts/apply_patch.sh      # run by the engineer, never by FAULTLINE
 ```
 
@@ -683,9 +696,11 @@ It is an incident when the score is above 4 **and** the change is at least 2 per
 
 | Level | Rule |
 | --- | --- |
-| S1 | At least 20% of parcels affected, or any healthcare-priority parcel affected |
-| S2 | 5% to 20% affected |
+| S1 | At least 20% of parcels affected, or at least 10 healthcare parcels |
+| S2 | 5% to under 20% affected |
 | S3 | Under 5% affected |
+
+The healthcare parcels are the late or missing ones in the group that Locate found, or in the whole day if it found none. If more than one number is wrong, the bad healthcare parcels of every wrong number are counted, each parcel once. The priority name and the limit of 10 are settings of the connector, so the engine only knows "priority records" and a limit.
 
 ### 10.2 Locate
 
@@ -717,6 +732,8 @@ A lower row count is not always a fault. Each check follows the rules of that st
 - Code versions that the pipeline did not use in the run that produced the number
 
 Dropped changes stay in the log with the reason.
+
+**A change that was not ruled out is never dropped.** If no cause is proven, a dropped change that was not tested and could alter the source data or the calculation (section 10.6) becomes open again. It keeps its reason, followed by "but it was not ruled out".
 
 **A safety rule for source data:** a batch becomes a suspect only if it breaks a data rule, such as an unknown value, duplicate keys or a wrong schema. A batch full of late parcels is not a suspect on its own. Otherwise removing a storm's parcels would "fix" the number and the storm would be blamed on data.
 
@@ -861,6 +878,7 @@ def decide_verdict(replay, checks):
 - Checks are counted for each change on its own. One check for change A and one for change B do not add up. If two changes tie, the verdict is `INSUFFICIENT_EVIDENCE`.
 - **Could an untested change alter the data?** This is decided from its target, never from its summary. A table or step that feeds the number: yes. A component in the system inventory: only if it can write to a source table. A target we do not know: yes. A code version that never ran: no. Changes dropped from the suspect list are checked too.
 - **When that verdict is refused,** the answer is `INSUFFICIENT_EVIDENCE`, never `SUPPORTED`. The report still says what was found, such as "297 of 297 late parcels also left their hub later than usual, but 1 change to raw_scans was not ruled out".
+- **What would settle it:** every `INSUFFICIENT_EVIDENCE` verdict lists the information that would decide it in `would_settle`. Examples are the old SQL version, a copy of the table from before the change, what an unlisted target can write to, or independent records of what happened to the parcels.
 - **If undoing changes moved the number without fixing it,** the report names each set and how many points it moved the number. It does not call them the full cause.
 - If the sandbox has no number to compare, as with a revoked permission, these three conditions do not apply and the evidence checks decide.
 - **Two or more separate causes** are `PROVEN` only if each breaks the healthy version alone, each is confirmed both ways with the others undone, and undoing all of them fixes the number. Causes that share a change are not separate.
@@ -899,6 +917,15 @@ Impact is counted, never estimated. Replay already ran the pipeline with every c
 | Late | Late | Genuinely late in both runs |
 
 Parcels that are on time in both runs, missing in both, or counted only in the bad run are listed too. Every group is split by priority. The groups must add up to the parcels due, or impact is not available.
+
+**Two or more causes.** Undoing all of them can be wrong, because one change may be intended. So the bad run is also compared with each run where only one change was undone. Replay already made these runs.
+
+- If every count is the same, there is one result, and the report says so.
+- If they differ, the report gives a range, such as "Between 180 and 200 parcels wrongly marked late, depending on which change was intended", and then each result with the change that was undone. It does not guess which is right.
+- If replay has no run for a comparison, the report says so.
+- Separate causes each break the number alone. While one change is tested, the other separate causes stay undone.
+
+**When there is no count**
 
 - **A job failed:** the report says that today's number is missing and how many parcels were due. The groups stay empty, not zero.
 - **No proven cause:** impact is not available, because there is no run without the problem to compare with.
@@ -1040,6 +1067,15 @@ Rules:
 ---
 
 ## 13. Database design
+
+**Not built yet.** For now the storage is the folder `runs/`:
+
+| File | Holds |
+| --- | --- |
+| `INC-0001.json`, `INC-0002.json`, ... | One whole report each: detection, suspects, replays, evidence, verdict, impact and trace |
+| `api_state.json` | Which pipeline run and which alert belong to which incident. Alert IDs are saved only as a hash |
+
+One investigation runs at a time, so files are enough. The tables below are the design for later.
 
 ### 13.1 Relationships
 
@@ -1203,13 +1239,15 @@ CREATE TABLE trace_steps (
 
 | | |
 | --- | --- |
-| Base URL | `http://localhost:8000/api/v1` |
+| Base URL | `http://127.0.0.1:8000/api/v1`. It listens on this computer only, and no setting changes that |
 | Format | JSON, UTF-8 |
 | Times | UTC, ISO 8601 |
-| Login | `Authorization: Bearer <token>` |
+| Login | Only `POST /signals` needs one: `Authorization: Bearer <MONITOR_TOKEN>`. If the token is not set, every alert is refused |
 | Interactive docs | `http://localhost:8000/docs`, generated by FastAPI |
 
 **Roles**
+
+For now, anyone on this computer can read, and `monitor` is the only login. The other roles come with Level 2, when an engineer can decide something.
 
 | Role | Can do |
 | --- | --- |
@@ -1219,7 +1257,22 @@ CREATE TABLE trace_steps (
 
 No endpoint can apply a patch, run the live pipeline or change the platform.
 
+**The watcher.** The API checks the platform's job runs every 3 seconds through the read-only login. When a pipeline run finishes or fails, it starts one investigation.
+
+| Question | Answer |
+| --- | --- |
+| Which run is it? | Run IDs can repeat after a reset. A run is identified by the newest row of every job, with its times and the database transaction that wrote it |
+| Is it finished? | No job is still running, and two checks in a row see the same run |
+| What if the tables are locked? | It waits at most half a second, reports `busy` and tries again. If the platform is down, it reports `down` and tries again |
+| Does it use today's date? | No. It reacts only to new job runs |
+| What if a run was missed? | When the API starts, it investigates the newest run if it has never seen it |
+| Can a run be investigated twice? | Only if its investigation failed and a new alert asks for it, or if the API stopped halfway |
+
+One investigation runs at a time and the rest wait in a queue. During an investigation the API holds a read lock on the platform's tables, so a reset waits until it has finished. If a newer run replaces one that is still waiting, the old incident becomes `failed` with that reason.
+
 ### 14.2 Endpoint list
+
+**Built so far:** `/health`, `/signals`, `/incidents`, `/incidents/{id}`, `/incidents/{id}/events` and `/incidents/{id}/trace`. The full report from `/incidents/{id}` already holds the location, suspects, replays, evidence and verdict, so the page does not need their separate endpoints yet.
 
 | Method | Path | Purpose | Role | Level |
 | --- | --- | --- | --- | --- |
@@ -1249,14 +1302,19 @@ Values in the examples below show the format. The station-merge numbers come fro
 **200**
 
 ```json
-{ "status": "ok", "database": "ok", "sandbox": "ok", "platform_access": "read_only", "llm": "ok" }
+{
+  "status": "ok", "platform": "ok", "platform_access": "read_only", "sandbox": "ok", "watcher": "ok",
+  "storage": "files", "llm": "off", "investigating": "INC-0007", "queued": 0
+}
 ```
+
+The answer is always 200. `platform` is what the watcher saw last: `ok`, `busy`, `down`, or `unknown` before its first look. `status` is `degraded` when the platform or the sandbox is not `ok`.
 
 `llm` can be `off` or `unavailable`; investigations still run.
 
 ### 14.4 `POST /signals`
 
-Starts an investigation. Sending the same `signal_id` again returns the existing incident.
+Asks for an investigation of the newest pipeline run. If that run already has an incident, the answer is that incident, unless it failed. Sending the same `signal_id` again always returns the same incident. FAULTLINE measures the number itself, so `value` and `observed_at` are not used.
 
 ```json
 {
@@ -1274,7 +1332,7 @@ Starts an investigation. Sending the same `signal_id` again returns the existing
 { "incident_id": "INC-0007", "status": "detecting", "url": "/api/v1/incidents/INC-0007" }
 ```
 
-Errors: `400` unknown metric or source, `422` missing field.
+Errors: `400` unknown metric or source, `401` missing or wrong token, `422` missing field, `503` the platform is down, locked or still running its pipeline.
 
 ### 14.5 `GET /incidents`
 
@@ -1309,42 +1367,50 @@ Errors: `400` unknown metric or source, `422` missing field.
 
 **200**
 
+The saved report, unchanged, plus `status`, `created_at` and `progress`. Parts that are not ready yet are `null` or empty.
+
 ```json
 {
   "incident_id": "INC-0007",
-  "metric": "on_time_pct",
+  "complete": false,
+  "detection": { "metric": "on_time_pct", "status": "incident", "severity": "S1", "expected": 96.7, "actual": 87.2 },
+  "watched": [], "location": {}, "suspects": [], "replay": null, "checks": [], "verdict": null, "impact": null,
+  "evidence": [], "trace": {},
   "status": "investigating",
-  "severity": "S1",
-  "domain": "transformation",
-  "expected": 96.7,
-  "actual": 87.2,
-  "cycle": 1,
-  "progress": { "step": "replay", "replay_runs": 6, "tool_calls": 21, "llm_calls": 1 },
-  "impact": null
+  "created_at": "2027-01-12T18:00:02Z",
+  "progress": { "step": "replay", "replay_runs": 6, "tool_calls": 21, "llm_calls": 0 }
 }
 ```
 
-`impact` is `null` until the verdict is ready. Then it holds `available`, `due`, the `groups` from section 10.9 with `records` and `by_priority`, and the `reasons` when it is not available.
+`impact` is `null` until the verdict is ready. Then it holds `available`, `due`, the `groups` from section 10.9 with `records` and `by_priority`, the `summary` and `results` when there is more than one cause, and the `reasons` when it is not available.
 
 ### 14.7 `GET /incidents/{id}/events`
 
-A stream of Server-Sent Events. The web app reads it with `fetch`, because the browser's `EventSource` cannot send a login header.
+A stream of Server-Sent Events. Each event is one real step of the trace, sent at the moment the step is added. Nothing is sent on a timer, except an empty comment every 15 seconds that keeps the connection open.
 
 ```text
+id: 17
 event: state
-data: {"status": "investigating", "step": "suspects"}
+data: {"step_id": 17, "kind": "state", "name": "investigating", "detail": {"step": "replay"}, ...}
 
-event: suspect
-data: {"suspect_id": "SUS-04", "status": "cleared"}
-
+id: 21
 event: replay
-data: {"run_id": "RUN-05", "changes_on": ["SUS-01", "SUS-02"], "metric_value": 87.2, "is_bad": true}
+data: {"step_id": 21, "kind": "tool_call", "name": "replay_run", "detail": {...}, "duration_ms": 412, ...}
 
-event: verdict
-data: {"verdict": "PROVEN", "cause_ids": ["SUS-01", "SUS-02"]}
+event: end
+data: {"status": "verdict_ready"}
 ```
 
-Reconnect with the `Last-Event-ID` header to continue from the last event.
+| Event | Sent for |
+| --- | --- |
+| `state` | A change of state or step |
+| `tool_call` | A read of the platform or the sandbox |
+| `replay` | One replay run |
+| `rule` | A fixed rule that was applied |
+| `verdict` | The rule that chose the verdict |
+| `end` | The investigation is over, and the saved report is complete |
+
+`id` is the step number. Reconnect with the `Last-Event-ID` header to continue after that step. A finished incident sends its saved steps and then `end`. `saved_as` is only in the trace, because evidence is linked after the step.
 
 ### 14.8 `GET /incidents/{id}/location`
 
@@ -1650,6 +1716,7 @@ All errors use one shape.
 | 400 | `bad_request` | Unknown metric, source or filter |
 | 401 | `not_logged_in` | Missing or invalid token |
 | 403 | `not_allowed` | Role cannot do this |
+| 405 | `not_allowed` | This address does not accept this method |
 | 404 | `not_found` | No such incident or item |
 | 409 | `verdict_not_ready` | Investigation still running |
 | 409 | `wrong_state` | Action does not fit the incident's state |
@@ -1808,6 +1875,8 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA platform GRANT SELECT ON TABLES TO faultline_
 
 At startup FAULTLINE tries a harmless write to the platform and refuses to run if it succeeds. The Git folder is mounted read-only.
 
+The API uses the same read-only login. During an investigation it holds a read lock, which makes a reset wait but changes nothing.
+
 ### 16.2 Threats and controls
 
 | Threat | Control |
@@ -1820,6 +1889,11 @@ At startup FAULTLINE tries a harmless write to the platform and refuses to run i
 | Invented evidence | Every evidence ID is checked |
 | Investigator seeing the answer | Injector files and login are not available to its container |
 | Endless loops | Limits on runs, calls, time and cycles |
+| Someone on the network opens the API | It listens on `127.0.0.1` only, fixed in the code |
+| A website uses the visitor's browser to reach the API | Only `localhost` is accepted as the host name, and only the local web page may read answers |
+| False alerts | A token is needed. An alert only asks for a check; FAULTLINE measures the number itself |
+| The alert token leaking | It is compared safely, and never logged, saved or returned |
+| Reading other files through an incident ID | An ID must be `INC-` and digits |
 
 ### 16.3 Masking
 
@@ -1883,7 +1957,7 @@ docker compose up --build
 | `MAX_MINUTES` | Time limit | `10` |
 | `ENGINEER_TOKEN` | Demo engineer login | Secret |
 | `VIEWER_TOKEN` | Demo viewer login | Secret |
-| `MONITOR_TOKEN` | Demo alert sender login | Secret |
+| `MONITOR_TOKEN` | Token for `POST /signals`. Without it, alerts are refused and the watcher still works | Secret |
 
 Never commit `.env`.
 
@@ -1895,7 +1969,8 @@ Never commit `.env`.
 | `python manage.py setup` | Create healthy data |
 | `python manage.py break <fault> --seed <n>` | Inject a chosen fault |
 | `python manage.py status` | Show the dashboard number |
-| `python -m pytest` | Run the tests |
+| `python -m faultline.api` | Start the API and the watcher. Add `--port <n>` for another port |
+| `python -m pytest` | Run the tests. Stop the API first, or it investigates the test data |
 
 Commands for secret faults and the benchmark come later.
 
@@ -1912,7 +1987,7 @@ Commands for secret faults and the benchmark come later.
 | A replay run fails | Records it as "unknown", never as good or bad |
 | A limit is reached | Stops and reports what was and was not checked |
 | No fix passes | Reports the cause and every failed fix |
-| FAULTLINE restarts | Continues from the last saved state |
+| FAULTLINE restarts | The unfinished incident becomes `failed`. Its run is investigated again if it is still the newest |
 | Two alerts for one problem | Links the second to the open incident |
 
 ---

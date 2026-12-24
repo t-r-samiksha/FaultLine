@@ -11,8 +11,9 @@ NOT_A_READ = {"metric_step", "watched_metrics", "metric_sql", "record_results_sq
 
 
 class Tracer:
-    def __init__(self, trace: Trace):
-        self.trace = trace
+    def __init__(self, trace: Trace, on_step=None):
+        """on_step, if given, is called with every step as soon as it is added."""
+        self.trace, self.on_step = trace, on_step
         self.waiting: list[tuple[Fact, TraceStep]] = []     # facts that are not saved as evidence yet
 
     def add(self, kind: str, name: str, detail: dict, began: float | None = None) -> TraceStep:
@@ -23,6 +24,8 @@ class Tracer:
         self.trace.items.append(step)
         self.trace.totals.tool_calls += kind == "tool_call"
         self.trace.totals.replay_runs += name == "replay_run"
+        if self.on_step:
+            self.on_step(step)
         return step
 
     def state(self, status: str, **detail) -> None:

@@ -1,6 +1,6 @@
-# FAULTLINE web: Investigation page
+# FAULTLINE web: Incidents and Investigation pages
 
-Shows one saved report from `sample/`. It is labelled "Sample data" until it is connected to the API.
+Shows the saved reports in `sample/`. They are labelled "Saved run" until the pages are connected to the API.
 
 ## Run it
 
@@ -11,23 +11,31 @@ npm --prefix web install     (first time only)
 npm --prefix web run dev
 ```
 
-Then open one of these:
-
-- http://localhost:5173/incidents/INC-0014 : proven, two causes together
-- http://localhost:5173/incidents/INC-0009 : no known change caused it
-- http://localhost:5173/incidents/INC-0006 : the number is normal
+Then open http://localhost:5173/ and choose an incident.
 
 Tests: `npm --prefix web test`. Type check and build: `npm --prefix web run build`.
 
-## Switch to the real API
-
-Change `src/data.ts` only. Call the section 14 endpoints, combine them into the `Report` shape in `src/types.ts`,
-and return `isSample: false`. Live progress is not built yet.
-
-## Samples
+## Saved runs
 
 The files in `sample/` are exact copies from `runs/`. Do not edit them.
-There is no real insufficient-evidence run yet, so that state is checked with invented data inside `src/page.test.tsx`.
+To replace one, delete the old file, copy the new one in, and update the IDs at the top of `src/page.test.tsx`.
+
+| Report | Scenario |
+| --- | --- |
+| INC-0029 | healthy |
+| INC-0032 | hub_storm |
+| INC-0040 | new_scan_code |
+| INC-0042 | station_merge |
+| INC-0045 | secret_c, insufficient evidence |
+| INC-0047 | secret_a |
+| INC-0049 | secret_b |
+
+INC-0032, INC-0040, INC-0042 and INC-0045 were saved before the severity fix and need a new run.
+
+## Switch to the real API
+
+Change `src/data.ts` only. Call the section 14 endpoints, combine them into the shapes in `src/types.ts`,
+and return `isSaved: false`. Live progress is not built yet.
 
 ## Libraries
 

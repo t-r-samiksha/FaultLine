@@ -53,6 +53,7 @@ class Suspect(BaseModel):
     feeds_metric: bool | None = None    # None when we cannot tell
     could_alter: bool | None = None     # the source data or the calculation. None is treated as yes
     could_alter_reason: str | None = None
+    would_settle: str | None = None     # what we would need to know to rule it in or out
     undo: str | None = None             # how the sandbox removes it, in plain words
     replayable: bool
     status: SuspectStatus = SuspectStatus.OPEN
@@ -88,6 +89,7 @@ class Verdict(BaseModel):
     cause_ids: list[str] = []
     causal_chain: list[Claim] = []
     missing: list[str] = []
+    would_settle: list[str] = []    # for INSUFFICIENT_EVIDENCE: the information that would decide it
 
     @model_validator(mode="after")
     def check_honesty(self):
@@ -144,7 +146,7 @@ class Location(BaseModel):
     first_bad_step: str | None = None
     steps: list[StepResult] = []
     shared_by_affected: list[SharedValue] = []
-    priority_bad: int | None = None     # None when no shared group was found
+    priority_bad: int | None = None     # in the shared group, or the whole day if there is none, plus any other wrong number
     first_bad_at: datetime | None = None
     first_bad_evidence: str | None = None
     missing: list[str] = []
@@ -177,6 +179,7 @@ class ReplayOutcome(BaseModel):
     reproduced_live: bool = False
     still_bad_with_all_undone: bool | None = None
     cause_ids: list[str] = []
+    cause_sets: list[list[str]] = []    # the separate causes. Each one can need several changes
     confirmed_both_ways: bool = False   # undoing any one change of the cause fixes the number
     confirmed_separately: bool = False  # several causes, each confirmed with the others undone
     could_not_undo: list[str] = []      # changes that feed the number but stayed on in every run
@@ -203,14 +206,25 @@ class ImpactGroup(BaseModel):
     truly_bad: int | None = None    # only for missing records: how many are bad once they are counted
 
 
+class ImpactResult(BaseModel):
+    """The bad run compared with one other run."""
+    undone: list[str]           # the changes that were undone in that run
+    label: str
+    run_id: str
+    groups: list[ImpactGroup]
+
+
 class Impact(BaseModel):
     """What the incident did to the records of its own day. Counted, never estimated."""
     day: date
     available: bool
     due: int | None = None
     due_by_priority: dict[str, int] = {}
-    groups: list[ImpactGroup] = []
-    compared_runs: list[str] = []       # the bad run, then the run with only the causes undone
+    summary: str | None = None          # only when there is more than one cause
+    groups: list[ImpactGroup] = []      # empty when the results differ, because we do not know which is right
+    results: list[ImpactResult] = []    # one for each run it was compared with, when there is more than one
+    not_compared: list[str] = []        # comparisons that were not possible, and why
+    compared_runs: list[str] = []       # the bad run, then the runs it was compared with
     reasons: list[str] = []             # why there are no groups
     evidence_ids: list[str] = Field(min_length=1)
 

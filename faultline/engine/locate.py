@@ -36,8 +36,10 @@ def locate(connector, log, metric: str, day: date) -> Location:
         item.evidence_ids = [groups_id]
     log.trace.rule("find_shared_value", result=[f"{s.field} = {s.value}" for s in location.shared_by_affected])
     if not location.shared_by_affected:
-        location.missing.append("The affected records share no single field value, "
-                                "so priority records could not be checked for severity")
+        location.priority_bad = all_priority_bad(fact.result, day)
+        location.missing.append("The affected records share no single field value, " + (
+            "and priority records could not be counted" if location.priority_bad is None
+            else "so severity counts every bad priority record of the day"))
     return location
 
 
@@ -82,6 +84,12 @@ def check_step(connector, log, name: str, day: date, past: list[date]) -> StepRe
     ok = False if findings else (None if unknown or not tested else True)
     return StepResult(name=name, ok=ok, finding="; ".join(findings) or None,
                       notes=notes, evidence_ids=evidence_ids)
+
+
+def all_priority_bad(rows: list[dict], day: date) -> int | None:
+    """Every bad priority record of the day. Each field covers all records, so adding up one field is enough."""
+    today = [row for row in rows if row["day"] == day.isoformat()]
+    return sum(row["priority_bad"] for row in today if row["field"] == today[0]["field"]) if today else None
 
 
 def find_shared(rows: list[dict], day: date) -> tuple[list[SharedValue], int | None]:

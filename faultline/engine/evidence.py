@@ -2,12 +2,15 @@
 import hashlib
 import json
 import re
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
 from faultline.engine.trace import Tracer
 from faultline.formats import Evidence, Investigation
 from faultline.security.masking import mask
+
+FILE_LOCK = threading.Lock()        # so the API never reads a report that is half written
 
 
 def result_hash(result) -> str:
@@ -37,14 +40,14 @@ def reject_unknown_ids(run: Investigation) -> None:
 
 
 class EvidenceLog:
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, on_step=None):
         folder.mkdir(parents=True, exist_ok=True)
         numbers = [int(m[1]) for f in folder.iterdir() if (m := re.fullmatch(r"INC-(\d+)\.json", f.name))]
         incident_id = f"INC-{max(numbers, default=0) + 1:04d}"
         self.path = folder / f"{incident_id}.json"
         self.path.touch(exist_ok=False)         # never overwrite an earlier run
         self.run = Investigation(incident_id=incident_id)
-        self.trace = Tracer(self.run.trace)
+        self.trace = Tracer(self.run.trace, on_step)
         self.save()
 
     def record(self, fact) -> str:
@@ -59,4 +62,5 @@ class EvidenceLog:
         return evidence_id
 
     def save(self) -> None:
-        self.path.write_text(self.run.model_dump_json(indent=2), encoding="utf-8")
+        with FILE_LOCK:
+            self.path.write_text(self.run.model_dump_json(indent=2), encoding="utf-8")

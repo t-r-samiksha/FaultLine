@@ -1,5 +1,5 @@
 {
-  "incident_id": "INC-0014",
+  "incident_id": "INC-0042",
   "complete": true,
   "detection": {
     "status": "incident",
@@ -11,11 +11,31 @@
     "score": 18.2,
     "severity": "S1",
     "jobs": "no job failed",
+    "failed_step": null,
+    "failed_error": null,
     "evidence_ids": [
       "EV-0001",
-      "EV-0002"
+      "EV-0003"
     ]
   },
+  "watched": [
+    {
+      "status": "normal",
+      "metric": "parcels_counted_pct",
+      "day": "2027-01-12",
+      "actual": 100.0,
+      "expected": 100.0,
+      "change": 0.0,
+      "score": 0.0,
+      "severity": null,
+      "jobs": null,
+      "failed_step": null,
+      "failed_error": null,
+      "evidence_ids": [
+        "EV-0002"
+      ]
+    }
+  ],
   "location": {
     "first_bad_step": "fct_on_time",
     "steps": [
@@ -25,8 +45,9 @@
         "finding": null,
         "notes": [],
         "evidence_ids": [
-          "EV-0004",
-          "EV-0005"
+          "EV-0005",
+          "EV-0006",
+          "EV-0007"
         ]
       },
       {
@@ -39,8 +60,8 @@
           "% with station_code S70: 22.2, normally 0.0"
         ],
         "evidence_ids": [
-          "EV-0006",
-          "EV-0007"
+          "EV-0008",
+          "EV-0009"
         ]
       },
       {
@@ -53,9 +74,9 @@
           "% with station_code S70: 22.2, normally 0.0"
         ],
         "evidence_ids": [
-          "EV-0008",
-          "EV-0009",
-          "EV-0010"
+          "EV-0010",
+          "EV-0011",
+          "EV-0012"
         ]
       },
       {
@@ -64,7 +85,7 @@
         "finding": "on-time %: 87.7, normally 96.8",
         "notes": [],
         "evidence_ids": [
-          "EV-0011"
+          "EV-0013"
         ]
       }
     ],
@@ -76,16 +97,15 @@
         "bad": 186,
         "explains_pct": 94.8,
         "evidence_ids": [
-          "EV-0012"
+          "EV-0014"
         ]
       }
     ],
     "priority_bad": 3,
     "first_bad_at": "2027-01-12T09:20:00Z",
-    "first_bad_evidence": "EV-0015",
+    "first_bad_evidence": "EV-0018",
     "missing": [],
     "evidence_ids": [
-      "EV-0003",
       "EV-0004",
       "EV-0005",
       "EV-0006",
@@ -95,8 +115,11 @@
       "EV-0010",
       "EV-0011",
       "EV-0012",
+      "EV-0013",
       "EV-0014",
-      "EV-0015"
+      "EV-0017",
+      "EV-0018",
+      "EV-0016"
     ]
   },
   "suspects": [
@@ -110,16 +133,19 @@
       "before_ref": null,
       "after_ref": null,
       "feeds_metric": null,
+      "could_alter": false,
+      "could_alter_reason": "alerting cannot alter the source data",
       "undo": null,
       "replayable": false,
       "status": "cleared",
       "reason": "Not tested; the problem appears without it",
       "evidence_ids": [
-        "EV-0014",
-        "EV-0018",
-        "EV-0019",
-        "EV-0020",
-        "EV-0021"
+        "EV-0017",
+        "EV-0016",
+        "EV-0021",
+        "EV-0022",
+        "EV-0023",
+        "EV-0024"
       ]
     },
     {
@@ -132,16 +158,19 @@
       "before_ref": null,
       "after_ref": null,
       "feeds_metric": null,
+      "could_alter": false,
+      "could_alter_reason": "pipeline runner cannot alter the source data",
       "undo": null,
       "replayable": false,
       "status": "cleared",
       "reason": "Not tested; the problem appears without it",
       "evidence_ids": [
-        "EV-0014",
-        "EV-0018",
-        "EV-0019",
-        "EV-0020",
-        "EV-0021"
+        "EV-0017",
+        "EV-0016",
+        "EV-0021",
+        "EV-0022",
+        "EV-0023",
+        "EV-0024"
       ]
     },
     {
@@ -154,16 +183,19 @@
       "before_ref": null,
       "after_ref": null,
       "feeds_metric": null,
+      "could_alter": false,
+      "could_alter_reason": "reporting account cannot alter the source data",
       "undo": null,
       "replayable": false,
       "status": "cleared",
       "reason": "Not tested; the problem appears without it",
       "evidence_ids": [
-        "EV-0014",
-        "EV-0018",
-        "EV-0019",
-        "EV-0020",
-        "EV-0021"
+        "EV-0017",
+        "EV-0016",
+        "EV-0021",
+        "EV-0022",
+        "EV-0023",
+        "EV-0024"
       ]
     },
     {
@@ -176,16 +208,19 @@
       "before_ref": null,
       "after_ref": null,
       "feeds_metric": null,
+      "could_alter": false,
+      "could_alter_reason": "pipeline runner cannot alter the source data",
       "undo": null,
       "replayable": false,
       "status": "cleared",
       "reason": "Not tested; the problem appears without it",
       "evidence_ids": [
-        "EV-0014",
-        "EV-0018",
-        "EV-0019",
-        "EV-0020",
-        "EV-0021"
+        "EV-0017",
+        "EV-0016",
+        "EV-0021",
+        "EV-0022",
+        "EV-0023",
+        "EV-0024"
       ]
     },
     {
@@ -198,18 +233,21 @@
       "before_ref": "S07,S08",
       "after_ref": "S70",
       "feeds_metric": true,
+      "could_alter": true,
+      "could_alter_reason": "raw_scans feeds the number",
       "undo": "Put back S07, S08 instead of S70",
       "replayable": true,
       "status": "cause",
       "reason": "The number breaks with it and is fixed without it",
       "evidence_ids": [
-        "EV-0014",
-        "EV-0015",
+        "EV-0017",
         "EV-0016",
         "EV-0018",
         "EV-0019",
-        "EV-0020",
-        "EV-0021"
+        "EV-0021",
+        "EV-0022",
+        "EV-0023",
+        "EV-0024"
       ]
     },
     {
@@ -217,21 +255,24 @@
       "change_ref": "CHG-361",
       "summary": "Nightly backup moved to 03:00",
       "layer": "infra",
-      "target": "platform database",
+      "target": "backup job",
       "effective_at": "2027-01-12T01:07:00Z",
       "before_ref": null,
       "after_ref": null,
       "feeds_metric": null,
+      "could_alter": false,
+      "could_alter_reason": "backup job cannot alter the source data",
       "undo": null,
       "replayable": false,
       "status": "cleared",
       "reason": "Not tested; the problem appears without it",
       "evidence_ids": [
-        "EV-0014",
-        "EV-0018",
-        "EV-0019",
-        "EV-0020",
-        "EV-0021"
+        "EV-0017",
+        "EV-0016",
+        "EV-0021",
+        "EV-0022",
+        "EV-0023",
+        "EV-0024"
       ]
     },
     {
@@ -244,16 +285,19 @@
       "before_ref": "v1",
       "after_ref": "v2",
       "feeds_metric": true,
+      "could_alter": true,
+      "could_alter_reason": "fct_on_time feeds the number",
       "undo": "Run fct_on_time v1 instead of v2",
       "replayable": true,
       "status": "cause",
       "reason": "The number breaks with it and is fixed without it",
       "evidence_ids": [
-        "EV-0014",
-        "EV-0018",
-        "EV-0019",
-        "EV-0020",
-        "EV-0021"
+        "EV-0017",
+        "EV-0016",
+        "EV-0021",
+        "EV-0022",
+        "EV-0023",
+        "EV-0024"
       ]
     },
     {
@@ -266,12 +310,15 @@
       "before_ref": null,
       "after_ref": null,
       "feeds_metric": false,
+      "could_alter": false,
+      "could_alter_reason": "dashboard cannot alter the source data",
       "undo": null,
       "replayable": false,
       "status": "dropped",
       "reason": "Nothing that feeds the number uses this",
       "evidence_ids": [
-        "EV-0014"
+        "EV-0017",
+        "EV-0016"
       ]
     }
   ],
@@ -286,6 +333,11 @@
     "confirmed_both_ways": true,
     "confirmed_separately": false,
     "could_not_undo": [],
+    "not_ruled_out": [],
+    "undone_matches_live": true,
+    "moved": [],
+    "lost_old_version": [],
+    "no_live_number": false,
     "runs": [
       {
         "run_id": "RUN-01",
@@ -296,8 +348,8 @@
         ],
         "metric_value": 87.7,
         "is_bad": true,
-        "duration_ms": 516,
-        "evidence_id": "EV-0018"
+        "duration_ms": 805,
+        "evidence_id": "EV-0021"
       },
       {
         "run_id": "RUN-02",
@@ -305,8 +357,8 @@
         "changes_on": [],
         "metric_value": 96.4,
         "is_bad": false,
-        "duration_ms": 778,
-        "evidence_id": "EV-0019"
+        "duration_ms": 1859,
+        "evidence_id": "EV-0022"
       },
       {
         "run_id": "RUN-03",
@@ -316,8 +368,8 @@
         ],
         "metric_value": 96.4,
         "is_bad": false,
-        "duration_ms": 441,
-        "evidence_id": "EV-0020"
+        "duration_ms": 1669,
+        "evidence_id": "EV-0023"
       },
       {
         "run_id": "RUN-04",
@@ -327,14 +379,14 @@
         ],
         "metric_value": 96.4,
         "is_bad": false,
-        "duration_ms": 410,
-        "evidence_id": "EV-0021"
+        "duration_ms": 742,
+        "evidence_id": "EV-0024"
       }
     ],
     "missing": [],
     "evidence_ids": [
-      "EV-0013",
-      "EV-0017"
+      "EV-0015",
+      "EV-0020"
     ]
   },
   "checks": [],
@@ -350,52 +402,1508 @@
         "text": "on_time_pct was 87.7 on 2027-01-12; normal is 96.8. Jobs: no job failed",
         "evidence_ids": [
           "EV-0001",
-          "EV-0002"
+          "EV-0003"
         ]
       },
       {
         "text": "It goes wrong at fct_on_time. on-time %: 87.7, normally 96.8; % with promised_time 10:30:00: 33.3, normally 11.1; % with promised_time 12:00:00: 66.7, normally 88.9",
         "evidence_ids": [
-          "EV-0008",
-          "EV-0009",
-          "EV-0010"
+          "EV-0010",
+          "EV-0011",
+          "EV-0012"
         ]
       },
       {
         "text": "186 of 444 records with station_code = S70 are bad",
         "evidence_ids": [
-          "EV-0012"
+          "EV-0014"
         ]
       },
       {
         "text": "SUS-05: Stations S07 and S08 merged; scans now use S70",
         "evidence_ids": [
-          "EV-0014"
+          "EV-0017"
         ]
       },
       {
         "text": "SUS-07: Simplified the on-time model",
         "evidence_ids": [
-          "EV-0014"
+          "EV-0017"
         ]
       },
       {
-        "text": "The number breaks with these changes, and undoing any one of them fixes it",
+        "text": "The number breaks with these changes together, and undoing any one of them fixes it",
         "evidence_ids": [
-          "EV-0018",
-          "EV-0019",
-          "EV-0020",
-          "EV-0021"
+          "EV-0021",
+          "EV-0022",
+          "EV-0023",
+          "EV-0024"
         ]
       }
     ],
     "missing": []
   },
+  "impact": {
+    "day": "2027-01-12",
+    "available": true,
+    "due": 2000,
+    "due_by_priority": {
+      "healthcare": 67,
+      "standard": 1933
+    },
+    "groups": [
+      {
+        "name": "wrongly_bad",
+        "label": "wrongly marked late",
+        "records": 173,
+        "by_priority": {
+          "healthcare": 3,
+          "standard": 170
+        },
+        "truly_bad": null
+      },
+      {
+        "name": "wrongly_good",
+        "label": "wrongly marked on time",
+        "records": 0,
+        "by_priority": {},
+        "truly_bad": null
+      },
+      {
+        "name": "missing",
+        "label": "missing from the count",
+        "records": 0,
+        "by_priority": {},
+        "truly_bad": 0
+      },
+      {
+        "name": "truly_bad",
+        "label": "genuinely late in both runs",
+        "records": 73,
+        "by_priority": {
+          "healthcare": 1,
+          "standard": 72
+        },
+        "truly_bad": null
+      },
+      {
+        "name": "correct",
+        "label": "on time in both runs",
+        "records": 1754,
+        "by_priority": {
+          "healthcare": 63,
+          "standard": 1691
+        },
+        "truly_bad": null
+      },
+      {
+        "name": "missing_in_both",
+        "label": "missing in both runs",
+        "records": 0,
+        "by_priority": {},
+        "truly_bad": null
+      },
+      {
+        "name": "only_in_bad_run",
+        "label": "counted only in the bad run",
+        "records": 0,
+        "by_priority": {},
+        "truly_bad": null
+      }
+    ],
+    "compared_runs": [
+      "RUN-01",
+      "RUN-02"
+    ],
+    "reasons": [],
+    "evidence_ids": [
+      "EV-0025",
+      "EV-0021",
+      "EV-0022",
+      "EV-0026"
+    ]
+  },
+  "trace": {
+    "items": [
+      {
+        "step_id": 1,
+        "kind": "state",
+        "name": "detecting",
+        "detail": {},
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:14.681241Z"
+      },
+      {
+        "step_id": 2,
+        "kind": "tool_call",
+        "name": "metric_history",
+        "detail": {
+          "arguments": [
+            "on_time_pct",
+            57
+          ],
+          "rows": 57
+        },
+        "saved_as": [
+          "EV-0001"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 96,
+        "at": "2026-12-24T17:09:14.777778Z"
+      },
+      {
+        "step_id": 3,
+        "kind": "rule",
+        "name": "compare_with_past",
+        "detail": {
+          "metric": "on_time_pct",
+          "day": "2027-01-12",
+          "actual": 87.7,
+          "expected": 96.8,
+          "change": -9.1,
+          "score": 18.2,
+          "limits": {
+            "score": 4,
+            "change": 2.0
+          },
+          "result": "incident"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:14.780959Z"
+      },
+      {
+        "step_id": 4,
+        "kind": "tool_call",
+        "name": "metric_history",
+        "detail": {
+          "arguments": [
+            "parcels_counted_pct",
+            57
+          ],
+          "rows": 57
+        },
+        "saved_as": [
+          "EV-0002"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 96,
+        "at": "2026-12-24T17:09:14.877447Z"
+      },
+      {
+        "step_id": 5,
+        "kind": "rule",
+        "name": "compare_with_past",
+        "detail": {
+          "metric": "parcels_counted_pct",
+          "day": "2027-01-12",
+          "actual": 100.0,
+          "expected": 100.0,
+          "change": 0.0,
+          "score": 0.0,
+          "limits": {
+            "score": 4,
+            "change": 2.0
+          },
+          "result": "normal"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:14.879601Z"
+      },
+      {
+        "step_id": 6,
+        "kind": "state",
+        "name": "investigating",
+        "detail": {
+          "step": "jobs"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:14.879733Z"
+      },
+      {
+        "step_id": 7,
+        "kind": "tool_call",
+        "name": "job_runs",
+        "detail": {
+          "arguments": [
+            "2027-01-11T00:00:00+00:00",
+            "2027-01-14T00:00:00+00:00"
+          ],
+          "rows": 4
+        },
+        "saved_as": [
+          "EV-0003"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 29,
+        "at": "2026-12-24T17:09:14.908588Z"
+      },
+      {
+        "step_id": 8,
+        "kind": "state",
+        "name": "investigating",
+        "detail": {
+          "step": "locate"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:14.910020Z"
+      },
+      {
+        "step_id": 9,
+        "kind": "tool_call",
+        "name": "lineage",
+        "detail": {
+          "arguments": [],
+          "rows": 9
+        },
+        "saved_as": [
+          "EV-0004"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 10,
+        "at": "2026-12-24T17:09:14.920052Z"
+      },
+      {
+        "step_id": 10,
+        "kind": "tool_call",
+        "name": "step_checks",
+        "detail": {
+          "arguments": [
+            "stg_scans",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ],
+          "rows": 63
+        },
+        "saved_as": [
+          "EV-0005",
+          "EV-0006",
+          "EV-0007"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 481,
+        "at": "2026-12-24T17:09:15.402355Z"
+      },
+      {
+        "step_id": 11,
+        "kind": "rule",
+        "name": "check_step",
+        "detail": {
+          "step": "stg_scans",
+          "ok": true,
+          "finding": null
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:15.409386Z"
+      },
+      {
+        "step_id": 12,
+        "kind": "tool_call",
+        "name": "step_checks",
+        "detail": {
+          "arguments": [
+            "int_journey",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ],
+          "rows": 89
+        },
+        "saved_as": [
+          "EV-0008",
+          "EV-0009"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 115,
+        "at": "2026-12-24T17:09:15.524621Z"
+      },
+      {
+        "step_id": 13,
+        "kind": "rule",
+        "name": "check_step",
+        "detail": {
+          "step": "int_journey",
+          "ok": true,
+          "finding": null
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:15.529486Z"
+      },
+      {
+        "step_id": 14,
+        "kind": "tool_call",
+        "name": "step_checks",
+        "detail": {
+          "arguments": [
+            "fct_on_time",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ],
+          "rows": 107
+        },
+        "saved_as": [
+          "EV-0010",
+          "EV-0011",
+          "EV-0012"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 322,
+        "at": "2026-12-24T17:09:15.851372Z"
+      },
+      {
+        "step_id": 15,
+        "kind": "rule",
+        "name": "check_step",
+        "detail": {
+          "step": "fct_on_time",
+          "ok": false,
+          "finding": "on-time %: 87.7, normally 96.8; % with promised_time 10:30:00: 33.3, normally 11.1; % with promised_time 12:00:00: 66.7, normally 88.9"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:15.858721Z"
+      },
+      {
+        "step_id": 16,
+        "kind": "tool_call",
+        "name": "step_checks",
+        "detail": {
+          "arguments": [
+            "on_time_daily",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ],
+          "rows": 9
+        },
+        "saved_as": [
+          "EV-0013"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 30,
+        "at": "2026-12-24T17:09:15.888640Z"
+      },
+      {
+        "step_id": 17,
+        "kind": "rule",
+        "name": "check_step",
+        "detail": {
+          "step": "on_time_daily",
+          "ok": false,
+          "finding": "on-time %: 87.7, normally 96.8"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:15.890918Z"
+      },
+      {
+        "step_id": 18,
+        "kind": "tool_call",
+        "name": "affected_groups",
+        "detail": {
+          "arguments": [
+            "on_time_pct",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ],
+          "rows": 125
+        },
+        "saved_as": [
+          "EV-0014"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 98,
+        "at": "2026-12-24T17:09:15.988798Z"
+      },
+      {
+        "step_id": 19,
+        "kind": "rule",
+        "name": "find_shared_value",
+        "detail": {
+          "result": [
+            "station_code = S70"
+          ]
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:15.998158Z"
+      },
+      {
+        "step_id": 20,
+        "kind": "rule",
+        "name": "severity",
+        "detail": {
+          "affected_pct": 9.1,
+          "priority_bad": 3,
+          "result": "S1"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:15.999194Z"
+      },
+      {
+        "step_id": 21,
+        "kind": "state",
+        "name": "investigating",
+        "detail": {
+          "step": "suspects"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:15.999439Z"
+      },
+      {
+        "step_id": 22,
+        "kind": "tool_call",
+        "name": "lineage",
+        "detail": {
+          "arguments": [
+            true
+          ],
+          "rows": 10
+        },
+        "saved_as": [
+          "EV-0015"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 6,
+        "at": "2026-12-24T17:09:16.005902Z"
+      },
+      {
+        "step_id": 23,
+        "kind": "tool_call",
+        "name": "components",
+        "detail": {
+          "arguments": [],
+          "rows": 6
+        },
+        "saved_as": [
+          "EV-0016"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 6,
+        "at": "2026-12-24T17:09:16.014883Z"
+      },
+      {
+        "step_id": 24,
+        "kind": "tool_call",
+        "name": "changes",
+        "detail": {
+          "arguments": [
+            "2027-01-05T00:00:00+00:00",
+            "2027-01-14T00:00:00+00:00"
+          ],
+          "rows": 8
+        },
+        "saved_as": [
+          "EV-0017"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 1502,
+        "at": "2026-12-24T17:09:17.520078Z"
+      },
+      {
+        "step_id": 25,
+        "kind": "tool_call",
+        "name": "first_bad_at",
+        "detail": {
+          "arguments": [
+            "on_time_pct",
+            "2027-01-12",
+            "station_code",
+            "S70"
+          ],
+          "rows": 1
+        },
+        "saved_as": [
+          "EV-0018"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 77,
+        "at": "2026-12-24T17:09:17.600973Z"
+      },
+      {
+        "step_id": 26,
+        "kind": "rule",
+        "name": "could_alter_data",
+        "detail": {
+          "suspect_id": "SUS-01",
+          "result": false,
+          "reason": "alerting cannot alter the source data"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.604624Z"
+      },
+      {
+        "step_id": 27,
+        "kind": "rule",
+        "name": "drop_suspect",
+        "detail": {
+          "suspect_id": "SUS-01",
+          "result": false,
+          "reason": null
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.604728Z"
+      },
+      {
+        "step_id": 28,
+        "kind": "tool_call",
+        "name": "undo",
+        "detail": {
+          "arguments": [
+            "CHG-220",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ]
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 0,
+        "at": "2026-12-24T17:09:17.604998Z"
+      },
+      {
+        "step_id": 29,
+        "kind": "rule",
+        "name": "could_alter_data",
+        "detail": {
+          "suspect_id": "SUS-02",
+          "result": false,
+          "reason": "pipeline runner cannot alter the source data"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.605168Z"
+      },
+      {
+        "step_id": 30,
+        "kind": "rule",
+        "name": "drop_suspect",
+        "detail": {
+          "suspect_id": "SUS-02",
+          "result": false,
+          "reason": null
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.605227Z"
+      },
+      {
+        "step_id": 31,
+        "kind": "tool_call",
+        "name": "undo",
+        "detail": {
+          "arguments": [
+            "CHG-882",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ]
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 0,
+        "at": "2026-12-24T17:09:17.605505Z"
+      },
+      {
+        "step_id": 32,
+        "kind": "rule",
+        "name": "could_alter_data",
+        "detail": {
+          "suspect_id": "SUS-03",
+          "result": false,
+          "reason": "reporting account cannot alter the source data"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.605659Z"
+      },
+      {
+        "step_id": 33,
+        "kind": "rule",
+        "name": "drop_suspect",
+        "detail": {
+          "suspect_id": "SUS-03",
+          "result": false,
+          "reason": null
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.605709Z"
+      },
+      {
+        "step_id": 34,
+        "kind": "tool_call",
+        "name": "undo",
+        "detail": {
+          "arguments": [
+            "CHG-164",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ]
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 0,
+        "at": "2026-12-24T17:09:17.605969Z"
+      },
+      {
+        "step_id": 35,
+        "kind": "rule",
+        "name": "could_alter_data",
+        "detail": {
+          "suspect_id": "SUS-04",
+          "result": false,
+          "reason": "pipeline runner cannot alter the source data"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.606131Z"
+      },
+      {
+        "step_id": 36,
+        "kind": "rule",
+        "name": "drop_suspect",
+        "detail": {
+          "suspect_id": "SUS-04",
+          "result": false,
+          "reason": null
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.606190Z"
+      },
+      {
+        "step_id": 37,
+        "kind": "tool_call",
+        "name": "undo",
+        "detail": {
+          "arguments": [
+            "CHG-967",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ]
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 0,
+        "at": "2026-12-24T17:09:17.606452Z"
+      },
+      {
+        "step_id": 38,
+        "kind": "rule",
+        "name": "could_alter_data",
+        "detail": {
+          "suspect_id": "SUS-05",
+          "result": true,
+          "reason": "raw_scans feeds the number"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.606681Z"
+      },
+      {
+        "step_id": 39,
+        "kind": "rule",
+        "name": "drop_suspect",
+        "detail": {
+          "suspect_id": "SUS-05",
+          "result": false,
+          "reason": null
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.606774Z"
+      },
+      {
+        "step_id": 40,
+        "kind": "tool_call",
+        "name": "undo",
+        "detail": {
+          "arguments": [
+            "CHG-237",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ],
+          "rows": 1
+        },
+        "saved_as": [
+          "EV-0019"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 59,
+        "at": "2026-12-24T17:09:17.666034Z"
+      },
+      {
+        "step_id": 41,
+        "kind": "rule",
+        "name": "could_alter_data",
+        "detail": {
+          "suspect_id": "SUS-06",
+          "result": false,
+          "reason": "backup job cannot alter the source data"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.669535Z"
+      },
+      {
+        "step_id": 42,
+        "kind": "rule",
+        "name": "drop_suspect",
+        "detail": {
+          "suspect_id": "SUS-06",
+          "result": false,
+          "reason": null
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.669617Z"
+      },
+      {
+        "step_id": 43,
+        "kind": "tool_call",
+        "name": "undo",
+        "detail": {
+          "arguments": [
+            "CHG-361",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ]
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 0,
+        "at": "2026-12-24T17:09:17.669911Z"
+      },
+      {
+        "step_id": 44,
+        "kind": "rule",
+        "name": "could_alter_data",
+        "detail": {
+          "suspect_id": "SUS-07",
+          "result": true,
+          "reason": "fct_on_time feeds the number"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.670069Z"
+      },
+      {
+        "step_id": 45,
+        "kind": "rule",
+        "name": "drop_suspect",
+        "detail": {
+          "suspect_id": "SUS-07",
+          "result": false,
+          "reason": null
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.670139Z"
+      },
+      {
+        "step_id": 46,
+        "kind": "tool_call",
+        "name": "undo",
+        "detail": {
+          "arguments": [
+            "CHG-682",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ]
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 3,
+        "at": "2026-12-24T17:09:17.673210Z"
+      },
+      {
+        "step_id": 47,
+        "kind": "rule",
+        "name": "could_alter_data",
+        "detail": {
+          "suspect_id": "SUS-08",
+          "result": false,
+          "reason": "dashboard cannot alter the source data"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.673356Z"
+      },
+      {
+        "step_id": 48,
+        "kind": "rule",
+        "name": "drop_suspect",
+        "detail": {
+          "suspect_id": "SUS-08",
+          "result": true,
+          "reason": "Nothing that feeds the number uses this"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.673440Z"
+      },
+      {
+        "step_id": 49,
+        "kind": "tool_call",
+        "name": "code_that_ran",
+        "detail": {
+          "arguments": []
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 2,
+        "at": "2026-12-24T17:09:17.675956Z"
+      },
+      {
+        "step_id": 50,
+        "kind": "state",
+        "name": "investigating",
+        "detail": {
+          "step": "replay"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:17.676886Z"
+      },
+      {
+        "step_id": 51,
+        "kind": "tool_call",
+        "name": "copy_table",
+        "detail": {
+          "arguments": [
+            "delivery_promise",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ]
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 2,
+        "at": "2026-12-24T17:09:17.710866Z"
+      },
+      {
+        "step_id": 52,
+        "kind": "tool_call",
+        "name": "copy_table",
+        "detail": {
+          "arguments": [
+            "raw_scans",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ]
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 9,
+        "at": "2026-12-24T17:09:17.734130Z"
+      },
+      {
+        "step_id": 53,
+        "kind": "tool_call",
+        "name": "copy_table",
+        "detail": {
+          "arguments": [
+            "settings_history",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ]
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 2,
+        "at": "2026-12-24T17:09:18.519016Z"
+      },
+      {
+        "step_id": 54,
+        "kind": "tool_call",
+        "name": "copy_table",
+        "detail": {
+          "arguments": [
+            "shipments",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ]
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 6,
+        "at": "2026-12-24T17:09:18.534427Z"
+      },
+      {
+        "step_id": 55,
+        "kind": "tool_call",
+        "name": "copy_table",
+        "detail": {
+          "arguments": [
+            "station_alias",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ]
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 2,
+        "at": "2026-12-24T17:09:18.769495Z"
+      },
+      {
+        "step_id": 56,
+        "kind": "tool_call",
+        "name": "copy_table",
+        "detail": {
+          "arguments": [
+            "stations",
+            [
+              "2026-11-17",
+              "2026-11-24",
+              "2026-12-01",
+              "2026-12-08",
+              "2026-12-15",
+              "2026-12-22",
+              "2026-12-29",
+              "2027-01-05",
+              "2027-01-12"
+            ]
+          ]
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 2,
+        "at": "2026-12-24T17:09:18.782001Z"
+      },
+      {
+        "step_id": 57,
+        "kind": "tool_call",
+        "name": "sandbox_load",
+        "detail": {
+          "tables": [
+            {
+              "table": "delivery_promise",
+              "rows": 8
+            },
+            {
+              "table": "raw_scans",
+              "rows": 54000
+            },
+            {
+              "table": "settings_history",
+              "rows": 19
+            },
+            {
+              "table": "shipments",
+              "rows": 18000
+            },
+            {
+              "table": "station_alias",
+              "rows": 1
+            },
+            {
+              "table": "stations",
+              "rows": 12
+            }
+          ]
+        },
+        "saved_as": [
+          "EV-0020"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 1088,
+        "at": "2026-12-24T17:09:18.796964Z"
+      },
+      {
+        "step_id": 58,
+        "kind": "tool_call",
+        "name": "replay_run",
+        "detail": {
+          "run_id": "RUN-01",
+          "purpose": "All replayable changes on",
+          "changes_on": [
+            "SUS-05",
+            "SUS-07"
+          ],
+          "value": 87.7,
+          "is_bad": true,
+          "error": null
+        },
+        "saved_as": [
+          "EV-0021"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 805,
+        "at": "2026-12-24T17:09:19.602575Z"
+      },
+      {
+        "step_id": 59,
+        "kind": "rule",
+        "name": "sandbox_matches_live",
+        "detail": {
+          "run_id": "RUN-01",
+          "sandbox": 87.7,
+          "live": 87.7,
+          "max_gap": 0.5,
+          "result": true
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:19.602726Z"
+      },
+      {
+        "step_id": 60,
+        "kind": "tool_call",
+        "name": "replay_run",
+        "detail": {
+          "run_id": "RUN-02",
+          "purpose": "All replayable changes undone",
+          "changes_on": [],
+          "value": 96.4,
+          "is_bad": false,
+          "error": null
+        },
+        "saved_as": [
+          "EV-0022"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 1859,
+        "at": "2026-12-24T17:09:21.461593Z"
+      },
+      {
+        "step_id": 61,
+        "kind": "tool_call",
+        "name": "replay_run",
+        "detail": {
+          "run_id": "RUN-03",
+          "purpose": "Search for a smaller set",
+          "changes_on": [
+            "SUS-05"
+          ],
+          "value": 96.4,
+          "is_bad": false,
+          "error": null
+        },
+        "saved_as": [
+          "EV-0023"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 1669,
+        "at": "2026-12-24T17:09:23.130881Z"
+      },
+      {
+        "step_id": 62,
+        "kind": "tool_call",
+        "name": "replay_run",
+        "detail": {
+          "run_id": "RUN-04",
+          "purpose": "Search for a smaller set",
+          "changes_on": [
+            "SUS-07"
+          ],
+          "value": 96.4,
+          "is_bad": false,
+          "error": null
+        },
+        "saved_as": [
+          "EV-0024"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 742,
+        "at": "2026-12-24T17:09:23.872646Z"
+      },
+      {
+        "step_id": 63,
+        "kind": "rule",
+        "name": "confirm_causes",
+        "detail": {
+          "cause_ids": [
+            "SUS-05",
+            "SUS-07"
+          ],
+          "confirmed_both_ways": true,
+          "confirmed_separately": false,
+          "could_not_undo": [],
+          "not_ruled_out": []
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:23.872984Z"
+      },
+      {
+        "step_id": 64,
+        "kind": "state",
+        "name": "investigating",
+        "detail": {
+          "step": "verdict"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:23.889288Z"
+      },
+      {
+        "step_id": 65,
+        "kind": "rule",
+        "name": "decide_verdict",
+        "detail": {
+          "result": "PROVEN",
+          "finding": null,
+          "cause_ids": [
+            "SUS-05",
+            "SUS-07"
+          ],
+          "ran": true,
+          "reproduced_live": true,
+          "still_bad_with_all_undone": false,
+          "confirmed_both_ways": true,
+          "confirmed_separately": false,
+          "could_not_undo": [],
+          "not_ruled_out": [],
+          "undone_matches_live": true,
+          "no_live_number": false
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 0,
+        "at": "2026-12-24T17:09:23.889624Z"
+      },
+      {
+        "step_id": 66,
+        "kind": "state",
+        "name": "investigating",
+        "detail": {
+          "step": "impact"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:23.889672Z"
+      },
+      {
+        "step_id": 67,
+        "kind": "tool_call",
+        "name": "records_due",
+        "detail": {
+          "arguments": [
+            "2027-01-12"
+          ],
+          "rows": 2
+        },
+        "saved_as": [
+          "EV-0025"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 18,
+        "at": "2026-12-24T17:09:23.908059Z"
+      },
+      {
+        "step_id": 68,
+        "kind": "rule",
+        "name": "measure_impact",
+        "detail": {
+          "available": true,
+          "compared_runs": [
+            "RUN-01",
+            "RUN-02"
+          ],
+          "reasons": [],
+          "groups": {
+            "wrongly_bad": 173,
+            "wrongly_good": 0,
+            "missing": 0,
+            "truly_bad": 73,
+            "correct": 1754,
+            "missing_in_both": 0,
+            "only_in_bad_run": 0
+          }
+        },
+        "saved_as": [
+          "EV-0026"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 30,
+        "at": "2026-12-24T17:09:23.919224Z"
+      },
+      {
+        "step_id": 69,
+        "kind": "state",
+        "name": "verdict_ready",
+        "detail": {},
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:09:23.919291Z"
+      }
+    ],
+    "totals": {
+      "tool_calls": 33,
+      "replay_runs": 4,
+      "llm_calls": 0,
+      "tokens_in": 0,
+      "tokens_out": 0
+    }
+  },
   "evidence": [
     {
       "evidence_id": "EV-0001",
       "source": "mini_fedex database",
-      "request": "WITH due AS (\n    SELECT max(promise_date) AS day FROM shipments\n    WHERE promise_date <= (greatest((SELECT max(received_at) FROM raw_scans),\n                                    (SELECT max(started_at) FROM job_runs)) AT TIME ZONE 'UTC')::date\n), numbers AS (SELECT promise_date AS day, on_time_pct AS value FROM on_time_daily\n), last_run AS (SELECT status FROM job_runs WHERE job = 'on_time_daily' ORDER BY run_id DESC LIMIT 1\n), all_days AS (\n    SELECT coalesce(n.day, d.day) AS day,\n           CASE WHEN d.day IS NULL OR (SELECT status FROM last_run) = 'success' THEN n.value END AS value\n    FROM numbers n FULL JOIN due d ON d.day = n.day\n)\nSELECT day, value FROM all_days\nWHERE day > (SELECT max(day) FROM all_days) - %s ORDER BY 1\n-- parameters: [57]",
+      "request": "WITH clock AS (\n    SELECT (greatest((SELECT max(received_at) FROM raw_scans), (SELECT max(started_at) FROM job_runs)) AT TIME ZONE 'UTC')::date AS today\n), due AS (SELECT max(promise_date) AS day FROM shipments, clock WHERE promise_date <= today\n), numbers AS (SELECT promise_date AS day, on_time_pct AS value FROM on_time_daily\n), last_run AS (SELECT status FROM job_runs WHERE job = 'on_time_daily' ORDER BY run_id DESC LIMIT 1\n), all_days AS (\n    SELECT coalesce(n.day, d.day) AS day,\n           CASE WHEN d.day IS NULL OR (SELECT status FROM last_run) = 'success' THEN n.value END AS value\n    FROM numbers n FULL JOIN due d ON d.day = n.day\n)\nSELECT day, value FROM all_days\nWHERE day > (SELECT max(day) FROM all_days) - %s ORDER BY 1\n-- parameters: [57]",
       "result": [
         {
           "day": "2026-11-17",
@@ -627,47 +2135,284 @@
         }
       ],
       "result_sha256": "ed110e2d67f3eebbef8ce534e0ab76aac5e559d730874e9e1ae7fc0eaa3022ff",
-      "retrieved_at": "2026-12-24T13:59:04.343853Z"
+      "retrieved_at": "2026-12-24T17:09:14.779324Z"
     },
     {
       "evidence_id": "EV-0002",
+      "source": "mini_fedex database",
+      "request": "WITH clock AS (\n    SELECT (greatest((SELECT max(received_at) FROM raw_scans), (SELECT max(started_at) FROM job_runs)) AT TIME ZONE 'UTC')::date AS today\n), due AS (SELECT max(promise_date) AS day FROM shipments, clock WHERE promise_date <= today\n), numbers AS (SELECT d.promise_date AS day, 100.0 * d.parcels / s.due AS value\nFROM on_time_daily d JOIN (SELECT promise_date, count(*) AS due FROM shipments GROUP BY 1) s\n  ON s.promise_date = d.promise_date\n), last_run AS (SELECT status FROM job_runs WHERE job = 'on_time_daily' ORDER BY run_id DESC LIMIT 1\n), all_days AS (\n    SELECT coalesce(n.day, d.day) AS day,\n           CASE WHEN d.day IS NULL OR (SELECT status FROM last_run) = 'success' THEN n.value END AS value\n    FROM numbers n FULL JOIN due d ON d.day = n.day\n)\nSELECT day, value FROM all_days\nWHERE day > (SELECT max(day) FROM all_days) - %s ORDER BY 1\n-- parameters: [57]",
+      "result": [
+        {
+          "day": "2026-11-17",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-18",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-19",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-20",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-21",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-22",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-23",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-24",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-25",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-26",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-27",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-28",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-29",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-30",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-01",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-02",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-03",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-04",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-05",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-06",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-07",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-08",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-09",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-10",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-11",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-12",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-13",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-14",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-15",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-16",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-17",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-18",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-19",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-20",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-21",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-22",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-23",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-24",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-25",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-26",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-27",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-28",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-29",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-30",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-31",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-01",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-02",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-03",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-04",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-05",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-06",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-07",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-08",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-09",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-10",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-11",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-12",
+          "value": 100.0
+        }
+      ],
+      "result_sha256": "703e01cbef83c2de9e60a35c18620fc8345c65be6e45e117b3af99ad85155185",
+      "retrieved_at": "2026-12-24T17:09:14.878395Z"
+    },
+    {
+      "evidence_id": "EV-0003",
       "source": "mini_fedex database",
       "request": "SELECT job, status, started_at, finished_at, log_text FROM job_runs\nWHERE started_at >= %s AND started_at < %s ORDER BY run_id\n-- parameters: ['2027-01-11T00:00:00+00:00', '2027-01-14T00:00:00+00:00']\n-- error: read from log_text, the rest of the log is not kept",
       "result": [
         {
           "job": "stg_scans",
           "status": "success",
-          "started_at": "2027-01-12T23:00:00.002126+00:00",
-          "finished_at": "2027-01-12T23:00:02.278470+00:00",
+          "started_at": "2027-01-12T23:00:00.002551+00:00",
+          "finished_at": "2027-01-12T23:00:02.227173+00:00",
           "error": null
         },
         {
           "job": "int_journey",
           "status": "success",
-          "started_at": "2027-01-12T23:00:02.283581+00:00",
-          "finished_at": "2027-01-12T23:00:04.645118+00:00",
+          "started_at": "2027-01-12T23:00:02.237465+00:00",
+          "finished_at": "2027-01-12T23:00:04.582873+00:00",
           "error": null
         },
         {
           "job": "fct_on_time",
           "status": "success",
-          "started_at": "2027-01-12T23:00:04.648107+00:00",
-          "finished_at": "2027-01-12T23:00:05.100045+00:00",
+          "started_at": "2027-01-12T23:00:04.586993+00:00",
+          "finished_at": "2027-01-12T23:00:05.985541+00:00",
           "error": null
         },
         {
           "job": "on_time_daily",
           "status": "success",
-          "started_at": "2027-01-12T23:00:05.104092+00:00",
-          "finished_at": "2027-01-12T23:00:05.191968+00:00",
+          "started_at": "2027-01-12T23:00:05.989306+00:00",
+          "finished_at": "2027-01-12T23:00:06.050448+00:00",
           "error": null
         }
       ],
-      "result_sha256": "8bc94008d2a1e216c5e336b8ea2a0643a320dd7bcb9841fff7c4e38751aebe42",
-      "retrieved_at": "2026-12-24T13:59:04.374088Z"
+      "result_sha256": "59b6eebfbb80fb3a45f4fa241e1ae11d310bbc4ff21606f5e1cf371cefdbab22",
+      "retrieved_at": "2026-12-24T17:09:14.909054Z"
     },
     {
-      "evidence_id": "EV-0003",
+      "evidence_id": "EV-0004",
       "source": "mini_fedex deployed SQL",
       "request": "SELECT DISTINCT ON (model) model, sql_text FROM deployed_models ORDER BY model, version DESC\n-- then: table names after FROM and JOIN",
       "result": [
@@ -688,6 +2433,14 @@
           "stg_scans"
         ],
         [
+          "settings_history",
+          "fct_on_time"
+        ],
+        [
+          "settings_history",
+          "int_journey"
+        ],
+        [
           "shipments",
           "int_journey"
         ],
@@ -700,11 +2453,11 @@
           "int_journey"
         ]
       ],
-      "result_sha256": "5685cfa300317609b5164b8599de3c4d83ba7bc2526959240cf406a64e079b6f",
-      "retrieved_at": "2026-12-24T13:59:04.385883Z"
+      "result_sha256": "3ba76e8cdffddcbed2a40192652f86ecbc01ea92f46eb9a8c8559f17f7ea2cd7",
+      "retrieved_at": "2026-12-24T17:09:14.920343Z"
     },
     {
-      "evidence_id": "EV-0004",
+      "evidence_id": "EV-0005",
       "source": "mini_fedex database",
       "request": "SELECT s.promise_date AS day,\n       100.0 * count(x.tracking_no) / count(DISTINCT s.tracking_no) AS rows_per_100,\n       100.0 * (count(x.tracking_no) - count(DISTINCT (x.tracking_no, x.event_type))\n                FILTER (WHERE x.tracking_no IS NOT NULL)) / nullif(count(x.tracking_no), 0) AS duplicate_pct,\n       avg(extract(epoch FROM x.received_at - x.event_at)) AS delay_seconds\nFROM shipments s LEFT JOIN stg_scans x ON x.tracking_no = s.tracking_no\nWHERE s.promise_date = ANY(%s) GROUP BY 1 ORDER BY 1\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
       "result": [
@@ -764,10 +2517,10 @@
         }
       ],
       "result_sha256": "f49330526da6f81ae7ec082f52a64e987c34257373c10b17379d3143532766b9",
-      "retrieved_at": "2026-12-24T13:59:04.761437Z"
+      "retrieved_at": "2026-12-24T17:09:15.403042Z"
     },
     {
-      "evidence_id": "EV-0005",
+      "evidence_id": "EV-0006",
       "source": "mini_fedex database",
       "request": "SELECT s.promise_date AS day, x.event_type AS value,\n       avg(extract(epoch FROM x.event_at - (s.promise_date::timestamp AT TIME ZONE 'UTC'))) / 60 AS number\nFROM shipments s JOIN stg_scans x ON x.tracking_no = s.tracking_no\nWHERE s.promise_date = ANY(%s) GROUP BY 1, 2 ORDER BY 1, 2\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
       "result": [
@@ -908,10 +2661,154 @@
         }
       ],
       "result_sha256": "edbddc99a2147673348deb47be7dad6aea20f35aedef6a311ecf2acc58a48b94",
-      "retrieved_at": "2026-12-24T13:59:04.762902Z"
+      "retrieved_at": "2026-12-24T17:09:15.405151Z"
     },
     {
-      "evidence_id": "EV-0006",
+      "evidence_id": "EV-0007",
+      "source": "mini_fedex database",
+      "request": "SELECT s.promise_date AS day, x.event_type AS value,\n       100.0 * count(*) / sum(count(*)) OVER (PARTITION BY s.promise_date) AS number\nFROM shipments s JOIN stg_scans x ON x.tracking_no = s.tracking_no\nWHERE s.promise_date = ANY(%s) GROUP BY 1, 2 ORDER BY 1, 2\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
+      "result": [
+        {
+          "day": "2026-11-17",
+          "value": "DELIVERED",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-11-17",
+          "value": "HUB_DEPARTED",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-11-17",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-11-24",
+          "value": "DELIVERED",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-11-24",
+          "value": "HUB_DEPARTED",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-11-24",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-12-01",
+          "value": "DELIVERED",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-12-01",
+          "value": "HUB_DEPARTED",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-12-01",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-12-08",
+          "value": "DELIVERED",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-12-08",
+          "value": "HUB_DEPARTED",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-12-08",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-12-15",
+          "value": "DELIVERED",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-12-15",
+          "value": "HUB_DEPARTED",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-12-15",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-12-22",
+          "value": "DELIVERED",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-12-22",
+          "value": "HUB_DEPARTED",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-12-22",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-12-29",
+          "value": "DELIVERED",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-12-29",
+          "value": "HUB_DEPARTED",
+          "number": 33.3333
+        },
+        {
+          "day": "2026-12-29",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 33.3333
+        },
+        {
+          "day": "2027-01-05",
+          "value": "DELIVERED",
+          "number": 33.3333
+        },
+        {
+          "day": "2027-01-05",
+          "value": "HUB_DEPARTED",
+          "number": 33.3333
+        },
+        {
+          "day": "2027-01-05",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 33.3333
+        },
+        {
+          "day": "2027-01-12",
+          "value": "DELIVERED",
+          "number": 33.3333
+        },
+        {
+          "day": "2027-01-12",
+          "value": "HUB_DEPARTED",
+          "number": 33.3333
+        },
+        {
+          "day": "2027-01-12",
+          "value": "OUT_FOR_DELIVERY",
+          "number": 33.3333
+        }
+      ],
+      "result_sha256": "909eb173e56b49403ef71c08db1a1d550693e74e1c138a477bcdad3313ca34b9",
+      "retrieved_at": "2026-12-24T17:09:15.407668Z"
+    },
+    {
+      "evidence_id": "EV-0008",
       "source": "mini_fedex database",
       "request": "SELECT s.promise_date AS day,\n       100.0 * count(j.tracking_no) / count(DISTINCT s.tracking_no) AS rows_per_100,\n       100.0 * (count(j.tracking_no) - count(DISTINCT j.tracking_no))\n           / nullif(count(j.tracking_no), 0) AS duplicate_pct,\n       100.0 * count(*) FILTER (WHERE j.tracking_no IS NOT NULL AND\n           (j.hub_departed_at IS NULL OR j.out_for_delivery_at IS NULL OR j.delivered_local IS NULL))\n           / nullif(count(j.tracking_no), 0) AS missing_pct,\n       avg(extract(epoch FROM j.delivered_local - j.promise_date)) / 60 AS delivered_minute\nFROM shipments s LEFT JOIN int_journey j ON j.tracking_no = s.tracking_no\nWHERE s.promise_date = ANY(%s) GROUP BY 1 ORDER BY 1\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
       "result": [
@@ -980,10 +2877,10 @@
         }
       ],
       "result_sha256": "53f6b79c9cce40016adfa8ddf51610dc3f0defed0f1b3dddc845a0db20fef848",
-      "retrieved_at": "2026-12-24T13:59:04.881659Z"
+      "retrieved_at": "2026-12-24T17:09:15.525160Z"
     },
     {
-      "evidence_id": "EV-0007",
+      "evidence_id": "EV-0009",
       "source": "mini_fedex database",
       "request": "SELECT promise_date AS day, coalesce(station_code::text, '(empty)') AS value,\n       100.0 * count(*) / sum(count(*)) OVER (PARTITION BY promise_date) AS number\nFROM int_journey WHERE promise_date = ANY(%s) GROUP BY 1, 2 ORDER BY 1, 2\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
       "result": [
@@ -1389,10 +3286,10 @@
         }
       ],
       "result_sha256": "3f5fffd9392e5ff64470fc9ca0e2ef78c0bb414e8ce2e17d1e888e5740461535",
-      "retrieved_at": "2026-12-24T13:59:04.885385Z"
+      "retrieved_at": "2026-12-24T17:09:15.528055Z"
     },
     {
-      "evidence_id": "EV-0008",
+      "evidence_id": "EV-0010",
       "source": "mini_fedex database",
       "request": "SELECT j.promise_date AS day,\n       100.0 * count(f.tracking_no) / count(DISTINCT j.tracking_no) AS rows_per_100,\n       100.0 * (count(f.tracking_no) - count(DISTINCT f.tracking_no))\n           / nullif(count(f.tracking_no), 0) AS duplicate_pct,\n       100.0 * avg(f.on_time::int) AS on_time_pct\nFROM int_journey j LEFT JOIN fct_on_time f ON f.tracking_no = j.tracking_no\nWHERE j.promise_date = ANY(%s) GROUP BY 1 ORDER BY 1\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
       "result": [
@@ -1452,10 +3349,10 @@
         }
       ],
       "result_sha256": "843df4b3f05dbb75044da8bb1a7e77ab13df02ae7162813803bfa60d809f65db",
-      "retrieved_at": "2026-12-24T13:59:05.263169Z"
+      "retrieved_at": "2026-12-24T17:09:15.851832Z"
     },
     {
-      "evidence_id": "EV-0009",
+      "evidence_id": "EV-0011",
       "source": "mini_fedex database",
       "request": "SELECT promise_date AS day, coalesce(promised_time::text, '(empty)') AS value,\n       100.0 * count(*) / sum(count(*)) OVER (PARTITION BY promise_date) AS number\nFROM fct_on_time WHERE promise_date = ANY(%s) GROUP BY 1, 2 ORDER BY 1, 2\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
       "result": [
@@ -1551,10 +3448,10 @@
         }
       ],
       "result_sha256": "fee70fc8ad782af8bc4e99fb7a142a60f666a632c1bad96b52f975a9ac064950",
-      "retrieved_at": "2026-12-24T13:59:05.265168Z"
+      "retrieved_at": "2026-12-24T17:09:15.854056Z"
     },
     {
-      "evidence_id": "EV-0010",
+      "evidence_id": "EV-0012",
       "source": "mini_fedex database",
       "request": "SELECT promise_date AS day, coalesce(station_code::text, '(empty)') AS value,\n       100.0 * count(*) / sum(count(*)) OVER (PARTITION BY promise_date) AS number\nFROM fct_on_time WHERE promise_date = ANY(%s) GROUP BY 1, 2 ORDER BY 1, 2\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
       "result": [
@@ -1960,10 +3857,10 @@
         }
       ],
       "result_sha256": "3f5fffd9392e5ff64470fc9ca0e2ef78c0bb414e8ce2e17d1e888e5740461535",
-      "retrieved_at": "2026-12-24T13:59:05.269732Z"
+      "retrieved_at": "2026-12-24T17:09:15.857062Z"
     },
     {
-      "evidence_id": "EV-0011",
+      "evidence_id": "EV-0013",
       "source": "mini_fedex database",
       "request": "SELECT x.day, 100.0 * count(DISTINCT d.promise_date) AS rows_per_100, d.on_time_pct,\n       abs(d.on_time_pct - round(100.0 * avg(f.on_time::int), 1)) AS recount_gap\nFROM unnest(%s::date[]) AS x(day) LEFT JOIN on_time_daily d ON d.promise_date = x.day\nLEFT JOIN fct_on_time f ON f.promise_date = d.promise_date\nGROUP BY x.day, d.on_time_pct ORDER BY 1\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
       "result": [
@@ -2023,12 +3920,12 @@
         }
       ],
       "result_sha256": "f279c735396281824db6ed2019022af6b617c2be6a701a14b27974ff89110388",
-      "retrieved_at": "2026-12-24T13:59:05.304869Z"
+      "retrieved_at": "2026-12-24T17:09:15.889158Z"
     },
     {
-      "evidence_id": "EV-0012",
+      "evidence_id": "EV-0014",
       "source": "mini_fedex database",
-      "request": "SELECT f.promise_date AS day, g.field, g.value, count(*) AS records,\n       count(*) FILTER (WHERE NOT f.on_time) AS bad,\n       count(*) FILTER (WHERE NOT f.on_time AND f.priority = 'healthcare') AS priority_bad\nFROM fct_on_time f\nJOIN shipments s ON s.tracking_no = f.tracking_no\nCROSS JOIN LATERAL (VALUES ('station_code', f.station_code), ('origin_hub', s.origin_hub),\n                           ('service', f.service), ('priority', f.priority)) AS g(field, value)\nWHERE f.promise_date = ANY(%s) GROUP BY 1, 2, 3 ORDER BY 1, 2, 3\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
+      "request": "SELECT s.promise_date AS day, g.field, g.value, count(*) AS records,\n       count(*) FILTER (WHERE NOT f.on_time) AS bad,\n       count(*) FILTER (WHERE NOT f.on_time AND s.priority = 'healthcare') AS priority_bad\nFROM shipments s JOIN fct_on_time f ON f.tracking_no = s.tracking_no\nCROSS JOIN LATERAL (VALUES ('station_code', f.station_code), ('origin_hub', s.origin_hub), ('service', s.service), ('priority', s.priority)) AS g(field, value)\nWHERE s.promise_date = ANY(%s) GROUP BY 1, 2, 3 ORDER BY 1, 2, 3\n-- parameters: [['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
       "result": [
         {
           "day": "2026-11-17",
@@ -3032,10 +4929,10 @@
         }
       ],
       "result_sha256": "3270789c2e72ed9f2a5bfa75820b7b88b506da2df76cff936d494f1334bea6dd",
-      "retrieved_at": "2026-12-24T13:59:05.433676Z"
+      "retrieved_at": "2026-12-24T17:09:15.992391Z"
     },
     {
-      "evidence_id": "EV-0013",
+      "evidence_id": "EV-0015",
       "source": "mini_fedex deployed SQL",
       "request": "SELECT model, sql_text FROM deployed_models ORDER BY model, version DESC\n-- then: table names after FROM and JOIN",
       "result": [
@@ -3056,6 +4953,14 @@
           "stg_scans"
         ],
         [
+          "settings_history",
+          "fct_on_time"
+        ],
+        [
+          "settings_history",
+          "int_journey"
+        ],
+        [
           "shipments",
           "int_journey"
         ],
@@ -3072,13 +4977,58 @@
           "int_journey"
         ]
       ],
-      "result_sha256": "b527773a1b17585fd28982aa6172f89fd0bc3d037ff24f3a675d30a062f646ff",
-      "retrieved_at": "2026-12-24T13:59:05.440963Z"
+      "result_sha256": "76f97932946e3629d4ff4d8769707712b05eee864a4af588f4ea5c44dff67dcd",
+      "retrieved_at": "2026-12-24T17:09:16.006425Z"
     },
     {
-      "evidence_id": "EV-0014",
+      "evidence_id": "EV-0016",
       "source": "mini_fedex database",
-      "request": "SELECT c.change_id AS ref, c.layer, c.target, c.summary, c.before_ref, c.after_ref, c.effective_at,\n       true AS logged\nFROM change_log c WHERE c.effective_at >= %s AND c.effective_at < %s\nUNION ALL\nSELECT 'unlogged ' || m.model || ' v' || m.version, 'code', m.model,\n       'Version ' || m.version || ' was deployed but is not in the change log',\n       'v' || (m.version - 1), 'v' || m.version, m.deployed_at, false\nFROM deployed_models m\nWHERE m.deployed_at >= %s AND m.deployed_at < %s AND m.version > 1\n  AND NOT EXISTS (SELECT 1 FROM change_log c WHERE c.layer = 'code' AND c.after_ref = 'v' || m.version\n                  AND split_part(c.target, '.', 1) = m.model)\nORDER BY effective_at, ref\n-- parameters: ['2027-01-05T00:00:00+00:00', '2027-01-14T00:00:00+00:00', '2027-01-05T00:00:00+00:00', '2027-01-14T00:00:00+00:00']\n-- ran: compared with\nSELECT DISTINCT ON (job) job, version FROM job_runs ORDER BY job, run_id DESC",
+      "request": "SELECT name, can_alter FROM components ORDER BY name",
+      "result": [
+        {
+          "name": "alerting",
+          "can_alter": []
+        },
+        {
+          "name": "backup job",
+          "can_alter": []
+        },
+        {
+          "name": "dashboard",
+          "can_alter": []
+        },
+        {
+          "name": "pipeline runner",
+          "can_alter": [
+            "stg_scans",
+            "int_journey",
+            "fct_on_time",
+            "on_time_daily"
+          ]
+        },
+        {
+          "name": "platform database",
+          "can_alter": [
+            "shipments",
+            "raw_scans",
+            "stations",
+            "station_alias",
+            "delivery_promise",
+            "settings_history"
+          ]
+        },
+        {
+          "name": "reporting account",
+          "can_alter": []
+        }
+      ],
+      "result_sha256": "df867e4c8e0c6d0b9690db6615ea62ebd1a55af5ba2bc1e826be00ea03bc6ac5",
+      "retrieved_at": "2026-12-24T17:09:16.015427Z"
+    },
+    {
+      "evidence_id": "EV-0017",
+      "source": "mini_fedex database",
+      "request": "SELECT c.change_id AS ref, c.layer, c.target, c.summary, c.before_ref, c.after_ref, c.effective_at,\n       true AS logged\nFROM change_log c WHERE c.effective_at >= %s AND c.effective_at < %s\nUNION ALL\nSELECT 'unlogged ' || m.model || ' v' || m.version, 'code', m.model,\n       'Version ' || m.version || ' was deployed but is not in the change log',\n       'v' || (m.version - 1), 'v' || m.version, m.deployed_at, false\nFROM deployed_models m\nWHERE m.deployed_at >= %s AND m.deployed_at < %s AND m.version > 1\n  AND NOT EXISTS (SELECT 1 FROM change_log c WHERE c.layer = 'code' AND c.after_ref = 'v' || m.version\n                  AND split_part(c.target, '.', 1) = m.model)\nORDER BY effective_at, ref\n-- parameters: ['2027-01-05T00:00:00+00:00', '2027-01-14T00:00:00+00:00', '2027-01-05T00:00:00+00:00', '2027-01-14T00:00:00+00:00']\n-- ran: compared with\nSELECT DISTINCT ON (job) job, version FROM job_runs ORDER BY job, run_id DESC\n-- and:\nSELECT * FROM (\n    SELECT table_name, key, setting, value, valid_from,\n           lag(value) OVER (PARTITION BY table_name, key, setting ORDER BY valid_from) AS before\n    FROM settings_history) h\nWHERE valid_from >= %s AND valid_from < %s AND value IS DISTINCT FROM before ORDER BY valid_from, table_name, key\n-- parameters: ['2027-01-05T00:00:00+00:00', '2027-01-14T00:00:00+00:00']\n-- and:\nSELECT batch_id, count(*) AS scans, min(received_at) AS first_at FROM (SELECT scan_id, batch_id, received_at, row_number() OVER (\n               PARTITION BY tracking_no, event_type ORDER BY received_at, scan_id) AS copy FROM raw_scans) c\nWHERE copy > 1 AND received_at >= %s AND received_at < %s GROUP BY 1 ORDER BY 1\n-- parameters: ['2027-01-05T00:00:00+00:00', '2027-01-14T00:00:00+00:00']\n-- and:\nSELECT event_type AS value, count(*) AS scans, min(event_at) AS first_at FROM raw_scans\nWHERE event_type <> ALL(%s) AND received_at >= %s AND received_at < %s GROUP BY 1 ORDER BY 1\n-- parameters: [['HUB_DEPARTED', 'OUT_FOR_DELIVERY', 'DELIVERED'], '2027-01-05T00:00:00+00:00', '2027-01-14T00:00:00+00:00']\n-- and:\nSELECT station_code AS value, count(*) AS scans, min(event_at) AS first_at FROM raw_scans\nWHERE station_code NOT IN (SELECT station_code FROM stations) AND received_at >= %s AND received_at < %s\nGROUP BY 1 ORDER BY 1\n-- parameters: ['2027-01-05T00:00:00+00:00', '2027-01-14T00:00:00+00:00']",
       "result": [
         {
           "ref": "CHG-220",
@@ -3089,7 +5039,8 @@
           "after_ref": null,
           "effective_at": "2027-01-11T20:28:00+00:00",
           "logged": true,
-          "ran": null
+          "ran": null,
+          "clean": false
         },
         {
           "ref": "CHG-882",
@@ -3100,7 +5051,8 @@
           "after_ref": null,
           "effective_at": "2027-01-11T21:40:00+00:00",
           "logged": true,
-          "ran": null
+          "ran": null,
+          "clean": false
         },
         {
           "ref": "CHG-164",
@@ -3111,7 +5063,8 @@
           "after_ref": null,
           "effective_at": "2027-01-11T22:03:00+00:00",
           "logged": true,
-          "ran": null
+          "ran": null,
+          "clean": false
         },
         {
           "ref": "CHG-967",
@@ -3122,7 +5075,8 @@
           "after_ref": null,
           "effective_at": "2027-01-11T22:27:00+00:00",
           "logged": true,
-          "ran": null
+          "ran": null,
+          "clean": false
         },
         {
           "ref": "CHG-237",
@@ -3133,18 +5087,20 @@
           "after_ref": "S70",
           "effective_at": "2027-01-12T00:00:00+00:00",
           "logged": true,
-          "ran": null
+          "ran": null,
+          "clean": false
         },
         {
           "ref": "CHG-361",
           "layer": "infra",
-          "target": "platform database",
+          "target": "backup job",
           "summary": "Nightly backup moved to 03:00",
           "before_ref": null,
           "after_ref": null,
           "effective_at": "2027-01-12T01:07:00+00:00",
           "logged": true,
-          "ran": null
+          "ran": null,
+          "clean": false
         },
         {
           "ref": "CHG-682",
@@ -3155,7 +5111,8 @@
           "after_ref": "v2",
           "effective_at": "2027-01-12T01:10:00+00:00",
           "logged": true,
-          "ran": true
+          "ran": true,
+          "clean": false
         },
         {
           "ref": "CHG-921",
@@ -3166,26 +5123,27 @@
           "after_ref": null,
           "effective_at": "2027-01-12T02:59:00+00:00",
           "logged": true,
-          "ran": null
+          "ran": null,
+          "clean": false
         }
       ],
-      "result_sha256": "598d4d1659b331bd237692d5bbc3e97162b8da196169549ea2f63cac8b9f5cc2",
-      "retrieved_at": "2026-12-24T13:59:05.449066Z"
+      "result_sha256": "78415634b7e4e8a9285ce66f507181ad7e253807dc8c894fbbbffb469a6ce10f",
+      "retrieved_at": "2026-12-24T17:09:17.521293Z"
     },
     {
-      "evidence_id": "EV-0015",
+      "evidence_id": "EV-0018",
       "source": "mini_fedex database",
-      "request": "SELECT min(r.event_at) AS first_bad_at\nFROM fct_on_time f JOIN shipments s ON s.tracking_no = f.tracking_no\nJOIN raw_scans r ON r.tracking_no = f.tracking_no\nWHERE f.promise_date = %s AND NOT f.on_time AND f.station_code = %s\n-- parameters: ['2027-01-12', 'S70']",
+      "request": "SELECT min(r.event_at::timestamptz) AS first_bad_at\nFROM shipments s JOIN fct_on_time f ON f.tracking_no = s.tracking_no\nJOIN raw_scans r ON r.tracking_no = s.tracking_no\nWHERE s.promise_date = %s AND NOT f.on_time AND f.station_code = %s\n-- parameters: ['2027-01-12', 'S70']",
       "result": [
         {
           "first_bad_at": "2027-01-12T09:20:00+00:00"
         }
       ],
       "result_sha256": "f0b39fd232839f92dcc45380213b9721a03ba44e4089b8c01661563c6d17a06b",
-      "retrieved_at": "2026-12-24T13:59:05.519324Z"
+      "retrieved_at": "2026-12-24T17:09:17.601365Z"
     },
     {
-      "evidence_id": "EV-0016",
+      "evidence_id": "EV-0019",
       "source": "mini_fedex database",
       "request": "SELECT count(*) AS scans,\n       count(*) FILTER (WHERE s.dest_station <> ALL(%s)) AS without_original\nFROM raw_scans r JOIN shipments s ON s.tracking_no = r.tracking_no\nWHERE r.station_code = ANY(%s) AND s.promise_date = ANY(%s)\n-- parameters: [['S07', 'S08', 'S70'], ['S70'], ['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12']]",
       "result": [
@@ -3195,10 +5153,10 @@
         }
       ],
       "result_sha256": "354609721d210c344282422089728905a72b2a43e8c0e0aa8539123f4574b8fc",
-      "retrieved_at": "2026-12-24T13:59:05.587469Z"
+      "retrieved_at": "2026-12-24T17:09:17.666447Z"
     },
     {
-      "evidence_id": "EV-0017",
+      "evidence_id": "EV-0020",
       "source": "mini_fedex database",
       "request": "Copy raw tables to the sandbox for ['2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05', '2027-01-12'], record IDs replaced",
       "result": [
@@ -3209,6 +5167,10 @@
         {
           "table": "raw_scans",
           "rows": 54000
+        },
+        {
+          "table": "settings_history",
+          "rows": 19
         },
         {
           "table": "shipments",
@@ -3223,51 +5185,60 @@
           "rows": 12
         }
       ],
-      "result_sha256": "8e627ba15b6b66903092663f56e1722812d8a421e0fa87e4c2450f9060d0b53c",
-      "retrieved_at": "2026-12-24T13:59:06.598789Z"
+      "result_sha256": "6db6c3281ddfb469f0cdd87b49d045ee3c9cac6114499a48e7f0d4f70e0d0883",
+      "retrieved_at": "2026-12-24T17:09:18.794439Z"
     },
     {
-      "evidence_id": "EV-0018",
+      "evidence_id": "EV-0021",
       "source": "sandbox",
       "request": "Run the pipeline. All replayable changes on",
       "result": {
         "value": 87.7,
         "is_bad": true,
         "error": null,
+        "other_values": {
+          "parcels_counted_pct": 100.0
+        },
         "changes_on": [
           "SUS-05",
           "SUS-07"
         ],
         "undone": []
       },
-      "result_sha256": "32a9957350a969a2350fa2aac49a4b64e09aeedd79338bcdcecc39cdaed40e26",
-      "retrieved_at": "2026-12-24T13:59:07.114761Z"
+      "result_sha256": "1b5f08370a15260f8e173450a9ef9adc6a36088a0f0546ac9b186b21a4edaa0b",
+      "retrieved_at": "2026-12-24T17:09:19.599695Z"
     },
     {
-      "evidence_id": "EV-0019",
+      "evidence_id": "EV-0022",
       "source": "sandbox",
       "request": "Run the pipeline. All replayable changes undone",
       "result": {
         "value": 96.4,
         "is_bad": false,
         "error": null,
+        "other_values": {
+          "parcels_counted_pct": 100.0
+        },
         "changes_on": [],
         "undone": [
           "SUS-05",
           "SUS-07"
         ]
       },
-      "result_sha256": "0ddfc908490fbe4821a3bc5e4159cd82baac3607db0ae2f845b996f033a417fe",
-      "retrieved_at": "2026-12-24T13:59:07.893689Z"
+      "result_sha256": "1beb1ca899a545c71957ba3fd0f6500dfdc7b501d14ebe6db047838bf1f85d9d",
+      "retrieved_at": "2026-12-24T17:09:21.458931Z"
     },
     {
-      "evidence_id": "EV-0020",
+      "evidence_id": "EV-0023",
       "source": "sandbox",
       "request": "Run the pipeline. Search for a smaller set",
       "result": {
         "value": 96.4,
         "is_bad": false,
         "error": null,
+        "other_values": {
+          "parcels_counted_pct": 100.0
+        },
         "changes_on": [
           "SUS-05"
         ],
@@ -3275,17 +5246,20 @@
           "SUS-07"
         ]
       },
-      "result_sha256": "07211c77ba319138b049cdf6c27b8f2c2e5ae4214d9d4cced4face4f305aca53",
-      "retrieved_at": "2026-12-24T13:59:08.334301Z"
+      "result_sha256": "30deb275cfe1a4ae587aca6e184c63a4eee4a8bd796c84ab6ea8d5a2479bbebe",
+      "retrieved_at": "2026-12-24T17:09:23.128544Z"
     },
     {
-      "evidence_id": "EV-0021",
+      "evidence_id": "EV-0024",
       "source": "sandbox",
       "request": "Run the pipeline. Search for a smaller set",
       "result": {
         "value": 96.4,
         "is_bad": false,
         "error": null,
+        "other_values": {
+          "parcels_counted_pct": 100.0
+        },
         "changes_on": [
           "SUS-07"
         ],
@@ -3293,8 +5267,92 @@
           "SUS-05"
         ]
       },
-      "result_sha256": "d0d22721ef6d1e1262d7fe19329cfa19ccb6db84d39343df64e3f052d81b44e1",
-      "retrieved_at": "2026-12-24T13:59:08.744664Z"
+      "result_sha256": "2e14735e38621a4da1aa7d9abeda441df3e6db13283b36acf8e21b0c58ea7f8f",
+      "retrieved_at": "2026-12-24T17:09:23.870495Z"
+    },
+    {
+      "evidence_id": "EV-0025",
+      "source": "mini_fedex database",
+      "request": "SELECT priority, count(*) AS records FROM shipments WHERE promise_date = %s GROUP BY 1 ORDER BY 1\n-- parameters: ['2027-01-12']",
+      "result": [
+        {
+          "priority": "healthcare",
+          "records": 67
+        },
+        {
+          "priority": "standard",
+          "records": 1933
+        }
+      ],
+      "result_sha256": "2a3507b9b17012fd8465110c8c81170d0a6e46361d55f53ea5024f940d5c88e3",
+      "retrieved_at": "2026-12-24T17:09:23.908330Z"
+    },
+    {
+      "evidence_id": "EV-0026",
+      "source": "sandbox",
+      "request": "Compare every record of 2027-01-12 in RUN-01 and RUN-02",
+      "result": [
+        {
+          "name": "wrongly_bad",
+          "label": "wrongly marked late",
+          "records": 173,
+          "by_priority": {
+            "healthcare": 3,
+            "standard": 170
+          },
+          "truly_bad": null
+        },
+        {
+          "name": "wrongly_good",
+          "label": "wrongly marked on time",
+          "records": 0,
+          "by_priority": {},
+          "truly_bad": null
+        },
+        {
+          "name": "missing",
+          "label": "missing from the count",
+          "records": 0,
+          "by_priority": {},
+          "truly_bad": 0
+        },
+        {
+          "name": "truly_bad",
+          "label": "genuinely late in both runs",
+          "records": 73,
+          "by_priority": {
+            "healthcare": 1,
+            "standard": 72
+          },
+          "truly_bad": null
+        },
+        {
+          "name": "correct",
+          "label": "on time in both runs",
+          "records": 1754,
+          "by_priority": {
+            "healthcare": 63,
+            "standard": 1691
+          },
+          "truly_bad": null
+        },
+        {
+          "name": "missing_in_both",
+          "label": "missing in both runs",
+          "records": 0,
+          "by_priority": {},
+          "truly_bad": null
+        },
+        {
+          "name": "only_in_bad_run",
+          "label": "counted only in the bad run",
+          "records": 0,
+          "by_priority": {},
+          "truly_bad": null
+        }
+      ],
+      "result_sha256": "519d4e2c1340519ba2a76d59eb3a178d7b6157087b82d322238183f9c316044c",
+      "retrieved_at": "2026-12-24T17:09:23.916181Z"
     }
   ]
 }

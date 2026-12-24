@@ -34,7 +34,8 @@ If the code and the design disagree, stop and ask. Do not quietly change either 
 - Break it: `python manage.py break station_merge` (also `merge_only`, `cleanup_only`, `hub_storm`, `fast_clock`, `revoked_permission`, `wrong_timezone`, `renamed_column`, `resent_batch`, `resend_only`, `newest_only`, `new_scan_code`)
 - Show the number: `python manage.py status`
 - Investigate: `python -m faultline.investigate` (saves to `runs/`)
-- Tests, which reset the data: `python -m pytest`
+- Start the API and watcher: `python -m faultline.api` (port 8000, this computer only)
+- Tests, which reset the data: `python -m pytest`. Stop the API first
 
 Use the `.venv` virtual environment. Expected on-time for 2027-01-12: 96.4% healthy, 87.7% after `station_merge`.
 
@@ -69,6 +70,7 @@ Update this list when a step is finished and its tests pass.
 - [x] Step 3: suspects and replay
 - [x] Step 4: evidence checks, masking and verdict rules
 - [x] Step 4b: undo config, schema and source-data changes, with new faults for each
-- [ ] Step 5: API and investigation page
+- [x] Step 5a: API and watcher
+- [ ] Step 5b: investigation page
 - [ ] Step 6: LLM layer and full benchmark
 - [ ] Level 2: fixes, approval package and recovery check. Do not start this until Level 1 is finished.

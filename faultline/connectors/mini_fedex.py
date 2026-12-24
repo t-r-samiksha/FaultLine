@@ -1,7 +1,9 @@
 """Read Mini FedEx. All SQL and all parcel knowledge lives here, not in the engine."""
+import hashlib
 import os
 import re
 import secrets
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -10,7 +12,8 @@ from typing import Iterator
 import psycopg
 from psycopg import sql
 
-from .base import Check, DomainCheck, Fact, NotAvailable, Undo
+from .base import (Check, DomainCheck, Fact, LastRun, NotAvailable, PlatformBusy, PlatformError,
+                   PlatformUnavailable, Undo)
 
 READER_URL = os.getenv("PLATFORM_DB_URL",
                        "postgresql://faultline_reader:reader@127.0.0.1:5434/platform")
@@ -148,10 +151,13 @@ CURRENT_TIME = re.compile(
     r"|\b(?:current_date|current_time|current_timestamp|localtime|localtimestamp)\b"
     r"|'\s*(?:now|today|yesterday|tomorrow)\s*'|\bage\s*\([^,()]*\)", re.IGNORECASE)
 
+# Severity: this many bad parcels of this priority make an incident S1, however small it is.
+PRIORITY, PRIORITY_LIMIT = "healthcare", 10
+
 GROUPS = """
 SELECT s.promise_date AS day, g.field, g.value, count(*) AS records,
        count(*) FILTER (WHERE {bad}) AS bad,
-       count(*) FILTER (WHERE {bad} AND s.priority = 'healthcare') AS priority_bad
+       count(*) FILTER (WHERE {bad} AND s.priority = '{priority}') AS priority_bad
 FROM shipments s {join} fct_on_time f ON f.tracking_no = s.tracking_no
 CROSS JOIN LATERAL (VALUES {fields}) AS g(field, value)
 WHERE s.promise_date = ANY(%s) GROUP BY 1, 2, 3 ORDER BY 1, 2, 3"""
@@ -176,6 +182,20 @@ METRICS = {
 
 LAST_RUNS = """
 SELECT DISTINCT ON (job) job, version FROM job_runs ORDER BY job, run_id DESC"""
+
+# Reset data starts again at run ID 1, with nearly the same times. xmin is the number of the database
+# transaction that wrote the row, so it tells two such runs apart.
+NEWEST_RUN = """
+SELECT DISTINCT ON (job) job, run_id, version, status, started_at, finished_at, xmin::text AS written_by
+FROM job_runs ORDER BY job, run_id DESC"""
+ENDED = {"success", "failed", "skipped"}
+
+# Shorter than the second after which the database looks for deadlocks, so we always give way first.
+LOCK_WAIT = "-c lock_timeout=500"
+
+READABLE_TABLES = """
+SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'platform' AND c.relkind = 'r' AND has_table_privilege(c.oid, 'SELECT') ORDER BY 1"""
 
 LOGGED = """
 SELECT c.change_id AS ref, c.layer, c.target, c.summary, c.before_ref, c.after_ref, c.effective_at,
@@ -240,8 +260,15 @@ NUMBERS = {
 }
 
 
-class PlatformError(Exception):
-    """The platform cannot be read safely."""
+@contextmanager
+def platform_errors():
+    """Say why the platform could not be read, for callers that will try again."""
+    try:
+        yield
+    except psycopg.errors.LockNotAvailable:
+        raise PlatformBusy("The platform's tables are locked") from None
+    except psycopg.Error as error:
+        raise PlatformUnavailable(f"The platform cannot be read: {error}") from None
 
 
 def shares(table: str, column: str) -> str:
@@ -290,23 +317,53 @@ def plain(value):
     return value.isoformat() if isinstance(value, date) else value
 
 
+def read_last_run(conn) -> LastRun | None:
+    rows = conn.execute(NEWEST_RUN).fetchall()
+    if not rows:
+        return None
+    return LastRun(key=hashlib.sha256(repr([[str(value) for value in row] for row in rows]).encode()).hexdigest(),
+                   finished=all(row[3] in ENDED for row in rows))
+
+
 class MiniFedexConnector:
     name = "mini_fedex"
+    priority_limit = PRIORITY_LIMIT
     record_words = {"records": "parcels", "good": "on time", "bad": "late"}
+    main_metric, metrics = "on_time_pct", list(METRICS)
 
-    def __init__(self, url: str = READER_URL):
-        self.conn = self._connect(url)
+    def __init__(self, url: str = READER_URL, hold: bool = False):
+        """hold makes a reset wait until we have finished reading. A snapshot alone does not stop one."""
+        self.conn = self._connect(url, LOCK_WAIT if hold else "")
         try:
             self._refuse_if_writable()
+            tables = [name for name, in self.conn.execute(READABLE_TABLES)] if hold else []
+            self.conn.rollback()
+            # One read-only snapshot, so every fact comes from the same moment.
+            self.conn.read_only = True
+            self.conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+            if tables:      # before the snapshot, or a reset could slip in between
+                self.conn.execute(sql.SQL("LOCK TABLE {} IN ACCESS SHARE MODE").format(
+                    sql.SQL(", ").join(map(sql.Identifier, tables))))
+            self.conn.execute("SELECT 1")       # opens the snapshot, so later savepoints stay inside it
+            self._renamed = self._find_old_names()
         except BaseException:
             self.conn.close()
             raise
         self._salt = secrets.token_hex(16)      # makes the replacement IDs impossible to guess
-        # One read-only snapshot, so every fact comes from the same moment.
-        self.conn.read_only = True
-        self.conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
-        self.conn.execute("SELECT 1")           # opens the snapshot, so later savepoints stay inside it
-        self._renamed = self._find_old_names()
+
+    @classmethod
+    def holding(cls, url: str = READER_URL) -> "MiniFedexConnector":
+        with platform_errors():
+            return cls(url, hold=True)
+
+    @classmethod
+    def newest_run(cls, url: str = READER_URL) -> LastRun | None:
+        """One quick look for the watcher. It never waits long, and never blocks the pipeline."""
+        with platform_errors(), cls._connect(url, LOCK_WAIT, tries=1) as conn:
+            return read_last_run(conn)
+
+    def last_run(self) -> LastRun | None:
+        return read_last_run(self.conn)
 
     def __enter__(self):
         return self
@@ -315,14 +372,14 @@ class MiniFedexConnector:
         self.conn.close()
 
     @staticmethod
-    def _connect(url: str):
-        for attempt in range(3):
+    def _connect(url: str, options: str = "", tries: int = 3):
+        for attempt in range(tries):
             try:
                 return psycopg.connect(url, connect_timeout=5,
-                                       options="-c search_path=platform -c statement_timeout=30000")
+                                       options=f"-c search_path=platform -c statement_timeout=30000 {options}")
             except psycopg.OperationalError as error:
                 last = error
-        raise PlatformError(f"Cannot reach the platform after 3 tries: {last}")
+        raise PlatformUnavailable(f"Cannot reach the platform after {tries} tries: {last}")
 
     def _refuse_if_writable(self) -> None:
         """Try a write that would change no rows. It must be refused."""
@@ -331,7 +388,7 @@ class MiniFedexConnector:
         except psycopg.errors.InsufficientPrivilege:
             return
         except psycopg.errors.UndefinedTable:
-            raise PlatformError("The platform has no data yet.") from None
+            raise PlatformUnavailable("The platform has no data yet.") from None
         finally:
             self.conn.rollback()
         raise PlatformError("This login can write to the platform. FAULTLINE needs a read-only login.")
@@ -464,7 +521,17 @@ class MiniFedexConnector:
     def affected_groups(self, metric: str, days: list[date]) -> Fact:
         chosen = METRICS[metric]
         fields = ", ".join(f"('{name}', {place})" for name, place in chosen.fields.items())
-        return self._ask(GROUPS.format(bad=chosen.bad, join=chosen.join, fields=fields), (days,))
+        return self._ask(GROUPS.format(bad=chosen.bad, join=chosen.join, fields=fields, priority=PRIORITY),
+                         (days,))
+
+    def priority_bad(self, metrics: list[str], day: date, field: str | None, value: str | None) -> Fact:
+        first, *others = [METRICS[name] for name in metrics]
+        group = f" AND {first.fields[field]} = %s" if field else ""
+        bad = " OR ".join([f"({first.bad}{group})"] + [f"({other.bad})" for other in others])
+        return self._ask(
+            f"""SELECT count(DISTINCT s.tracking_no) AS priority_bad
+FROM shipments s LEFT JOIN fct_on_time f ON f.tracking_no = s.tracking_no
+WHERE s.promise_date = %s AND s.priority = %s AND ({bad})""", (day, PRIORITY) + ((value,) if field else ()))
 
     def first_bad_at(self, metric: str, day: date, field: str | None, value: str | None) -> Fact:
         chosen = METRICS[metric]

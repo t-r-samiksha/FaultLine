@@ -1,0 +1,637 @@
+{
+  "incident_id": "INC-0029",
+  "complete": true,
+  "detection": {
+    "status": "normal",
+    "metric": "on_time_pct",
+    "day": "2027-01-12",
+    "actual": 96.4,
+    "expected": 96.8,
+    "change": -0.4,
+    "score": 0.8,
+    "severity": null,
+    "jobs": null,
+    "failed_step": null,
+    "failed_error": null,
+    "evidence_ids": [
+      "EV-0001"
+    ]
+  },
+  "watched": [
+    {
+      "status": "normal",
+      "metric": "parcels_counted_pct",
+      "day": "2027-01-12",
+      "actual": 100.0,
+      "expected": 100.0,
+      "change": 0.0,
+      "score": 0.0,
+      "severity": null,
+      "jobs": null,
+      "failed_step": null,
+      "failed_error": null,
+      "evidence_ids": [
+        "EV-0002"
+      ]
+    }
+  ],
+  "location": null,
+  "suspects": [],
+  "replay": null,
+  "checks": [],
+  "verdict": null,
+  "impact": null,
+  "trace": {
+    "items": [
+      {
+        "step_id": 1,
+        "kind": "state",
+        "name": "detecting",
+        "detail": {},
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:02:57.343104Z"
+      },
+      {
+        "step_id": 2,
+        "kind": "tool_call",
+        "name": "metric_history",
+        "detail": {
+          "arguments": [
+            "on_time_pct",
+            57
+          ],
+          "rows": 57
+        },
+        "saved_as": [
+          "EV-0001"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 91,
+        "at": "2026-12-24T17:02:57.434411Z"
+      },
+      {
+        "step_id": 3,
+        "kind": "rule",
+        "name": "compare_with_past",
+        "detail": {
+          "metric": "on_time_pct",
+          "day": "2027-01-12",
+          "actual": 96.4,
+          "expected": 96.8,
+          "change": -0.4,
+          "score": 0.8,
+          "limits": {
+            "score": 4,
+            "change": 2.0
+          },
+          "result": "normal"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:02:57.447830Z"
+      },
+      {
+        "step_id": 4,
+        "kind": "tool_call",
+        "name": "metric_history",
+        "detail": {
+          "arguments": [
+            "parcels_counted_pct",
+            57
+          ],
+          "rows": 57
+        },
+        "saved_as": [
+          "EV-0002"
+        ],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": 84,
+        "at": "2026-12-24T17:02:57.532087Z"
+      },
+      {
+        "step_id": 5,
+        "kind": "rule",
+        "name": "compare_with_past",
+        "detail": {
+          "metric": "parcels_counted_pct",
+          "day": "2027-01-12",
+          "actual": 100.0,
+          "expected": 100.0,
+          "change": 0.0,
+          "score": 0.0,
+          "limits": {
+            "score": 4,
+            "change": 2.0
+          },
+          "result": "normal"
+        },
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:02:57.535099Z"
+      },
+      {
+        "step_id": 6,
+        "kind": "state",
+        "name": "closed_false_alarm",
+        "detail": {},
+        "saved_as": [],
+        "tokens_in": 0,
+        "tokens_out": 0,
+        "duration_ms": null,
+        "at": "2026-12-24T17:02:57.535261Z"
+      }
+    ],
+    "totals": {
+      "tool_calls": 2,
+      "replay_runs": 0,
+      "llm_calls": 0,
+      "tokens_in": 0,
+      "tokens_out": 0
+    }
+  },
+  "evidence": [
+    {
+      "evidence_id": "EV-0001",
+      "source": "mini_fedex database",
+      "request": "WITH clock AS (\n    SELECT (greatest((SELECT max(received_at) FROM raw_scans), (SELECT max(started_at) FROM job_runs)) AT TIME ZONE 'UTC')::date AS today\n), due AS (SELECT max(promise_date) AS day FROM shipments, clock WHERE promise_date <= today\n), numbers AS (SELECT promise_date AS day, on_time_pct AS value FROM on_time_daily\n), last_run AS (SELECT status FROM job_runs WHERE job = 'on_time_daily' ORDER BY run_id DESC LIMIT 1\n), all_days AS (\n    SELECT coalesce(n.day, d.day) AS day,\n           CASE WHEN d.day IS NULL OR (SELECT status FROM last_run) = 'success' THEN n.value END AS value\n    FROM numbers n FULL JOIN due d ON d.day = n.day\n)\nSELECT day, value FROM all_days\nWHERE day > (SELECT max(day) FROM all_days) - %s ORDER BY 1\n-- parameters: [57]",
+      "result": [
+        {
+          "day": "2026-11-17",
+          "value": 96.9
+        },
+        {
+          "day": "2026-11-18",
+          "value": 96.0
+        },
+        {
+          "day": "2026-11-19",
+          "value": 97.7
+        },
+        {
+          "day": "2026-11-20",
+          "value": 96.9
+        },
+        {
+          "day": "2026-11-21",
+          "value": 97.6
+        },
+        {
+          "day": "2026-11-22",
+          "value": 97.0
+        },
+        {
+          "day": "2026-11-23",
+          "value": 97.3
+        },
+        {
+          "day": "2026-11-24",
+          "value": 96.2
+        },
+        {
+          "day": "2026-11-25",
+          "value": 97.2
+        },
+        {
+          "day": "2026-11-26",
+          "value": 97.2
+        },
+        {
+          "day": "2026-11-27",
+          "value": 97.0
+        },
+        {
+          "day": "2026-11-28",
+          "value": 96.7
+        },
+        {
+          "day": "2026-11-29",
+          "value": 96.9
+        },
+        {
+          "day": "2026-11-30",
+          "value": 96.6
+        },
+        {
+          "day": "2026-12-01",
+          "value": 96.8
+        },
+        {
+          "day": "2026-12-02",
+          "value": 97.7
+        },
+        {
+          "day": "2026-12-03",
+          "value": 96.2
+        },
+        {
+          "day": "2026-12-04",
+          "value": 96.5
+        },
+        {
+          "day": "2026-12-05",
+          "value": 97.0
+        },
+        {
+          "day": "2026-12-06",
+          "value": 98.1
+        },
+        {
+          "day": "2026-12-07",
+          "value": 97.3
+        },
+        {
+          "day": "2026-12-08",
+          "value": 97.6
+        },
+        {
+          "day": "2026-12-09",
+          "value": 97.0
+        },
+        {
+          "day": "2026-12-10",
+          "value": 96.7
+        },
+        {
+          "day": "2026-12-11",
+          "value": 96.6
+        },
+        {
+          "day": "2026-12-12",
+          "value": 96.5
+        },
+        {
+          "day": "2026-12-13",
+          "value": 96.9
+        },
+        {
+          "day": "2026-12-14",
+          "value": 96.9
+        },
+        {
+          "day": "2026-12-15",
+          "value": 96.7
+        },
+        {
+          "day": "2026-12-16",
+          "value": 97.0
+        },
+        {
+          "day": "2026-12-17",
+          "value": 97.4
+        },
+        {
+          "day": "2026-12-18",
+          "value": 97.5
+        },
+        {
+          "day": "2026-12-19",
+          "value": 96.6
+        },
+        {
+          "day": "2026-12-20",
+          "value": 97.4
+        },
+        {
+          "day": "2026-12-21",
+          "value": 97.2
+        },
+        {
+          "day": "2026-12-22",
+          "value": 96.8
+        },
+        {
+          "day": "2026-12-23",
+          "value": 96.8
+        },
+        {
+          "day": "2026-12-24",
+          "value": 97.1
+        },
+        {
+          "day": "2026-12-25",
+          "value": 97.5
+        },
+        {
+          "day": "2026-12-26",
+          "value": 97.0
+        },
+        {
+          "day": "2026-12-27",
+          "value": 96.8
+        },
+        {
+          "day": "2026-12-28",
+          "value": 96.8
+        },
+        {
+          "day": "2026-12-29",
+          "value": 96.3
+        },
+        {
+          "day": "2026-12-30",
+          "value": 97.1
+        },
+        {
+          "day": "2026-12-31",
+          "value": 96.3
+        },
+        {
+          "day": "2027-01-01",
+          "value": 97.2
+        },
+        {
+          "day": "2027-01-02",
+          "value": 96.8
+        },
+        {
+          "day": "2027-01-03",
+          "value": 96.8
+        },
+        {
+          "day": "2027-01-04",
+          "value": 97.5
+        },
+        {
+          "day": "2027-01-05",
+          "value": 97.4
+        },
+        {
+          "day": "2027-01-06",
+          "value": 97.0
+        },
+        {
+          "day": "2027-01-07",
+          "value": 97.1
+        },
+        {
+          "day": "2027-01-08",
+          "value": 96.7
+        },
+        {
+          "day": "2027-01-09",
+          "value": 96.7
+        },
+        {
+          "day": "2027-01-10",
+          "value": 96.5
+        },
+        {
+          "day": "2027-01-11",
+          "value": 96.1
+        },
+        {
+          "day": "2027-01-12",
+          "value": 96.4
+        }
+      ],
+      "result_sha256": "8d6be031e6d6e7a10528830e3e0e6a1de85da626788bec589e7a6c9ba9d77e59",
+      "retrieved_at": "2026-12-24T17:02:57.435593Z"
+    },
+    {
+      "evidence_id": "EV-0002",
+      "source": "mini_fedex database",
+      "request": "WITH clock AS (\n    SELECT (greatest((SELECT max(received_at) FROM raw_scans), (SELECT max(started_at) FROM job_runs)) AT TIME ZONE 'UTC')::date AS today\n), due AS (SELECT max(promise_date) AS day FROM shipments, clock WHERE promise_date <= today\n), numbers AS (SELECT d.promise_date AS day, 100.0 * d.parcels / s.due AS value\nFROM on_time_daily d JOIN (SELECT promise_date, count(*) AS due FROM shipments GROUP BY 1) s\n  ON s.promise_date = d.promise_date\n), last_run AS (SELECT status FROM job_runs WHERE job = 'on_time_daily' ORDER BY run_id DESC LIMIT 1\n), all_days AS (\n    SELECT coalesce(n.day, d.day) AS day,\n           CASE WHEN d.day IS NULL OR (SELECT status FROM last_run) = 'success' THEN n.value END AS value\n    FROM numbers n FULL JOIN due d ON d.day = n.day\n)\nSELECT day, value FROM all_days\nWHERE day > (SELECT max(day) FROM all_days) - %s ORDER BY 1\n-- parameters: [57]",
+      "result": [
+        {
+          "day": "2026-11-17",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-18",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-19",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-20",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-21",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-22",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-23",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-24",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-25",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-26",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-27",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-28",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-29",
+          "value": 100.0
+        },
+        {
+          "day": "2026-11-30",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-01",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-02",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-03",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-04",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-05",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-06",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-07",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-08",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-09",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-10",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-11",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-12",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-13",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-14",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-15",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-16",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-17",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-18",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-19",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-20",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-21",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-22",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-23",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-24",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-25",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-26",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-27",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-28",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-29",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-30",
+          "value": 100.0
+        },
+        {
+          "day": "2026-12-31",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-01",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-02",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-03",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-04",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-05",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-06",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-07",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-08",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-09",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-10",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-11",
+          "value": 100.0
+        },
+        {
+          "day": "2027-01-12",
+          "value": 100.0
+        }
+      ],
+      "result_sha256": "703e01cbef83c2de9e60a35c18620fc8345c65be6e45e117b3af99ad85155185",
+      "retrieved_at": "2026-12-24T17:02:57.533450Z"
+    }
+  ]
+}
