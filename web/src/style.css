@@ -37,6 +37,9 @@ summary { cursor: pointer; color: var(--link); font-weight: 600; padding: .3rem 
 .live { background: #cdeedd; color: #0d3d2a; font-weight: 700; padding: .1rem .6rem; border-radius: 3px; }
 .live.lost { background: #ffd4cc; color: #6d1508; }
 a { color: var(--link); }
+.assistant { border-style: dashed; }
+.assistant q { overflow-wrap: anywhere; }
+.assistant li, .written li { margin: .35rem 0; }
 main { max-width: var(--page); margin: 0 auto; padding: 1rem 1rem 2.5rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .message { padding-top: 15vh; justify-items: start; }
 .title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .8rem; }

@@ -18,12 +18,13 @@ from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown
+from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown, usage_of
 from faultline.api.worker import Live, Worker
 from faultline.connectors.base import PlatformUnavailable
 from faultline.connectors.mini_fedex import READER_URL, MiniFedexConnector
 from faultline.formats import Trace
 from faultline.investigate import RUNS
+from faultline.llm.client import LLMClient
 from faultline.sandbox import SANDBOX_URL
 
 BASE = "/api/v1"
@@ -47,9 +48,9 @@ class Signal(BaseModel):
 
 
 def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str = READER_URL,
-               sandbox_url: str = SANDBOX_URL, every: float = 3) -> FastAPI:
+               sandbox_url: str = SANDBOX_URL, every: float = 3, new_llm=LLMClient.off) -> FastAPI:
     store = Store(folder)
-    worker = Worker(store, platform_url, sandbox_url, every)
+    worker = Worker(store, platform_url, sandbox_url, every, new_llm)
 
     @asynccontextmanager
     async def lifespan(_):
@@ -76,7 +77,12 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
         good = worker.platform == sandbox == "ok"
         return {"status": "ok" if good else "degraded", "platform": worker.platform, "platform_access": "read_only",
                 "sandbox": sandbox, "watcher": "ok" if worker.threads[1].is_alive() else "down", "storage": "files",
-                "llm": "off", "investigating": queued[0] if queued else None, "queued": max(len(queued) - 1, 0)}
+                "llm": llm_state(worker.new_llm(), store), "investigating": queued[0] if queued else None, "queued": max(len(queued) - 1, 0)}
+
+    @api.get("/usage")
+    def usage() -> dict:
+        """What every saved investigation used, added up."""
+        return usage_of([store.read(incident_id) for incident_id in store.ids()])
 
     def check_token(authorization: str = Header("")) -> None:
         """compare_digest takes the same time for every wrong token, so it gives no hints."""
@@ -196,6 +202,17 @@ async def news_stream(news):
                 yield ": still here\n\n"
     finally:
         news.leave(listener)
+
+
+def llm_state(llm: LLMClient, store: Store) -> str:
+    """off, unavailable (a wrong setting, or the last investigation got no answer) or on. It calls no model."""
+    if llm.model is None:
+        return "off" if llm.is_off else "unavailable"
+    for incident_id in store.ids()[:5]:
+        part = (store.read(incident_id) or {}).get("assistant")
+        if part and part["status"] != "off":
+            return "unavailable" if part["status"] == "unavailable" else "on"
+    return "on"
 
 
 def sandbox_state(url: str) -> str:

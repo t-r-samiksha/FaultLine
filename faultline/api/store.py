@@ -147,6 +147,29 @@ def progress_of(steps: list[dict]) -> dict:
             "llm_calls": sum(step["kind"] == "llm_call" for step in steps)}
 
 
+def usage_of(reports: list[dict | None]) -> dict:
+    """Totals from the saved traces, and for each model with each version of our prompts."""
+    reports = [report for report in reports if report]
+    steps = [step for report in reports for step in steps_of(report)]
+    models: dict[tuple, dict] = {}
+    for step in (s for s in steps if s["kind"] == "llm_call"):
+        d = step["detail"]
+        row = models.setdefault((d["provider"], d["model"], d["prompt_version"]), {
+            "provider": d["provider"], "model": d["model"], "prompt_version": d["prompt_version"], "calls": 0,
+            "calls_not_used": 0, "tokens_in": 0, "tokens_out": 0, "seconds": 0, "list_price_usd": 0})
+        row["calls"] += 1
+        row["calls_not_used"] += d["outcome"] != "ok"
+        row["tokens_in"] += step["tokens_in"]
+        row["tokens_out"] += step["tokens_out"]
+        row["seconds"] = round(row["seconds"] + (step["duration_ms"] or 0) / 1000, 1)
+        row["list_price_usd"] = round(row["list_price_usd"] + (d.get("list_price_usd") or 0), 6)
+    return {"incidents": len(reports), "tool_calls": sum(s["kind"] == "tool_call" for s in steps),
+            "replay_runs": sum(s["name"] == "replay_run" for s in steps), "llm_calls": sum(m["calls"] for m in models.values()),
+            "tokens_in": sum(m["tokens_in"] for m in models.values()), "tokens_out": sum(m["tokens_out"] for m in models.values()),
+            "models": list(models.values()),
+            "price_note": "What the tokens would cost on the provider's paid plan. The free plan charges nothing"}
+
+
 def trace_markdown(report: dict) -> str:
     """The trace for a person. The details come from logs and data, so they are shown as plain text."""
     steps = steps_of(report)

@@ -10,6 +10,8 @@ import sys
 import uvicorn
 
 from faultline.api.app import BASE, create_app
+from faultline.env import load_env
+from faultline.llm.client import LLMClient
 
 HOST = "127.0.0.1"      # fixed on purpose: nobody else on the network can reach it
 
@@ -32,10 +34,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="The FAULTLINE API")
     parser.add_argument("--port", type=int, default=8000)
     port = parser.parse_args().port
+    load_env()
     taken, token = take_port(port), os.getenv("MONITOR_TOKEN")
     print(f"FAULTLINE API: http://{HOST}:{port}{BASE}/health   Stop it with Ctrl+C")
     print("Alerts: on" if token else "Alerts: off, because MONITOR_TOKEN is not set. The watcher still works")
-    config = uvicorn.Config(create_app(token=token), log_level="warning", timeout_graceful_shutdown=2)
+    llm = LLMClient.from_env()
+    print(f"LLM: {llm.why_off or llm.settings.model}")
+    config = uvicorn.Config(create_app(token=token, new_llm=LLMClient.from_env), log_level="warning", timeout_graceful_shutdown=2)
     uvicorn.Server(config).run(sockets=[taken])
 
 

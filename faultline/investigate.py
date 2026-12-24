@@ -6,6 +6,7 @@ import sys
 import time
 from pathlib import Path
 
+from faultline.assistant import assist
 from faultline.connectors.base import NotAvailable
 from faultline.connectors.mini_fedex import MiniFedexConnector, PlatformError
 from faultline.engine.checks import read_jobs, run_checks
@@ -17,7 +18,9 @@ from faultline.engine.replay import label_suspects, replay
 from faultline.engine.suspects import list_suspects
 from faultline.engine.trace import TracedConnector
 from faultline.engine.verdict import conclude
+from faultline.env import load_env
 from faultline.formats import DetectionStatus, Investigation, ReplayOutcome
+from faultline.llm.client import LLMClient
 from faultline.sandbox import SANDBOX_URL, Sandbox, SandboxError, pipeline_with
 
 RUNS = Path(__file__).parent.parent / "runs"
@@ -26,12 +29,14 @@ VERDICT_INPUTS = {"ran", "reproduced_live", "still_bad_with_all_undone", "undone
 
 
 def investigate(connector, metric: str, folder: Path = RUNS, sandbox_url: str = SANDBOX_URL,
-                log: EvidenceLog | None = None) -> Investigation:
-    """The API brings its own log, because it needs the incident ID before the investigation starts."""
+                log: EvidenceLog | None = None, llm: LLMClient | None = None) -> Investigation:
+    """The API brings its own log, because it needs the incident ID before the investigation starts.
+
+    Without an LLM client the LLM is off. Use a new client for each investigation, because it holds the limits."""
     log = log or EvidenceLog(folder)
     log.trace.state("detecting")
     try:
-        run_steps(TracedConnector(connector, log.trace), log, metric, sandbox_url)
+        run_steps(TracedConnector(connector, log.trace), log, metric, sandbox_url, llm or LLMClient.off())
     except Exception as error:
         log.trace.state("failed", error=f"{type(error).__name__}: {error}")
         log.save()
@@ -39,7 +44,7 @@ def investigate(connector, metric: str, folder: Path = RUNS, sandbox_url: str = 
     return log.run
 
 
-def run_steps(connector, log, metric: str, sandbox_url: str) -> None:
+def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> None:
     run, results, histories = log.run, {}, {}
     numbers = [detect(connector, log, name) for name in connector.watched_metrics(metric)]
     # Investigate the first number that is wrong. The others must be normal before anything counts as fixed.
@@ -79,6 +84,7 @@ def run_steps(connector, log, metric: str, sandbox_url: str) -> None:
             "results": {r.label: {g.name: g.records for g in r.groups} for r in run.impact.results},
             "not_compared": run.impact.not_compared, "past_days": run.impact.past_summary}, began)
         counted.saved_as += [e.evidence_id for e in run.evidence[saved:] if e.source == "sandbox"]
+        assist(connector, log, llm)         # last, so the LLM cannot change or delay the verdict
         log.trace.state("verdict_ready")
     reject_unknown_ids(run)
     run.complete = True
@@ -212,9 +218,28 @@ def show(run: Investigation) -> None:
             print(f"    Would settle it: {text}")
     if run.impact:
         show_impact(run.impact)
+    if run.assistant:
+        show_assistant(run)
     totals = run.trace.totals
-    print(f"\n  Trace: {len(run.trace.items)} steps, {totals.tool_calls} tool calls, {totals.replay_runs} of them replay runs")
+    print(f"\n  Trace: {len(run.trace.items)} steps, {totals.tool_calls} tool calls, {totals.replay_runs} of them replay runs, "
+          f"{totals.llm_calls} LLM calls with {totals.tokens_in + totals.tokens_out} tokens")
     print()
+
+
+def show_assistant(run: Investigation) -> None:
+    part = run.assistant
+    print(f"\n  AI assistant: suggestions, not proof. {part.status.upper()}{f', {part.reason}' if part.reason else ''}")
+    for lead in part.leads:
+        print(f"    Lead, {lead.status}: {lead.summary.rstrip(".")}. {lead.why}  {lead.suspect_id or ''}  {lead.evidence_ids}")
+    for found in part.instructions_found:
+        print(f"    Ignored an instruction in a note ({found.found_by}): {found.quote}  {found.evidence_ids}")
+    for idea in part.ideas:
+        print(f"    Idea: {idea.text}  {idea.evidence_ids}")
+    for check in part.checks:
+        print(f"    Further check: {check.question}, {check.rows} rows  {check.evidence_ids}")
+    print(f"\n  Report, written by the {'LLM' if run.report.written_by == 'llm' else 'template'}")
+    for sentence in run.report.sentences:
+        print(f"    {sentence.text}  {sentence.evidence_ids}")
 
 
 def show_impact(impact) -> None:
@@ -246,9 +271,10 @@ def show_groups(groups) -> None:
 
 
 def main() -> None:
+    load_env()
     try:
         with MiniFedexConnector() as connector:
-            run = investigate(connector, "on_time_pct")
+            run = investigate(connector, "on_time_pct", llm=LLMClient.from_env())
     except (PlatformError, UnknownEvidence) as error:
         sys.exit(str(error))
     show(run)

@@ -7,7 +7,7 @@ from faultline.formats import Trace, TraceStep
 from faultline.security.masking import mask
 
 # These connector functions only look something up in our own code. They do not read the platform.
-NOT_A_READ = {"metric_step", "watched_metrics", "metric_sql", "record_results_sql", "uses_current_time"}
+NOT_A_READ = {"metric_step", "watched_metrics", "metric_sql", "record_results_sql", "uses_current_time", "release", "last_run"}
 
 
 class Tracer:
@@ -16,17 +16,28 @@ class Tracer:
         self.trace, self.on_step = trace, on_step
         self.waiting: list[tuple[Fact, TraceStep]] = []     # facts that are not saved as evidence yet
 
-    def add(self, kind: str, name: str, detail: dict, began: float | None = None) -> TraceStep:
+    def add(self, kind: str, name: str, detail: dict, began: float | None = None, **more) -> TraceStep:
         """began is a time.monotonic() value. Details are masked, like the evidence."""
         step = TraceStep(step_id=len(self.trace.items) + 1, kind=kind, name=name, detail=mask(short(detail)),
                          duration_ms=None if began is None else round(1000 * (time.monotonic() - began)),
-                         at=datetime.now(timezone.utc))
+                         at=datetime.now(timezone.utc), **more)
         self.trace.items.append(step)
         self.trace.totals.tool_calls += kind == "tool_call"
         self.trace.totals.replay_runs += name == "replay_run"
+        self.trace.totals.llm_calls += kind == "llm_call"
+        self.trace.totals.tokens_in += step.tokens_in
+        self.trace.totals.tokens_out += step.tokens_out
         if self.on_step:
             self.on_step(step)
         return step
+
+    def llm_call(self, call) -> None:
+        """One step for every attempt, also a failed one. Tokens the provider did not report count as 0."""
+        detail = call.model_dump(mode="json", exclude={"task", "duration_ms", "at", "tokens_in", "tokens_out"})
+        if call.tokens_in is None:
+            detail["tokens"] = "not reported"
+        self.add("llm_call", call.task, detail, time.monotonic() - call.duration_ms / 1000,
+                 tokens_in=call.tokens_in or 0, tokens_out=call.tokens_out or 0)
 
     def state(self, status: str, **detail) -> None:
         self.add("state", status, detail)

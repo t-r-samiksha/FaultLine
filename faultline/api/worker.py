@@ -9,6 +9,7 @@ from faultline.connectors.base import PlatformBusy, PlatformUnavailable
 from faultline.connectors.mini_fedex import MiniFedexConnector
 from faultline.engine.evidence import EvidenceLog
 from faultline.investigate import investigate
+from faultline.llm.client import LLMClient
 
 
 class Live:
@@ -91,10 +92,12 @@ def fail(job: Job, reason: str) -> None:
 
 
 class Worker:
-    def __init__(self, store: Store, platform_url: str, sandbox_url: str, every: float = 3):
+    def __init__(self, store: Store, platform_url: str, sandbox_url: str, every: float = 3,
+                 new_llm=LLMClient.off):
+        """new_llm makes one LLM client. Every investigation gets its own, because the client holds its limits."""
         self.store, self.platform_url, self.sandbox_url, self.every = store, platform_url, sandbox_url, every
         self.jobs: list[Job] = []           # the first one is being investigated
-        self.news = News()
+        self.news, self.new_llm = News(), new_llm
         self.platform = "unknown"           # what the watcher saw last: ok, busy or down
         self.changed = threading.Condition()
         self.stopping = threading.Event()
@@ -177,7 +180,10 @@ class Worker:
             if newest is None or newest.key != job.run_key:
                 fail(job, "A newer pipeline run replaced this one before it could be investigated")
             else:
-                investigate(connector, job.metric, sandbox_url=self.sandbox_url, log=job.log)
+                llm = self.new_llm()
+                # Someone waiting for the next verdict matters more than the wording of this report.
+                llm.must_hurry = lambda: len(self.jobs) > 1 or self.stopping.is_set()
+                investigate(connector, job.metric, sandbox_url=self.sandbox_url, log=job.log, llm=llm)
         return True
 
     # --- The watcher ---

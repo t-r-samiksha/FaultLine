@@ -58,6 +58,7 @@ class Suspect(BaseModel):
     replayable: bool
     status: SuspectStatus = SuspectStatus.OPEN
     reason: str | None = None
+    from_note: bool = False         # a team note led to it, after the verdict
     evidence_ids: list[str] = Field(min_length=1)
 
 
@@ -242,6 +243,59 @@ class Impact(BaseModel):
     evidence_ids: list[str] = Field(min_length=1)
 
 
+class Lead(BaseModel):
+    """A change that a team note mentions, as the LLM read it. Our own code decides whether it is confirmed."""
+    summary: str
+    layer: Layer
+    target: str
+    quote: str                  # an exact copy from the note
+    note: str
+    status: Literal["confirmed", "unconfirmed"]     # confirmed: it happened. Not: it is the cause
+    suspect_id: str | None = None
+    why: str
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class FoundOrder(BaseModel):
+    """Text in the notes that tries to give orders. It is reported and never followed."""
+    quote: str
+    evidence_ids: list[str]
+    found_by: Literal["scan", "llm"]
+
+
+class FurtherCheck(BaseModel):
+    """A check from our fixed list that the LLM picked. Our code ran it, and its result is evidence."""
+    check_id: str
+    question: str
+    why: str                    # the LLM's reason, a suggestion only
+    rows: int
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class Assistant(BaseModel):
+    """Everything the LLM added. Suggestions, not proof."""
+    status: Literal["ok", "partly", "unavailable", "off"]
+    reason: str | None = None
+    provider: str | None = None
+    model: str | None = None
+    prompt_version: str | None = None
+    used: bool = False          # at least one answer was accepted
+    notes: str | None = None    # what there was to read
+    leads: list[Lead] = []
+    instructions_found: list[FoundOrder] = []
+    missing_information: list[str] = []
+    ideas: list[Claim] = []
+    checks: list[FurtherCheck] = []
+    waited_seconds: float = 0   # for a free limit. Not part of the LLM time
+    evidence_ids: list[str] = []
+
+
+class WrittenReport(BaseModel):
+    """The verdict in plain words. The verdict itself is in Verdict."""
+    written_by: Literal["llm", "template"]
+    sentences: list[Claim]
+
+
 class TraceStep(BaseModel):
     """One step of the investigation. saved_as is a link, not a citation: only the report cites evidence."""
     step_id: int
@@ -280,5 +334,7 @@ class Investigation(BaseModel):
     checks: list[CheckResult] = []
     verdict: Verdict | None = None      # None when nothing is wrong
     impact: Impact | None = None        # None when nothing is wrong
+    report: WrittenReport | None = None         # None when nothing is wrong
+    assistant: Assistant | None = None          # None when nothing is wrong
     trace: Trace = Field(default_factory=Trace)
     evidence: list[Evidence] = []

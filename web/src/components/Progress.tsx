@@ -3,7 +3,7 @@ import type { Report } from "../types";
 
 // The step names in the trace, and the stage each belongs to.
 const STAGE: Record<string, string> = {
-  jobs: "Locate", locate: "Locate", suspects: "Suspects", replay: "Replay", notes: "Suspects",
+  jobs: "Locate", locate: "Locate", suspects: "Suspects", replay: "Replay", notes: "Verdict",
   checks: "Verdict", next_checks: "Verdict", verdict: "Verdict", impact: "Verdict", report: "Verdict",
 };
 

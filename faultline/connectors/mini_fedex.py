@@ -390,6 +390,11 @@ class MiniFedexConnector:
     def last_run(self) -> LastRun | None:
         return read_last_run(self.conn)
 
+    def release(self) -> None:
+        """End the snapshot and its locks, so the pipeline can run. Later reads each see the newest data."""
+        self.conn.rollback()
+        self.conn.autocommit = True
+
     def __enter__(self):
         return self
 
@@ -640,6 +645,10 @@ WHERE s.promise_date = %s AND {chosen.bad} {group}""", (day, value) if field els
         for row in rows:
             row["clean"] = row["layer"] == "source" and "rule" not in row
         return "\n-- and:\n".join(f.request for f in (batches, types, stations))
+
+    def notes(self, since: datetime, until: datetime) -> Fact:
+        return self._ask("SELECT 'NOTE-' || note_id AS ref, written_at AS at, author, note AS text FROM ops_notes "
+                         "WHERE written_at >= %s AND written_at < %s ORDER BY written_at, note_id", (since, until))
 
     def job_runs(self, since: datetime, until: datetime) -> Fact:
         fact = self._ask(JOB_RUNS, (since, until))

@@ -10,6 +10,8 @@ const WORDS: Record<string, string> = {
   compare_past_days: "Check past days", check_step: "Judge a pipeline step", find_shared_value: "Find a shared value",
   could_alter_data: "Could this change alter the data?", drop_suspect: "Can this change be ruled out?",
   sandbox_matches_live: "Does the sandbox match live?", confirm_causes: "Confirm the causes", decide_verdict: "Choose the verdict",
+  notes: "Read the team notes", extract_changes: "AI: look for changes in the notes", confirm_lead: "Look for that change in the records",
+  suggest_next_check: "AI: pick a further check", further_check: "Run the check it picked", write_report: "AI: explain the verdict",
   measure_impact: "Count the impact", severity: "Set the severity",
 };
 

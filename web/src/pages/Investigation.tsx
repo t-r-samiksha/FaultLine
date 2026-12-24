@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Assistant, Written } from "../components/Assistant";
 import { Activity } from "../components/Activity";
 import { EvidenceDialog, EvidenceLog, OpenEvidence, Tags } from "../components/Evidence";
 import { Impact } from "../components/Impact";
@@ -123,6 +124,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
               <div className="stack"><Proof report={report} /><Impact impact={report.impact} running={running} /></div>
             </div>
             <div className="columns"><Why report={report} /><OtherNumbers report={report} /></div>
+            <div className="columns"><Written report={report} /><Assistant report={report} /></div>
           </>
         ))}
         <Trace trace={report.trace} />

@@ -62,6 +62,19 @@ export interface Detection {
   past_check?: string | null;
 }
 
+/** What the LLM added after the verdict. Suggestions, not proof. */
+export interface Assistant {
+  status: "ok" | "partly" | "unavailable" | "off";
+  reason: string | null;
+  model: string | null;
+  prompt_version: string | null;
+  notes: string | null;
+  leads: { summary: string; quote: string; note: string; status: "confirmed" | "unconfirmed"; suspect_id: string | null; why: string; evidence_ids: string[] }[];
+  instructions_found: { quote: string; evidence_ids: string[]; found_by: "scan" | "llm" }[];
+  ideas: Claim[];
+  checks: { check_id: string; question: string; why: string; rows: number; evidence_ids: string[] }[];
+}
+
 /** A past day that no longer shows the number it was first published with. */
 export interface ChangedDay {
   day: string;
@@ -171,6 +184,8 @@ export interface IncidentRow {
 export interface Report {
   incident_id: string;
   status?: string; // only from the API
+  report?: { written_by: "llm" | "template"; sentences: Claim[] } | null;
+  assistant?: Assistant | null;
   complete: boolean;
   detection: Detection | null;
   watched?: Detection[];

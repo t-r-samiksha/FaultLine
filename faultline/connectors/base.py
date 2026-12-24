@@ -124,6 +124,12 @@ class Connector(Protocol):
     def undo(self, change: dict, days: list[date]) -> tuple[Undo | None, str, Fact | None]:
         """How to undo a change, or None with the reason, and any fact that was needed to decide."""
 
+    def notes(self, since: datetime, until: datetime) -> Fact:
+        """Rows of {ref, at, author, text}, oldest first: what the team wrote down. Leave this out if there are none."""
+
+    def release(self) -> None:
+        """Stop holding the platform's tables, but stay able to read. Leave this out if nothing is held."""
+
     def job_runs(self, since: datetime, until: datetime) -> Fact:
         """Rows of {job, status, started_at, finished_at, error}, oldest first.
 

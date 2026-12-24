@@ -109,6 +109,7 @@ class CallRecord(BaseModel):
     settings: dict[str, Any]
     tokens_in: int | None = None
     tokens_out: int | None = None
+    list_price_usd: float | None = None     # what these tokens cost on the paid plan. The free plan charges nothing
     duration_ms: int
     request_id: str | None = None
     stop_reason: str | None = None

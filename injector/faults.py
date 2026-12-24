@@ -9,7 +9,7 @@ from pathlib import Path
 
 from psycopg import sql
 
-from mini_fedex import generate, pipeline, settings
+from mini_fedex import generate, notes, pipeline, settings
 
 ANSWERS = Path(__file__).parent / "answers"
 
@@ -206,6 +206,14 @@ EXPECTED = {
 }
 
 
+# What somebody wrote about a fault that has no log entry. It is text only: the data and the answer are the same without it.
+NOTES = {
+    "resent_batch": "{place} lost its network this afternoon. They sent today's whole batch again around 21:00, no ticket",
+    "resend_only": "{place} lost its network this afternoon. They sent today's whole batch again around 21:00, no ticket",
+    "new_scan_code": "{place} is trying the new driver app today, it writes {code} when a parcel is handed over. Pilot, so no change request",
+}
+
+
 def inject(conn, name: str, seed: int = 1, known: dict = FAULTS, expected: dict = EXPECTED) -> None:
     """Apply a fault, hide it among harmless changes and save the answer."""
     rng = random.Random(seed)
@@ -221,6 +229,10 @@ def inject(conn, name: str, seed: int = 1, known: dict = FAULTS, expected: dict 
         else:
             at = settings.day_start(settings.TODAY) + timedelta(minutes=rng.randint(-600, 300))
             _log(conn, change_id, *step, at)
+
+    if name in NOTES:
+        code = causes[0].split(" = ")[-1]
+        notes.add(conn, 0, 22, "station desk", NOTES[name].format(place=places[0], code=code))
 
     is_incident = name in expected
     verdict, finding = expected.get(name, (None, None))

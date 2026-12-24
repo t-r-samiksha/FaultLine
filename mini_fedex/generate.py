@@ -3,7 +3,7 @@ import random
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from . import pipeline, publish, settings
+from . import notes, pipeline, publish, settings
 
 STATIONS = [f"S{n:02d}" for n in range(1, 10)]   # S01 to S09
 CHICAGO = ZoneInfo("America/Chicago")
@@ -18,6 +18,7 @@ def generate(conn, seed: int = 1) -> None:
     with conn.cursor() as cur:
         cur.execute(f"TRUNCATE {TABLES} RESTART IDENTITY")
         publish.start_again(conn)
+        notes.start_again(conn)
         pipeline.grant_job_access(conn, TABLES)
         cur.executemany(
             "INSERT INTO stations VALUES (%s, %s, 'America/Chicago')",
@@ -36,6 +37,10 @@ def generate(conn, seed: int = 1) -> None:
                     "SELECT 'stations', station_code, 'timezone', timezone, %s FROM stations UNION ALL "
                     "SELECT 'delivery_promise', station_code || '/' || service, 'promised_time', "
                     "promised_time::text, %s FROM delivery_promise", (start, start))
+        # Two weeks ago somebody replaced the old name of the same timezone, and did not log it. No time changed.
+        cur.execute("UPDATE settings_history SET value = 'US/Central' WHERE key = 'MEM' AND setting = 'timezone'")
+        cur.execute("INSERT INTO settings_history VALUES ('stations', 'MEM', 'timezone', 'America/Chicago', %s)",
+                    (settings.day_start(settings.TODAY) - timedelta(days=14) + timedelta(hours=15),))
 
         shipments, scans = [], []
         for offset in range(settings.HISTORY_DAYS):

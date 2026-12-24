@@ -22,6 +22,8 @@ from faultline.connectors.base import PlatformBusy
 from faultline.connectors.mini_fedex import READER_URL, MiniFedexConnector
 from faultline.engine import evidence, trace
 from faultline.engine.evidence import EvidenceLog
+from faultline.llm.client import LLMClient
+from faultline.llm.formats import CallRecord
 from mini_fedex import settings
 from test_step4 import investigate_and_check, load
 
@@ -217,7 +219,7 @@ def test_no_endpoint_changes_the_platform(merged, quick):
         assert {(path.removeprefix("/api/v1"), method) for path, item in paths.items() for method in item} == {
             ("/health", "get"), ("/signals", "post"), ("/incidents", "get"), ("/incidents/{incident_id}", "get"),
             ("/incidents/{incident_id}/events", "get"), ("/incidents/{incident_id}/trace", "get"),
-            ("/events", "get")}
+            ("/events", "get"), ("/usage", "get")}
         assert api.signal()[0] == 202
         for path in ("/health", "/incidents", f"/incidents/{incident_id}", f"/incidents/{incident_id}/trace"):
             api.get(path)
@@ -536,3 +538,24 @@ def test_the_list_says_when_it_changes_and_has_what_the_page_shows(merged, quick
         wait_for(lambda: len(versions) == 2)
         api.worker.news.changed()
         assert enough.wait(5) and versions == sorted(set(versions))
+
+
+def test_usage_and_llm_state(tmp_path):
+    """Totals come from the saved traces, and the key is never shown."""
+    log, key = EvidenceLog(tmp_path), "gsk_never_show_this_key"
+    for outcome, tokens in (("ok", (1000, 200)), ("the model did not answer in time", (None, None))):
+        log.trace.llm_call(CallRecord(task="write_report", attempt=1, provider="groq", model="openai/gpt-oss-20b", library="x",
+                                      prompt_version="p1", prompt_sha256="0", settings={}, tokens_in=tokens[0], tokens_out=tokens[1],
+                                      list_price_usd=0.0002 if tokens[0] else None, duration_ms=1500, outcome=outcome,
+                                      at=datetime.now(timezone.utc)))
+    log.save()
+    good = {"LLM_PROVIDER": "groq", "LLM_MODEL": "openai/gpt-oss-20b", "LLM_API_KEY": key}
+    with Api(tmp_path, platform_url=NOWHERE) as api:
+        for chosen, state in ((good, "on"), (good | {"LLM_ENABLED": "false"}, "off"), (good | {"LLM_PROVIDER": "nobody"}, "unavailable"), ({}, "off")):
+            api.worker.new_llm = lambda: LLMClient.from_env(chosen)
+            health = api.get("/health")
+            assert health["llm"] == state and key not in json.dumps(health)
+        usage = api.get("/usage")
+    assert (usage["incidents"], usage["llm_calls"], usage["tokens_in"], usage["tokens_out"]) == (1, 2, 1000, 200)
+    model = usage["models"][0]
+    assert (model["model"], model["calls"], model["calls_not_used"], model["seconds"], model["list_price_usd"]) == ("openai/gpt-oss-20b", 2, 1, 3.0, 0.0002)
