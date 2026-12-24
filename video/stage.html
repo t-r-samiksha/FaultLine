@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Stage</title><style>
+/* What the video shows when it is not showing the product: a terminal with real output, a real file, and two cards. */
+body { margin: 0; height: 100vh; background: #17212b; color: #f3f6f8; font: 34px/1.5 "Segoe UI", sans-serif; overflow: hidden; }
+#terminal { font: 27px/1.5 Consolas, monospace; white-space: pre-wrap; padding: 48px 64px; height: 100vh; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+#terminal.top { justify-content: flex-start; }
+#terminal b { color: #ffd968; font-weight: 400; } #terminal .bad { color: #ff9d8a; }
+#file { background: #fbfcfd; color: #17212b; font: 23px/1.5 Consolas, monospace; height: 100vh; overflow: hidden; }
+#file h1 { font: 600 30px "Segoe UI", sans-serif; margin: 0; padding: 20px 48px; background: #17212b; color: #fff; }
+#file div { white-space: pre; padding: 14px 48px; } #file i { color: #8595a3; font-style: normal; display: inline-block; width: 4ch; margin-right: 2ch; text-align: right; }
+#card { height: 100vh; box-sizing: border-box; padding: 90px 160px; display: flex; flex-direction: column; justify-content: center; }
+#card h1 { font-size: 84px; line-height: 1.12; margin: 0 0 40px; letter-spacing: -.02em; } #card p { margin: 0 0 14px; font-size: 40px; }
+#card table { border-collapse: collapse; font-size: 40px; } #card td { padding: 14px 60px 14px 0; border-bottom: 1px solid #4a5a68; } #card td:first-child { font-weight: 600; } #card .small { font-size: 32px; color: #b9c6d0; margin-top: 36px; }
+[hidden] { display: none !important; }
+</style></head><body><div id="terminal" hidden></div><div id="file" hidden></div><div id="card" hidden></div></body></html>
