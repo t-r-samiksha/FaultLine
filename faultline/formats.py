@@ -325,6 +325,7 @@ class Trace(BaseModel):
 class Investigation(BaseModel):
     """One saved run."""
     incident_id: str
+    platform: str | None = None         # the name of its connector
     complete: bool = False
     detection: Detection | None = None
     watched: list[Detection] = []       # the other numbers we checked

@@ -22,7 +22,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown, usage_of
 from faultline.api.worker import Live, Worker
 from faultline.connectors.base import PlatformUnavailable
-from faultline.connectors.mini_fedex import READER_URL, MiniFedexConnector
+from faultline.connectors import MiniFedexConnector
 from faultline.formats import Trace
 from faultline.investigate import RUNS
 from faultline.llm.client import LLMClient
@@ -49,10 +49,12 @@ class Signal(BaseModel):
     source: str = Field(max_length=100)
 
 
-def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str = READER_URL,
-               sandbox_url: str = SANDBOX_URL, every: float = 3, new_llm=LLMClient.off, page: Path | None = None) -> FastAPI:
-    store = Store(folder)
-    worker = Worker(store, platform_url, sandbox_url, every, new_llm)
+def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str | None = None,
+               sandbox_url: str = SANDBOX_URL, every: float = 3, new_llm=LLMClient.off, page: Path | None = None,
+               connector=MiniFedexConnector) -> FastAPI:
+    """connector is the class of the platform to watch. Without a platform_url it uses its own."""
+    store, platform_url = Store(folder), platform_url or connector.default_url
+    worker = Worker(store, platform_url, sandbox_url, every, new_llm, connector)
 
     @asynccontextmanager
     async def lifespan(_):
@@ -77,7 +79,7 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
     def health() -> dict:
         sandbox, queued = sandbox_state(sandbox_url), [job.incident_id for job in list(worker.jobs)]
         good = worker.platform == sandbox == "ok"
-        return {"status": "ok" if good else "degraded", "platform": worker.platform, "platform_access": "read_only",
+        return {"status": "ok" if good else "degraded", "platform": worker.platform, "platform_name": connector.name, "platform_access": "read_only",
                 "sandbox": sandbox, "watcher": "ok" if worker.threads[1].is_alive() else "down", "storage": "files",
                 "llm": llm_state(worker.new_llm(), store), "investigating": queued[0] if queued else None, "queued": max(len(queued) - 1, 0)}
 
@@ -93,12 +95,12 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
 
     @api.post("/signals", status_code=202, dependencies=[Depends(check_token)])
     def signals(signal: Signal) -> dict:
-        if signal.source != MiniFedexConnector.name:
+        if signal.source != connector.name:
             raise ApiError(400, "bad_request", "Unknown source")
-        if signal.metric not in MiniFedexConnector.metrics:
+        if signal.metric not in connector.metrics:
             raise ApiError(400, "bad_request", "Unknown metric")
         try:
-            run = MiniFedexConnector.newest_run(platform_url)
+            run = connector.newest_run(platform_url)
         except PlatformUnavailable:
             run = None
         if run is None or not run.finished:

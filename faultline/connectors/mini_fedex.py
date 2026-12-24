@@ -1,19 +1,14 @@
 """Read Mini FedEx. All SQL and all parcel knowledge lives here, not in the engine."""
-import hashlib
 import os
 import re
-import secrets
-from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from decimal import Decimal
 from typing import Iterator
 
-import psycopg
 from psycopg import sql
 
-from .base import (Check, DomainCheck, Fact, LastRun, NotAvailable, PlatformBusy, PlatformError,
-                   PlatformUnavailable, Undo)
+from .base import Check, DomainCheck, Fact, NotAvailable, PlatformError, Undo
+from .postgres import PostgresConnector, describe_error, plain
 
 READER_URL = os.getenv("PLATFORM_DB_URL",
                        "postgresql://faultline_reader:reader@127.0.0.1:5434/platform")
@@ -157,19 +152,6 @@ JOB_RUNS = """
 SELECT job, status, started_at, finished_at, log_text FROM job_runs
 WHERE started_at >= %s AND started_at < %s ORDER BY run_id"""
 
-# What an error in a job log is about: (kind, pattern that finds the object).
-ERRORS = [("schema", r"column \W?(?:\w+\.)?(\w+)\W? does not exist"),
-          ("schema", r"relation \W?(?:\w+\.)?(\w+)\W? does not exist"),
-          ("denial", r"permission denied for (?:table|view|relation|schema) \W?(\w+)"),
-          ("quota", r"quota exceeded for \W?(\w+)"),
-          ("outage", r"(\w+)\W? is (?:unavailable|unreachable)")]
-
-# The current time would give another answer in the sandbox. age() with one value also uses today.
-CURRENT_TIME = re.compile(
-    r"\b(?:now|clock_timestamp|statement_timestamp|transaction_timestamp|timeofday)\s*\("
-    r"|\b(?:current_date|current_time|current_timestamp|localtime|localtimestamp)\b"
-    r"|'\s*(?:now|today|yesterday|tomorrow)\s*'|\bage\s*\([^,()]*\)", re.IGNORECASE)
-
 # Severity: this many bad parcels of this priority make an incident S1, however small it is.
 PRIORITY, PRIORITY_LIMIT = "healthcare", 10
 
@@ -212,15 +194,6 @@ SELECT DISTINCT ON (job) job, version FROM job_runs ORDER BY job, run_id DESC"""
 NEWEST_RUN = """
 SELECT DISTINCT ON (job) job, run_id, version, status, started_at, finished_at, xmin::text AS written_by
 FROM job_runs ORDER BY job, run_id DESC"""
-ENDED = {"success", "failed", "skipped"}
-
-# Shorter than the second after which the database looks for deadlocks, so we always give way first.
-LOCK_WAIT = "-c lock_timeout=500"
-
-READABLE_TABLES = """
-SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-WHERE n.nspname = 'platform' AND c.relkind = 'r' AND has_table_privilege(c.oid, 'SELECT') ORDER BY 1"""
-
 LOGGED = """
 SELECT c.change_id AS ref, c.layer, c.target, c.summary, c.before_ref, c.after_ref, c.effective_at,
        true AS logged
@@ -284,17 +257,6 @@ NUMBERS = {
 }
 
 
-@contextmanager
-def platform_errors():
-    """Say why the platform could not be read, for callers that will try again."""
-    try:
-        yield
-    except psycopg.errors.LockNotAvailable:
-        raise PlatformBusy("The platform's tables are locked") from None
-    except psycopg.Error as error:
-        raise PlatformUnavailable(f"The platform cannot be read: {error}") from None
-
-
 def shares(table: str, column: str) -> str:
     """SQL for the % of records holding each value. Only called with names from this file."""
     return f"""
@@ -314,136 +276,28 @@ def change_row(ref: str, layer: str, target: str, summary: str, effective_at: st
             "after_ref": after_ref, "effective_at": effective_at, "logged": False, "ran": None}
 
 
-def without_comments(text: str) -> str:
-    """Text inside quotes is matched first, so a quoted '--' does not start a comment."""
-    return re.sub(r"('(?:[^']|'')*')|--[^\n]*|/\*.*?\*/", lambda m: m[1] or " ", text, flags=re.DOTALL)
-
-
 def read_error(log: str | None) -> dict | None:
     """Pick the error out of a job log. The rest of the log is never kept, and never followed."""
     line = next((part for part in (log or "").splitlines() if part.startswith("ERROR")), None)
     if line is None:
         return None
     account = re.search(r"^account=(\w+)", log, re.MULTILINE)
-    error = {"kind": "other", "object": None, "account": account and account[1], "text": line[:300]}
-    for kind, pattern in ERRORS:
-        if match := re.search(pattern, line, re.IGNORECASE):
-            return error | {"kind": kind, "object": match[1]}
-    return error
+    return describe_error(line, account and account[1])
 
 
-def plain(value):
-    """Turn a database value into a JSON value."""
-    if isinstance(value, (list, tuple)):
-        return [plain(item) for item in value]
-    if isinstance(value, Decimal):
-        return round(float(value), 4)
-    return value.isoformat() if isinstance(value, date) else value
-
-
-def read_last_run(conn) -> LastRun | None:
-    rows = conn.execute(NEWEST_RUN).fetchall()
-    if not rows:
-        return None
-    return LastRun(key=hashlib.sha256(repr([[str(value) for value in row] for row in rows]).encode()).hexdigest(),
-                   finished=all(row[3] in ENDED for row in rows))
-
-
-class MiniFedexConnector:
-    name = "mini_fedex"
+class MiniFedexConnector(PostgresConnector):
+    name, schema, default_url, raw_table = "mini_fedex", "platform", READER_URL, "shipments"
+    newest_run_sql, ended = NEWEST_RUN, {"success", "failed", "skipped"}
     priority_limit = PRIORITY_LIMIT
     record_words = {"records": "parcels", "good": "on time", "bad": "late"}
     main_metric, metrics = "on_time_pct", list(METRICS)
     history_tables = HISTORY_TABLES
 
-    def __init__(self, url: str = READER_URL, hold: bool = False):
-        """hold makes a reset wait until we have finished reading. A snapshot alone does not stop one."""
-        self.conn = self._connect(url, LOCK_WAIT if hold else "")
-        try:
-            self._refuse_if_writable()
-            tables = [name for name, in self.conn.execute(READABLE_TABLES)] if hold else []
-            self.conn.rollback()
-            # One read-only snapshot, so every fact comes from the same moment.
-            self.conn.read_only = True
-            self.conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
-            if tables:      # before the snapshot, or a reset could slip in between
-                self.conn.execute(sql.SQL("LOCK TABLE {} IN ACCESS SHARE MODE").format(
-                    sql.SQL(", ").join(map(sql.Identifier, tables))))
-            self.conn.execute("SELECT 1")       # opens the snapshot, so later savepoints stay inside it
-            self._renamed = self._find_old_names()
-        except BaseException:
-            self.conn.close()
-            raise
-        self._salt = secrets.token_hex(16)      # makes the replacement IDs impossible to guess
+    def _opened(self) -> None:
+        self._renamed = self._find_old_names()
 
-    @classmethod
-    def holding(cls, url: str = READER_URL) -> "MiniFedexConnector":
-        with platform_errors():
-            return cls(url, hold=True)
-
-    @classmethod
-    def newest_run(cls, url: str = READER_URL) -> LastRun | None:
-        """One quick look for the watcher. It never waits long, and never blocks the pipeline."""
-        with platform_errors(), cls._connect(url, LOCK_WAIT, tries=1) as conn:
-            return read_last_run(conn)
-
-    def last_run(self) -> LastRun | None:
-        return read_last_run(self.conn)
-
-    def release(self) -> None:
-        """End the snapshot and its locks, so the pipeline can run. Later reads each see the newest data."""
-        self.conn.rollback()
-        self.conn.autocommit = True
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        self.conn.close()
-
-    @staticmethod
-    def _connect(url: str, options: str = "", tries: int = 3):
-        for attempt in range(tries):
-            try:
-                return psycopg.connect(url, connect_timeout=5,
-                                       options=f"-c search_path=platform -c statement_timeout=30000 {options}")
-            except psycopg.OperationalError as error:
-                last = error
-        raise PlatformUnavailable(f"Cannot reach the platform after {tries} tries: {last}")
-
-    def _refuse_if_writable(self) -> None:
-        """Try a write that would change no rows. It must be refused."""
-        try:
-            self.conn.execute("DELETE FROM shipments WHERE false")
-        except psycopg.errors.InsufficientPrivilege:
-            return
-        except psycopg.errors.UndefinedTable:
-            raise PlatformUnavailable("The platform has no data yet.") from None
-        finally:
-            self.conn.rollback()
-        raise PlatformError("This login can write to the platform. FAULTLINE needs a read-only login.")
-
-    def _ask(self, query: str, params: tuple = ()) -> Fact:
-        """Run one query. If a table or column is gone, the answer is empty and the request says why."""
-        query = self._with_old_names(query)
-        request = query.strip()
-        if params:
-            request += f"\n-- parameters: {plain(params)}"
-        try:
-            with self.conn.transaction():       # a savepoint, so one failed query does not end the snapshot
-                cursor = self.conn.execute(query, params)
-                names = [column.name for column in cursor.description]
-                rows = [dict(zip(names, map(plain, row))) for row in cursor]
-        except (psycopg.errors.UndefinedColumn, psycopg.errors.UndefinedTable, psycopg.errors.UndefinedFunction,
-                psycopg.errors.DatatypeMismatch) as error:
-            return Fact(f"{self.name} database", f"{request}\n-- not available: {error.diag.message_primary}", [])
-        return Fact(f"{self.name} database", request, rows)
-
-    def _columns(self, table: str) -> list[tuple[str, str]]:
-        return self.conn.execute(
-            "SELECT attname, format_type(atttypid, atttypmod) FROM pg_attribute "
-            "WHERE attrelid = to_regclass(%s) AND attnum > 0 AND NOT attisdropped ORDER BY attnum",
-            (f"platform.{table}",)).fetchall()
+    def _prepare(self, query: str) -> str:
+        return self._with_old_names(query)
 
     def _find_old_names(self) -> dict[str, dict[str, str]]:
         """{table: {name now: old name}}, from logged schema changes that match the table as it is now."""
@@ -494,18 +348,8 @@ class MiniFedexConnector:
         return self._ask(PUBLISHED.format(published=chosen.published, numbers=chosen.value), (days,))
 
     def lineage(self, all_versions: bool = False) -> Fact:
-        """Read the inputs of each step from its SQL. Only the pairs are kept, not the SQL."""
         newest = "" if all_versions else "DISTINCT ON (model) "
-        query = f"SELECT {newest}model, sql_text FROM deployed_models ORDER BY model, version DESC"
-        models = self.conn.execute(query).fetchall()
-        tables = {row[0] for row in self.conn.execute(
-            "SELECT table_name FROM information_schema.tables WHERE table_schema = 'platform'")}
-        pairs = set()
-        for model, text in models:
-            found = re.findall(r'\b(?:FROM|JOIN)\s+(?:"?\w+"?\.)?"?(\w+)', without_comments(text), re.IGNORECASE)
-            pairs |= {(name, model) for name in found if name in tables and name != model}
-        return Fact(f"{self.name} deployed SQL", query + "\n-- then: table names after FROM and JOIN",
-                    [list(pair) for pair in sorted(pairs)])
+        return self._lineage(f"SELECT {newest}model, sql_text FROM deployed_models ORDER BY model, version DESC")
 
     def components(self) -> Fact:
         return self._ask("SELECT name, can_alter FROM components ORDER BY name")
@@ -671,9 +515,6 @@ WHERE s.promise_date = %s AND {chosen.bad} {group}""", (day, value) if field els
         return fact, [DomainCheck(kind, 2 * counts[column] > late if late else None,
                                   f"{counts[column]} of {late} late parcels {says}", finding)
                       for column, (kind, says, finding) in JOURNEY_CHECKS.items()]
-
-    def uses_current_time(self, code: str) -> bool:
-        return bool(CURRENT_TIME.search(without_comments(code)))
 
     def undo(self, change: dict, days: list[date]) -> tuple[Undo | None, str, Fact | None]:
         if change["layer"] == "code":

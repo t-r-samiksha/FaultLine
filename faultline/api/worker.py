@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from faultline.api.store import Store, signal_key, status_of
 from faultline.connectors.base import PlatformBusy, PlatformUnavailable
-from faultline.connectors.mini_fedex import MiniFedexConnector
+from faultline.connectors import MiniFedexConnector
 from faultline.engine.evidence import EvidenceLog
 from faultline.investigate import investigate
 from faultline.llm.client import LLMClient
@@ -93,11 +93,11 @@ def fail(job: Job, reason: str) -> None:
 
 class Worker:
     def __init__(self, store: Store, platform_url: str, sandbox_url: str, every: float = 3,
-                 new_llm=LLMClient.off):
+                 new_llm=LLMClient.off, connector=MiniFedexConnector):
         """new_llm makes one LLM client. Every investigation gets its own, because the client holds its limits."""
         self.store, self.platform_url, self.sandbox_url, self.every = store, platform_url, sandbox_url, every
         self.jobs: list[Job] = []           # the first one is being investigated
-        self.news, self.new_llm = News(), new_llm
+        self.news, self.new_llm, self.connector = News(), new_llm, connector
         self.platform = "unknown"           # what the watcher saw last: ok, busy or down
         self.changed = threading.Condition()
         self.stopping = threading.Event()
@@ -170,7 +170,7 @@ class Worker:
     def run_job(self, job: Job) -> bool:
         """False when the platform cannot be read yet."""
         try:
-            connector = MiniFedexConnector.holding(self.platform_url)
+            connector = self.connector.holding(self.platform_url)
         except PlatformUnavailable:
             job.live.waiting_for = "waiting_for_platform"
             return False
@@ -193,11 +193,11 @@ class Worker:
         previous = None
         while not self.stopping.is_set():
             try:
-                run = MiniFedexConnector.newest_run(self.platform_url)
+                run = self.connector.newest_run(self.platform_url)
                 self.platform = "ok"
                 if run and run.finished and run.key == previous:        # seen twice, so it is not still growing
                     if run.key not in self.store.state["runs"]:
-                        self.request(run.key, MiniFedexConnector.main_metric)
+                        self.request(run.key, self.connector.main_metric)
                 previous = run.key if run else None
             except PlatformBusy:
                 self.platform = "busy"

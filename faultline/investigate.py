@@ -1,14 +1,15 @@
 """Check the latest number. If it looks wrong, find where it goes wrong which changes caused it, and how sure we are.
 
-python -m faultline.investigate
+python -m faultline.investigate [--platform demo_courier]
 """
+import argparse
 import sys
 import time
 from pathlib import Path
 
 from faultline.assistant import assist
-from faultline.connectors.base import NotAvailable
-from faultline.connectors.mini_fedex import MiniFedexConnector, PlatformError
+from faultline.connectors import CONNECTORS
+from faultline.connectors.base import NotAvailable, PlatformError
 from faultline.engine.checks import read_jobs, run_checks
 from faultline.engine.detect import detect, same_weekdays, severity
 from faultline.engine.evidence import EvidenceLog, UnknownEvidence, reject_unknown_ids
@@ -34,6 +35,7 @@ def investigate(connector, metric: str, folder: Path = RUNS, sandbox_url: str = 
 
     Without an LLM client the LLM is off. Use a new client for each investigation, because it holds the limits."""
     log = log or EvidenceLog(folder)
+    log.run.platform = connector.name
     log.trace.state("detecting")
     try:
         run_steps(TracedConnector(connector, log.trace), log, metric, sandbox_url, llm or LLMClient.off())
@@ -271,10 +273,13 @@ def show_groups(groups) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Investigate the newest number of a platform")
+    parser.add_argument("--platform", choices=list(CONNECTORS), default="mini_fedex")
+    chosen = CONNECTORS[parser.parse_args().platform]
     load_env()
     try:
-        with MiniFedexConnector() as connector:
-            run = investigate(connector, "on_time_pct", llm=LLMClient.from_env())
+        with chosen() as connector:
+            run = investigate(connector, chosen.main_metric, llm=LLMClient.from_env())
     except (PlatformError, UnknownEvidence) as error:
         sys.exit(str(error))
     show(run)
