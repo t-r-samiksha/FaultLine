@@ -104,7 +104,13 @@ python manage_demo_courier.py break double_tap
 python -m faultline.investigate --platform demo_courier
 ```
 
-This needs the [development setup](#develop).
+This needs the [development setup](#develop). Demo Courier also has its own small website, which shows the drop as its customers and staff would see it:
+
+```
+python -m demo_courier_site
+```
+
+Then open <http://127.0.0.1:8020/ops> and <http://127.0.0.1:8020/track>.
 
 It must be a platform whose steps are SQL that PostgreSQL can run, and which keeps the earlier versions of its SQL and settings. Without those, nothing can be undone.
 

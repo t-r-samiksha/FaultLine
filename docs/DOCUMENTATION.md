@@ -431,6 +431,7 @@ FaultLine/
 │   ├── faults.py
 │   └── answers/                # true causes, used only for scoring. Not in Git
 ├── demo_courier/               # a second invented company, on its own database
+├── demo_courier_site/          # its website: /track and /ops, with its own read-only login
 ├── faultline/
 │   ├── investigate.py          # one investigation from start to end
 │   ├── assistant.py            # what the LLM may do, after the verdict

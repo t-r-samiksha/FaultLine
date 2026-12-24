@@ -24,6 +24,7 @@ If the code and the design disagree, stop and ask. Do not quietly change either 
 
 - `mini_fedex/`: the platform we break. Synthetic data, SQL pipeline, database.
 - `demo_courier/`: a second platform, on its own database (port 5436). Control it with `manage_demo_courier.py`.
+- `demo_courier_site/`: its website, `python -m demo_courier_site` (port 8020). Not part of FAULTLINE.
 - `injector/`: breaks the platform and saves the true answer.
 - `faultline/`: the investigator. New work goes here.
 - `tests/`: checks for each step.
