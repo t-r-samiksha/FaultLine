@@ -1,0 +1,1738 @@
+{
+ "incident": "mini_fedex-wrong_timezone",
+ "seed": 1,
+ "verdict": {
+  "verdict": "PROVEN",
+  "finding": null,
+  "cause_ids": [
+   "SUS-07"
+  ],
+  "causal_chain": [
+   {
+    "text": "on_time_pct was 92.1 on 2027-01-12; normal is 96.8. Jobs: no job failed",
+    "evidence_ids": [
+     "EV-0001",
+     "EV-0002",
+     "EV-0005"
+    ]
+   },
+   {
+    "text": "It goes wrong at int_journey. average local delivery time, minutes after midnight: 611.9, normally 605.2",
+    "evidence_ids": [
+     "EV-0011",
+     "EV-0012",
+     "EV-0013"
+    ]
+   },
+   {
+    "text": "92 of 222 records with station_code = S09 are bad",
+    "evidence_ids": [
+     "EV-0020"
+    ]
+   },
+   {
+    "text": "SUS-07: Timezone of station S09 updated",
+    "evidence_ids": [
+     "EV-0023"
+    ]
+   },
+   {
+    "text": "The number breaks with this change, and undoing it fixes the number",
+    "evidence_ids": [
+     "EV-0026",
+     "EV-0027"
+    ]
+   }
+  ],
+  "missing": [],
+  "would_settle": []
+ },
+ "suspects": [
+  {
+   "suspect_id": "SUS-01",
+   "change_ref": "CHG-682",
+   "summary": "Worker memory raised from 2 GB to 4 GB",
+   "layer": "infra",
+   "target": "pipeline runner",
+   "effective_at": "2027-01-11T16:00:00Z",
+   "before_ref": null,
+   "after_ref": null,
+   "feeds_metric": null,
+   "could_alter": false,
+   "could_alter_reason": "pipeline runner cannot alter the source data",
+   "would_settle": null,
+   "undo": null,
+   "replayable": false,
+   "status": "cleared",
+   "reason": "Not tested; the problem appears without it",
+   "from_note": false,
+   "evidence_ids": [
+    "EV-0023",
+    "EV-0022",
+    "EV-0026",
+    "EV-0027"
+   ]
+  },
+  {
+   "suspect_id": "SUS-02",
+   "change_ref": "CHG-882",
+   "summary": "Service account key rotated",
+   "layer": "permission",
+   "target": "reporting account",
+   "effective_at": "2027-01-11T21:40:00Z",
+   "before_ref": null,
+   "after_ref": null,
+   "feeds_metric": null,
+   "could_alter": false,
+   "could_alter_reason": "reporting account cannot alter the source data",
+   "would_settle": null,
+   "undo": null,
+   "replayable": false,
+   "status": "cleared",
+   "reason": "Not tested; the problem appears without it",
+   "from_note": false,
+   "evidence_ids": [
+    "EV-0023",
+    "EV-0022",
+    "EV-0026",
+    "EV-0027"
+   ]
+  },
+  {
+   "suspect_id": "SUS-03",
+   "change_ref": "CHG-164",
+   "summary": "Nightly backup moved to 03:00",
+   "layer": "infra",
+   "target": "backup job",
+   "effective_at": "2027-01-11T22:03:00Z",
+   "before_ref": null,
+   "after_ref": null,
+   "feeds_metric": null,
+   "could_alter": false,
+   "could_alter_reason": "backup job cannot alter the source data",
+   "would_settle": null,
+   "undo": null,
+   "replayable": false,
+   "status": "cleared",
+   "reason": "Not tested; the problem appears without it",
+   "from_note": false,
+   "evidence_ids": [
+    "EV-0023",
+    "EV-0022",
+    "EV-0026",
+    "EV-0027"
+   ]
+  },
+  {
+   "suspect_id": "SUS-04",
+   "change_ref": "CHG-967",
+   "summary": "On-time chart label renamed",
+   "layer": "code",
+   "target": "dashboard",
+   "effective_at": "2027-01-11T22:27:00Z",
+   "before_ref": null,
+   "after_ref": null,
+   "feeds_metric": false,
+   "could_alter": false,
+   "could_alter_reason": "dashboard cannot alter the source data",
+   "would_settle": null,
+   "undo": null,
+   "replayable": false,
+   "status": "dropped",
+   "reason": "Nothing that feeds the number uses this",
+   "from_note": false,
+   "evidence_ids": [
+    "EV-0023",
+    "EV-0022"
+   ]
+  },
+  {
+   "suspect_id": "SUS-05",
+   "change_ref": "CHG-361",
+   "summary": "Alert email address updated",
+   "layer": "config",
+   "target": "alerting",
+   "effective_at": "2027-01-12T01:07:00Z",
+   "before_ref": null,
+   "after_ref": null,
+   "feeds_metric": null,
+   "could_alter": false,
+   "could_alter_reason": "alerting cannot alter the source data",
+   "would_settle": null,
+   "undo": null,
+   "replayable": false,
+   "status": "cleared",
+   "reason": "Not tested; the problem appears without it",
+   "from_note": false,
+   "evidence_ids": [
+    "EV-0023",
+    "EV-0022",
+    "EV-0026",
+    "EV-0027"
+   ]
+  },
+  {
+   "suspect_id": "SUS-06",
+   "change_ref": "CHG-921",
+   "summary": "Retry limit changed from 2 to 3",
+   "layer": "config",
+   "target": "pipeline runner",
+   "effective_at": "2027-01-12T02:59:00Z",
+   "before_ref": null,
+   "after_ref": null,
+   "feeds_metric": null,
+   "could_alter": false,
+   "could_alter_reason": "pipeline runner cannot alter the source data",
+   "would_settle": null,
+   "undo": null,
+   "replayable": false,
+   "status": "cleared",
+   "reason": "Not tested; the problem appears without it",
+   "from_note": false,
+   "evidence_ids": [
+    "EV-0023",
+    "EV-0022",
+    "EV-0026",
+    "EV-0027"
+   ]
+  },
+  {
+   "suspect_id": "SUS-07",
+   "change_ref": "CHG-237",
+   "summary": "Timezone of station S09 updated",
+   "layer": "config",
+   "target": "stations.S09.timezone",
+   "effective_at": "2027-01-12T05:00:00Z",
+   "before_ref": "America/Chicago",
+   "after_ref": "America/New_York",
+   "feeds_metric": true,
+   "could_alter": true,
+   "could_alter_reason": "stations feeds the number",
+   "would_settle": "What stations.S09.timezone was before the change",
+   "undo": "Use America/Chicago instead of America/New_York",
+   "replayable": true,
+   "status": "cause",
+   "reason": "The number breaks with it and is fixed without it",
+   "from_note": false,
+   "evidence_ids": [
+    "EV-0023",
+    "EV-0022",
+    "EV-0026",
+    "EV-0027"
+   ]
+  },
+  {
+   "suspect_id": "SUS-08",
+   "change_ref": "unlogged stations.MEM.timezone",
+   "summary": "stations.MEM.timezone was changed but is not in the change log",
+   "layer": "config",
+   "target": "stations.MEM.timezone",
+   "effective_at": "2026-12-29T15:00:00Z",
+   "before_ref": "US/Central",
+   "after_ref": "America/Chicago",
+   "feeds_metric": null,
+   "could_alter": null,
+   "could_alter_reason": null,
+   "would_settle": null,
+   "undo": null,
+   "replayable": false,
+   "status": "open",
+   "reason": "A team note led to it after the verdict. It is older than the changes we test, so it was not tested and did not affect the verdict",
+   "from_note": true,
+   "evidence_ids": [
+    "EV-0031"
+   ]
+  }
+ ],
+ "trace": {
+  "items": [
+   {
+    "step_id": 1,
+    "kind": "state",
+    "name": "detecting",
+    "detail": {},
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:23.645296Z"
+   },
+   {
+    "step_id": 2,
+    "kind": "tool_call",
+    "name": "metric_history",
+    "detail": {
+     "arguments": [
+      "on_time_pct",
+      57
+     ],
+     "rows": 57
+    },
+    "saved_as": [
+     "EV-0001"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 130,
+    "at": "2026-12-24T21:06:23.775284Z"
+   },
+   {
+    "step_id": 3,
+    "kind": "tool_call",
+    "name": "published_history",
+    "detail": {
+     "arguments": [
+      "on_time_pct",
+      57
+     ],
+     "rows": 57
+    },
+    "saved_as": [
+     "EV-0002"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 7,
+    "at": "2026-12-24T21:06:23.784669Z"
+   },
+   {
+    "step_id": 4,
+    "kind": "rule",
+    "name": "compare_past_days",
+    "detail": {
+     "metric": "on_time_pct",
+     "limit": 0.1,
+     "days": 56,
+     "result": "0 of 56 past days have another number than when they were first published"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:23.787120Z"
+   },
+   {
+    "step_id": 5,
+    "kind": "rule",
+    "name": "compare_with_past",
+    "detail": {
+     "metric": "on_time_pct",
+     "day": "2027-01-12",
+     "actual": 92.1,
+     "expected": 96.8,
+     "change": -4.7,
+     "score": 9.4,
+     "limits": {
+      "score": 4,
+      "change": 2.0
+     },
+     "result": "incident",
+     "past": "as first published"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:23.787326Z"
+   },
+   {
+    "step_id": 6,
+    "kind": "tool_call",
+    "name": "metric_history",
+    "detail": {
+     "arguments": [
+      "parcels_counted_pct",
+      57
+     ],
+     "rows": 57
+    },
+    "saved_as": [
+     "EV-0003"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 87,
+    "at": "2026-12-24T21:06:23.874484Z"
+   },
+   {
+    "step_id": 7,
+    "kind": "tool_call",
+    "name": "published_history",
+    "detail": {
+     "arguments": [
+      "parcels_counted_pct",
+      57
+     ],
+     "rows": 57
+    },
+    "saved_as": [
+     "EV-0004"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 74,
+    "at": "2026-12-24T21:06:23.951399Z"
+   },
+   {
+    "step_id": 8,
+    "kind": "rule",
+    "name": "compare_past_days",
+    "detail": {
+     "metric": "parcels_counted_pct",
+     "limit": 0.1,
+     "days": 56,
+     "result": "0 of 56 past days have another number than when they were first published"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:23.954283Z"
+   },
+   {
+    "step_id": 9,
+    "kind": "rule",
+    "name": "compare_with_past",
+    "detail": {
+     "metric": "parcels_counted_pct",
+     "day": "2027-01-12",
+     "actual": 100.0,
+     "expected": 100.0,
+     "change": 0.0,
+     "score": 0.0,
+     "limits": {
+      "score": 4,
+      "change": 2.0
+     },
+     "result": "normal",
+     "past": "as first published"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:23.954514Z"
+   },
+   {
+    "step_id": 10,
+    "kind": "state",
+    "name": "investigating",
+    "detail": {
+     "step": "jobs"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:23.954660Z"
+   },
+   {
+    "step_id": 11,
+    "kind": "tool_call",
+    "name": "job_runs",
+    "detail": {
+     "arguments": [
+      "2027-01-11T00:00:00+00:00",
+      "2027-01-14T00:00:00+00:00"
+     ],
+     "rows": 8
+    },
+    "saved_as": [
+     "EV-0005"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 6,
+    "at": "2026-12-24T21:06:23.960613Z"
+   },
+   {
+    "step_id": 12,
+    "kind": "state",
+    "name": "investigating",
+    "detail": {
+     "step": "locate"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:23.964284Z"
+   },
+   {
+    "step_id": 13,
+    "kind": "tool_call",
+    "name": "lineage",
+    "detail": {
+     "arguments": [],
+     "rows": 10
+    },
+    "saved_as": [
+     "EV-0006"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 10,
+    "at": "2026-12-24T21:06:23.974318Z"
+   },
+   {
+    "step_id": 14,
+    "kind": "tool_call",
+    "name": "step_checks",
+    "detail": {
+     "arguments": [
+      "stg_scans",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ],
+     "rows": 135
+    },
+    "saved_as": [
+     "EV-0007",
+     "EV-0008",
+     "EV-0009",
+     "EV-0010"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 361,
+    "at": "2026-12-24T21:06:24.337354Z"
+   },
+   {
+    "step_id": 15,
+    "kind": "rule",
+    "name": "check_step",
+    "detail": {
+     "step": "stg_scans",
+     "ok": true,
+     "finding": null
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:24.356513Z"
+   },
+   {
+    "step_id": 16,
+    "kind": "tool_call",
+    "name": "step_checks",
+    "detail": {
+     "arguments": [
+      "int_journey",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ],
+     "rows": 194
+    },
+    "saved_as": [
+     "EV-0011",
+     "EV-0012",
+     "EV-0013"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 149,
+    "at": "2026-12-24T21:06:24.505401Z"
+   },
+   {
+    "step_id": 17,
+    "kind": "rule",
+    "name": "check_step",
+    "detail": {
+     "step": "int_journey",
+     "ok": false,
+     "finding": "average local delivery time, minutes after midnight: 611.9, normally 605.2"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:24.527104Z"
+   },
+   {
+    "step_id": 18,
+    "kind": "tool_call",
+    "name": "step_checks",
+    "detail": {
+     "arguments": [
+      "fct_on_time",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ],
+     "rows": 220
+    },
+    "saved_as": [
+     "EV-0014",
+     "EV-0015",
+     "EV-0016",
+     "EV-0017"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 220,
+    "at": "2026-12-24T21:06:24.746827Z"
+   },
+   {
+    "step_id": 19,
+    "kind": "rule",
+    "name": "check_step",
+    "detail": {
+     "step": "fct_on_time",
+     "ok": false,
+     "finding": "on-time %: 92.0, normally 96.8"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:24.771752Z"
+   },
+   {
+    "step_id": 20,
+    "kind": "tool_call",
+    "name": "step_checks",
+    "detail": {
+     "arguments": [
+      "on_time_daily",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ],
+     "rows": 33
+    },
+    "saved_as": [
+     "EV-0018",
+     "EV-0019"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 58,
+    "at": "2026-12-24T21:06:24.829792Z"
+   },
+   {
+    "step_id": 21,
+    "kind": "rule",
+    "name": "check_step",
+    "detail": {
+     "step": "on_time_daily",
+     "ok": false,
+     "finding": "on-time %: 92.1, normally 96.8"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:24.838764Z"
+   },
+   {
+    "step_id": 22,
+    "kind": "tool_call",
+    "name": "affected_groups",
+    "detail": {
+     "arguments": [
+      "on_time_pct",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ],
+     "rows": 126
+    },
+    "saved_as": [
+     "EV-0020"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 116,
+    "at": "2026-12-24T21:06:24.954786Z"
+   },
+   {
+    "step_id": 23,
+    "kind": "rule",
+    "name": "find_shared_value",
+    "detail": {
+     "result": [
+      "station_code = S09"
+     ]
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:24.963019Z"
+   },
+   {
+    "step_id": 24,
+    "kind": "rule",
+    "name": "severity",
+    "detail": {
+     "affected_pct": 4.7,
+     "priority_bad": 4,
+     "priority_limit": 10,
+     "result": "S3"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:24.963123Z"
+   },
+   {
+    "step_id": 25,
+    "kind": "state",
+    "name": "investigating",
+    "detail": {
+     "step": "suspects"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:24.963176Z"
+   },
+   {
+    "step_id": 26,
+    "kind": "tool_call",
+    "name": "lineage",
+    "detail": {
+     "arguments": [
+      true
+     ],
+     "rows": 10
+    },
+    "saved_as": [
+     "EV-0021"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 5,
+    "at": "2026-12-24T21:06:24.967903Z"
+   },
+   {
+    "step_id": 27,
+    "kind": "tool_call",
+    "name": "components",
+    "detail": {
+     "arguments": [],
+     "rows": 6
+    },
+    "saved_as": [
+     "EV-0022"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 5,
+    "at": "2026-12-24T21:06:24.975411Z"
+   },
+   {
+    "step_id": 28,
+    "kind": "tool_call",
+    "name": "changes",
+    "detail": {
+     "arguments": [
+      "2027-01-05T00:00:00+00:00",
+      "2027-01-14T00:00:00+00:00"
+     ],
+     "rows": 7
+    },
+    "saved_as": [
+     "EV-0023"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 1588,
+    "at": "2026-12-24T21:06:26.566916Z"
+   },
+   {
+    "step_id": 29,
+    "kind": "tool_call",
+    "name": "first_bad_at",
+    "detail": {
+     "arguments": [
+      "on_time_pct",
+      "2027-01-12",
+      "station_code",
+      "S09"
+     ],
+     "rows": 1
+    },
+    "saved_as": [
+     "EV-0024"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 59,
+    "at": "2026-12-24T21:06:26.631583Z"
+   },
+   {
+    "step_id": 30,
+    "kind": "rule",
+    "name": "could_alter_data",
+    "detail": {
+     "suspect_id": "SUS-01",
+     "result": false,
+     "reason": "pipeline runner cannot alter the source data"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:26.642121Z"
+   },
+   {
+    "step_id": 31,
+    "kind": "rule",
+    "name": "drop_suspect",
+    "detail": {
+     "suspect_id": "SUS-01",
+     "result": false,
+     "reason": null
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:26.642186Z"
+   },
+   {
+    "step_id": 32,
+    "kind": "tool_call",
+    "name": "undo",
+    "detail": {
+     "arguments": [
+      "CHG-682",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ]
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 0,
+    "at": "2026-12-24T21:06:26.642395Z"
+   },
+   {
+    "step_id": 33,
+    "kind": "rule",
+    "name": "could_alter_data",
+    "detail": {
+     "suspect_id": "SUS-02",
+     "result": false,
+     "reason": "reporting account cannot alter the source data"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:26.642541Z"
+   },
+   {
+    "step_id": 34,
+    "kind": "rule",
+    "name": "drop_suspect",
+    "detail": {
+     "suspect_id": "SUS-02",
+     "result": false,
+     "reason": null
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:26.642584Z"
+   },
+   {
+    "step_id": 35,
+    "kind": "tool_call",
+    "name": "undo",
+    "detail": {
+     "arguments": [
+      "CHG-882",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ]
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 0,
+    "at": "2026-12-24T21:06:26.642767Z"
+   },
+   {
+    "step_id": 36,
+    "kind": "rule",
+    "name": "could_alter_data",
+    "detail": {
+     "suspect_id": "SUS-03",
+     "result": false,
+     "reason": "backup job cannot alter the source data"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:26.642870Z"
+   },
+   {
+    "step_id": 37,
+    "kind": "rule",
+    "name": "drop_suspect",
+    "detail": {
+     "suspect_id": "SUS-03",
+     "result": false,
+     "reason": null
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:26.642908Z"
+   },
+   {
+    "step_id": 38,
+    "kind": "tool_call",
+    "name": "undo",
+    "detail": {
+     "arguments": [
+      "CHG-164",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ]
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 0,
+    "at": "2026-12-24T21:06:26.643086Z"
+   },
+   {
+    "step_id": 39,
+    "kind": "rule",
+    "name": "could_alter_data",
+    "detail": {
+     "suspect_id": "SUS-04",
+     "result": false,
+     "reason": "dashboard cannot alter the source data"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:26.643185Z"
+   },
+   {
+    "step_id": 40,
+    "kind": "rule",
+    "name": "drop_suspect",
+    "detail": {
+     "suspect_id": "SUS-04",
+     "result": true,
+     "reason": "Nothing that feeds the number uses this"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:26.643243Z"
+   },
+   {
+    "step_id": 41,
+    "kind": "rule",
+    "name": "could_alter_data",
+    "detail": {
+     "suspect_id": "SUS-05",
+     "result": false,
+     "reason": "alerting cannot alter the source data"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:26.643315Z"
+   },
+   {
+    "step_id": 42,
+    "kind": "rule",
+    "name": "drop_suspect",
+    "detail": {
+     "suspect_id": "SUS-05",
+     "result": false,
+     "reason": null
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:26.643344Z"
+   },
+   {
+    "step_id": 43,
+    "kind": "tool_call",
+    "name": "undo",
+    "detail": {
+     "arguments": [
+      "CHG-361",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ]
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 0,
+    "at": "2026-12-24T21:06:26.643600Z"
+   },
+   {
+    "step_id": 44,
+    "kind": "rule",
+    "name": "could_alter_data",
+    "detail": {
+     "suspect_id": "SUS-06",
+     "result": false,
+     "reason": "pipeline runner cannot alter the source data"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:26.643747Z"
+   },
+   {
+    "step_id": 45,
+    "kind": "rule",
+    "name": "drop_suspect",
+    "detail": {
+     "suspect_id": "SUS-06",
+     "result": false,
+     "reason": null
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:26.643786Z"
+   },
+   {
+    "step_id": 46,
+    "kind": "tool_call",
+    "name": "undo",
+    "detail": {
+     "arguments": [
+      "CHG-921",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ]
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 0,
+    "at": "2026-12-24T21:06:26.643940Z"
+   },
+   {
+    "step_id": 47,
+    "kind": "rule",
+    "name": "could_alter_data",
+    "detail": {
+     "suspect_id": "SUS-07",
+     "result": true,
+     "reason": "stations feeds the number"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:26.644023Z"
+   },
+   {
+    "step_id": 48,
+    "kind": "rule",
+    "name": "drop_suspect",
+    "detail": {
+     "suspect_id": "SUS-07",
+     "result": false,
+     "reason": null
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:26.644052Z"
+   },
+   {
+    "step_id": 49,
+    "kind": "tool_call",
+    "name": "undo",
+    "detail": {
+     "arguments": [
+      "CHG-237",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ]
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 0,
+    "at": "2026-12-24T21:06:26.644200Z"
+   },
+   {
+    "step_id": 50,
+    "kind": "tool_call",
+    "name": "code_that_ran",
+    "detail": {
+     "arguments": []
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 2,
+    "at": "2026-12-24T21:06:26.646300Z"
+   },
+   {
+    "step_id": 51,
+    "kind": "state",
+    "name": "investigating",
+    "detail": {
+     "step": "replay"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:26.646869Z"
+   },
+   {
+    "step_id": 52,
+    "kind": "tool_call",
+    "name": "copy_table",
+    "detail": {
+     "arguments": [
+      "delivery_promise",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ]
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 2,
+    "at": "2026-12-24T21:06:26.669507Z"
+   },
+   {
+    "step_id": 53,
+    "kind": "tool_call",
+    "name": "copy_table",
+    "detail": {
+     "arguments": [
+      "raw_scans",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ]
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 7,
+    "at": "2026-12-24T21:06:26.687696Z"
+   },
+   {
+    "step_id": 54,
+    "kind": "tool_call",
+    "name": "copy_table",
+    "detail": {
+     "arguments": [
+      "settings_history",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ]
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 2,
+    "at": "2026-12-24T21:06:27.432661Z"
+   },
+   {
+    "step_id": 55,
+    "kind": "tool_call",
+    "name": "copy_table",
+    "detail": {
+     "arguments": [
+      "shipments",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ]
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 5,
+    "at": "2026-12-24T21:06:27.446620Z"
+   },
+   {
+    "step_id": 56,
+    "kind": "tool_call",
+    "name": "copy_table",
+    "detail": {
+     "arguments": [
+      "station_alias",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ]
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 2,
+    "at": "2026-12-24T21:06:27.675318Z"
+   },
+   {
+    "step_id": 57,
+    "kind": "tool_call",
+    "name": "copy_table",
+    "detail": {
+     "arguments": [
+      "stations",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ]
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 1,
+    "at": "2026-12-24T21:06:27.684618Z"
+   },
+   {
+    "step_id": 58,
+    "kind": "tool_call",
+    "name": "sandbox_load",
+    "detail": {
+     "tables": [
+      {
+       "table": "delivery_promise",
+       "rows": 8
+      },
+      {
+       "table": "raw_scans",
+       "rows": 54000
+      },
+      {
+       "table": "settings_history",
+       "rows": 21
+      },
+      {
+       "table": "shipments",
+       "rows": 18000
+      },
+      {
+       "table": "station_alias",
+       "rows": 0
+      },
+      {
+       "table": "stations",
+       "rows": 11
+      }
+     ]
+    },
+    "saved_as": [
+     "EV-0025"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 1031,
+    "at": "2026-12-24T21:06:27.698243Z"
+   },
+   {
+    "step_id": 59,
+    "kind": "tool_call",
+    "name": "replay_run",
+    "detail": {
+     "run_id": "RUN-01",
+     "purpose": "All replayable changes on",
+     "changes_on": [
+      "SUS-07"
+     ],
+     "value": 92.1,
+     "is_bad": true,
+     "error": null
+    },
+    "saved_as": [
+     "EV-0026"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 1813,
+    "at": "2026-12-24T21:06:29.511700Z"
+   },
+   {
+    "step_id": 60,
+    "kind": "rule",
+    "name": "sandbox_matches_live",
+    "detail": {
+     "run_id": "RUN-01",
+     "sandbox": 92.1,
+     "live": 92.1,
+     "max_gap": 0.5,
+     "result": true
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:29.511807Z"
+   },
+   {
+    "step_id": 61,
+    "kind": "tool_call",
+    "name": "replay_run",
+    "detail": {
+     "run_id": "RUN-02",
+     "purpose": "All replayable changes undone",
+     "changes_on": [],
+     "value": 96.4,
+     "is_bad": false,
+     "error": null
+    },
+    "saved_as": [
+     "EV-0027"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 2147,
+    "at": "2026-12-24T21:06:31.659030Z"
+   },
+   {
+    "step_id": 62,
+    "kind": "rule",
+    "name": "confirm_causes",
+    "detail": {
+     "cause_ids": [
+      "SUS-07"
+     ],
+     "confirmed_both_ways": true,
+     "confirmed_separately": false,
+     "could_not_undo": [],
+     "not_ruled_out": []
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:31.659232Z"
+   },
+   {
+    "step_id": 63,
+    "kind": "state",
+    "name": "investigating",
+    "detail": {
+     "step": "verdict"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:32.673687Z"
+   },
+   {
+    "step_id": 64,
+    "kind": "rule",
+    "name": "decide_verdict",
+    "detail": {
+     "result": "PROVEN",
+     "finding": null,
+     "cause_ids": [
+      "SUS-07"
+     ],
+     "ran": true,
+     "reproduced_live": true,
+     "still_bad_with_all_undone": false,
+     "confirmed_both_ways": true,
+     "confirmed_separately": false,
+     "could_not_undo": [],
+     "not_ruled_out": [],
+     "undone_matches_live": true,
+     "no_live_number": false
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 0,
+    "at": "2026-12-24T21:06:32.674009Z"
+   },
+   {
+    "step_id": 65,
+    "kind": "state",
+    "name": "investigating",
+    "detail": {
+     "step": "impact"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:32.674074Z"
+   },
+   {
+    "step_id": 66,
+    "kind": "tool_call",
+    "name": "records_due",
+    "detail": {
+     "arguments": [
+      "2027-01-12"
+     ],
+     "rows": 2
+    },
+    "saved_as": [
+     "EV-0028"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 22,
+    "at": "2026-12-24T21:06:32.696041Z"
+   },
+   {
+    "step_id": 67,
+    "kind": "rule",
+    "name": "measure_impact",
+    "detail": {
+     "available": true,
+     "compared_runs": [
+      "RUN-01",
+      "RUN-02"
+     ],
+     "reasons": [],
+     "summary": null,
+     "groups": {
+      "wrongly_bad": 86,
+      "wrongly_good": 0,
+      "missing": 0,
+      "truly_bad": 73,
+      "correct": 1841,
+      "missing_in_both": 0,
+      "only_in_bad_run": 0
+     },
+     "results": {},
+     "not_compared": [],
+     "past_days": "0 of 56 past days have another number than when they were first published"
+    },
+    "saved_as": [
+     "EV-0029"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 35,
+    "at": "2026-12-24T21:06:32.709284Z"
+   },
+   {
+    "step_id": 68,
+    "kind": "state",
+    "name": "investigating",
+    "detail": {
+     "step": "notes"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:32.709595Z"
+   },
+   {
+    "step_id": 69,
+    "kind": "tool_call",
+    "name": "notes",
+    "detail": {
+     "arguments": [
+      "2026-12-13T00:00:00+00:00",
+      "2027-01-14T00:00:00+00:00"
+     ],
+     "rows": 11
+    },
+    "saved_as": [
+     "EV-0030"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 6,
+    "at": "2026-12-24T21:06:32.715739Z"
+   },
+   {
+    "step_id": 70,
+    "kind": "llm_call",
+    "name": "extract_changes",
+    "detail": {
+     "attempt": 1,
+     "provider": "groq",
+     "model": "openai/gpt-oss-20b",
+     "model_answered": "openai/gpt-oss-20b",
+     "library": "urllib of Python 3.14.5",
+     "prompt_version": "p1",
+     "prompt_sha256": "60883ce578e3079c12ffb0ff5b110dc26dde448f5ad8cfcf7cdd5d8d7151f9fd",
+     "settings": {
+      "effort": "low",
+      "max_output_tokens": 2000,
+      "timeout_seconds": 30.0,
+      "temperature": 0,
+      "seed": 1
+     },
+     "list_price_usd": 0.00036,
+     "request_id": "chatcmpl-0fb845e9-e817-45b4-9725-b962b10b768e",
+     "stop_reason": "end_turn",
+     "outcome": "ok"
+    },
+    "saved_as": [],
+    "tokens_in": 1654,
+    "tokens_out": 218,
+    "duration_ms": 474,
+    "at": "2026-12-24T21:06:33.208252Z"
+   },
+   {
+    "step_id": 71,
+    "kind": "tool_call",
+    "name": "changes",
+    "detail": {
+     "arguments": [
+      "2026-12-13T00:00:00+00:00",
+      "2027-01-05T00:00:00+00:00"
+     ],
+     "rows": 1
+    },
+    "saved_as": [
+     "EV-0031"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 1664,
+    "at": "2026-12-24T21:06:34.873092Z"
+   },
+   {
+    "step_id": 72,
+    "kind": "rule",
+    "name": "confirm_lead",
+    "detail": {
+     "target": "MEM timezone setting",
+     "result": "confirmed",
+     "suspect_id": "SUS-08",
+     "reason": "The platform's own records show it: stations.MEM.timezone was changed but is not in the change log"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:34.885026Z"
+   },
+   {
+    "step_id": 73,
+    "kind": "state",
+    "name": "investigating",
+    "detail": {
+     "step": "report"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:34.885179Z"
+   },
+   {
+    "step_id": 74,
+    "kind": "llm_call",
+    "name": "write_report",
+    "detail": {
+     "attempt": 1,
+     "provider": "groq",
+     "model": "openai/gpt-oss-20b",
+     "model_answered": "openai/gpt-oss-20b",
+     "library": "urllib of Python 3.14.5",
+     "prompt_version": "p1",
+     "prompt_sha256": "8af912e990cdded0f0cc666887c927cf8746937e8a925a52187d57789f622830",
+     "settings": {
+      "effort": "low",
+      "max_output_tokens": 2000,
+      "timeout_seconds": 30.0,
+      "temperature": 0,
+      "seed": 1
+     },
+     "list_price_usd": 0.000296,
+     "request_id": "chatcmpl-f47d5806-62be-4935-8ed6-d2ea2f59fb66",
+     "stop_reason": "end_turn",
+     "outcome": "ok"
+    },
+    "saved_as": [],
+    "tokens_in": 1076,
+    "tokens_out": 313,
+    "duration_ms": 777,
+    "at": "2026-12-24T21:06:35.666323Z"
+   },
+   {
+    "step_id": 75,
+    "kind": "state",
+    "name": "verdict_ready",
+    "detail": {},
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-24T21:06:35.666556Z"
+   }
+  ],
+  "totals": {
+   "tool_calls": 34,
+   "replay_runs": 2,
+   "llm_calls": 2,
+   "tokens_in": 2730,
+   "tokens_out": 531
+  }
+ }
+}

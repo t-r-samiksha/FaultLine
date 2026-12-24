@@ -1,0 +1,51 @@
+# Licences
+
+Read from the installed packages and lock files on 2026-12-25. Versions are the ones we tested with. **We found no conflict.** Three things to know are marked with "Note".
+
+The project itself has no licence file yet. That is the team's decision.
+
+## Used when FAULTLINE runs
+
+| Part | Version | Licence |
+| --- | --- | --- |
+| psycopg, psycopg-binary | 3.3.11 | LGPL-3.0-only. **Note:** used unchanged, as a library installed by pip, which this licence allows |
+| pydantic, pydantic_core, fastapi, anyio, h11, annotated-types, annotated-doc, typing-inspection | see `requirements.txt` | MIT |
+| uvicorn, starlette, click, idna | | BSD-3-Clause |
+| tzdata, opentelemetry-api (installed by a dependency, sends nothing by itself) | | Apache-2.0 |
+| typing_extensions | | PSF-2.0 |
+| colorama (Windows only) | | BSD |
+| react, react-dom, recharts and the libraries they need | 19.3.1, 19.3.1, 3.11.3 | MIT, ISC and BSD-3-Clause |
+| PostgreSQL (Docker image `postgres:16`) | 16 | PostgreSQL Licence. The image also holds Debian packages with their own licences |
+| Python (Docker image `python:3.12-slim`) | 3.12 | PSF-2.0. The image also holds Debian packages |
+
+## Used only to build and test
+
+| Part | Version | Licence |
+| --- | --- | --- |
+| pytest, pluggy, iniconfig / packaging / Pygments | 9.2.0 | MIT / Apache-2.0 or BSD-2-Clause / BSD-2-Clause |
+| vite, vitest, @vitejs/plugin-react and most of what they need | 8.4.6, 5.1.2, 6.4.0 | MIT |
+| typescript | 7.1.2 | Apache-2.0 |
+| lightningcss (used by vite) | 1.33.0 | MPL-2.0. **Note:** used unchanged and not part of the built page |
+| Node.js (Docker image `node:24-slim`) | 24 | MIT |
+| Playwright and its Chromium | 1.66.1 | Apache-2.0, and Chromium's BSD-style licences |
+
+## Used only to make the demo video
+
+These are not in this repository and FAULTLINE does not need them.
+
+| Part | Version | Licence |
+| --- | --- | --- |
+| Piper (speech, runs on this computer) | 1.9.2 | GPL-3.0-or-later. **Note:** we only ran it as a tool. No Piper code is in this project |
+| Voice `en_US-ljspeech-medium` | | Trained on the LJ Speech dataset, which is in the public domain |
+| ffmpeg | 9.1, full build | GPL-3.0. Only run as a tool |
+
+## Language models and services
+
+| Part | Terms |
+| --- | --- |
+| `openai/gpt-oss-20b`, the model we call | Its weights are published under Apache-2.0 |
+| Groq, which runs it | Groq's own terms of service. We used the free plan |
+
+## Fonts, pictures and data
+
+The page uses the fonts that are already on the reader's computer. There are no downloaded fonts, stock pictures, logos or music. All data is synthetic, and the companies in it are invented.

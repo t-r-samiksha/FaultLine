@@ -117,9 +117,11 @@ def wait_for(condition, seconds=90):
 @pytest.fixture
 def quick(monkeypatch):
     """Replace the investigation by a short one, for tests about when it starts. Returns the runs it was given."""
-    seen = []
+    seen, clients = [], []
 
-    def short_one(connector, metric, sandbox_url, log):
+    def short_one(connector, metric, sandbox_url, log, llm):
+        assert isinstance(llm, LLMClient) and all(llm is not used for used in clients)     # a new one every time
+        clients.append(llm)
         seen.append(connector.last_run().key)
         log.trace.state("detecting")
         log.trace.state("verdict_ready")

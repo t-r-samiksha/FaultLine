@@ -29,12 +29,15 @@ If the code and the design disagree, stop and ask. Do not quietly change either 
 
 ## Commands
 
-- Start the database: `docker compose up -d --wait`
+- Start everything in Docker: `docker compose up --build`, then open `http://127.0.0.1:8000/live`
+- Start only the databases: `docker compose up -d --wait platform-db sandbox-db`
 - Healthy data: `python manage.py setup`
-- Break it: `python manage.py break station_merge` (also `merge_only`, `cleanup_only`, `hub_storm`, `fast_clock`, `revoked_permission`, `wrong_timezone`, `renamed_column`, `resent_batch`, `resend_only`, `newest_only`, `new_scan_code`)
+- Break it: `python manage.py break station_merge` (also `merge_only`, `cleanup_only`, `hub_storm`, `fast_clock`, `revoked_permission`, `wrong_timezone`, `renamed_column`, `resent_batch`, `resend_only`, `newest_only`, `new_scan_code`, `earlier_promise`, `same_sum`)
 - Show the number: `python manage.py status`
 - Investigate: `python -m faultline.investigate` (saves to `runs/`)
 - Start the API and watcher: `python -m faultline.api` (port 8000, this computer only)
+- Page: `npm --prefix web run dev` (port 5173), tests `npm --prefix web test`
+- Benchmark: `python -m bench.run`, then `python -m bench.report results-seed-1.json`
 - Tests, which reset the data: `python -m pytest`. Stop the API first
 
 Use the `.venv` virtual environment. Expected on-time for 2027-01-12: 96.4% healthy, 87.7% after `station_merge`.
@@ -71,6 +74,6 @@ Update this list when a step is finished and its tests pass.
 - [x] Step 4: evidence checks, masking and verdict rules
 - [x] Step 4b: undo config, schema and source-data changes, with new faults for each
 - [x] Step 5a: API and watcher
-- [ ] Step 5b: investigation page
-- [ ] Step 6: LLM layer and full benchmark
+- [x] Step 5b: live investigation page
+- [x] Step 6: LLM layer and full benchmark
 - [ ] Level 2: fixes, approval package and recovery check. Do not start this until Level 1 is finished.
