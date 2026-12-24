@@ -151,7 +151,7 @@ It must be a platform whose steps are SQL that PostgreSQL can run, and which kee
 
 ## Develop
 
-Python 3.11 or newer, and Node 22 or newer for the page.
+Python 3.12 or newer, and Node 22 or newer for the page.
 
 ```
 python -m venv .venv
