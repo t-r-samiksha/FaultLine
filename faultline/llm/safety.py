@@ -1,7 +1,7 @@
 """Protect what goes to the model, and check what comes back.
 
 PEOPLE'S NAMES AND ADDRESSES ARE NOT MASKED. Patterns cannot recognise them, so a name in a log or a note is sent to
-the provider as it is. A password with no label, or with only a space after the label, is not caught either.
+the provider as it is. A password with no label is not caught either. The patterns are in security/masking.py.
 """
 import json
 import re
@@ -10,27 +10,13 @@ from faultline.formats import VerdictType
 from faultline.llm.formats import FoundInstruction, SourceText
 from faultline.security.masking import mask
 
-# Secrets that the shared mask() misses: "password": "x", DB_PASSWORD=x, aws_secret_access_key=x and Bearer x.
-# Step 6b should move these into security/masking.py, so that saved evidence is protected too.
-# The email pattern in mask() takes minutes on one very long unbroken word, such as encoded data in a log.
+# Encoded data in a log says nothing to the model and would fill the prompt.
 LONG_WORD = re.compile(r"[\w.+-]{500,}")
-AUTHORIZATION = re.compile(r"""\b(authorization\\?["']?\s*[:=]\s*\\?["']?)(?:(?:bearer|basic|token)\s+)?[^\s"'\\]+""", re.I)
-BEARER = re.compile(r"\b(bearer)\s+[\w.~+/=-]{6,}", re.I)
-NAMED_SECRET = re.compile(r"""
-    (\\?["']?                                                                   # the name may be in quotes
-     [\w.-]{0,40}(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[\w.-]{0,40}
-     \\?["']?\s*[:=]\s*)
-    (?:\\"[^"]*\\" | "(?:[^"\\]|\\.)*" | '(?:[^'\\]|\\.)*' | (?!\[SECRET\])\S+)  # the value
-    """, re.I | re.X)
 
 
 def mask_text(text: str) -> str:
-    """Our extra patterns first, because they know where a value in quotes ends."""
-    text = LONG_WORD.sub("[LONG DATA REMOVED]", text)
-    text = AUTHORIZATION.sub(r"\1[SECRET]", text)
-    text = BEARER.sub(r"\1 [SECRET]", text)
-    text = NAMED_SECRET.sub(r"\1[SECRET]", text)
-    return mask(text)
+    """The shared mask, after leaving out very long data."""
+    return mask(LONG_WORD.sub("[LONG DATA REMOVED]", text))
 
 
 def mask_source(source: SourceText) -> SourceText:
