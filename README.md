@@ -12,6 +12,10 @@ When a business number is suddenly wrong and nothing has failed, FAULTLINE finds
 
 <!-- drag demo-small.mp4 here -->
 
+
+https://github.com/user-attachments/assets/d0813827-0a14-44eb-862e-eed4d3e23a1e
+
+
 ## The problem
 
 A data platform turns millions of records into a few numbers that people act on. When a number drops, every job can still be green. Someone then reads change logs and logs by hand, and blames the change that looks suspicious.
