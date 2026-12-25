@@ -66,7 +66,8 @@ class DomainCheck:
 
 
 class Connector(Protocol):
-    name: str
+    name: str                       # its ID, in commands and saved files
+    title: str                      # the company's name, as people see it
     priority_limit: int             # this many bad priority records make an incident S1
     record_words: dict[str, str]    # what to call the records, and a good and a bad result: {records, good, bad}
 

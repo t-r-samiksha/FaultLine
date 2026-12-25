@@ -55,7 +55,7 @@ class Sandbox:
                 counts.append({"table": table, "rows": cursor.rowcount})
             self.conn.execute(sql.SQL("ANALYZE {}").format(name))
         self.conn.commit()
-        return Fact(f"{connector.name} database",
+        return Fact(f"{connector.title} database",
                     f"Copy raw tables to the sandbox for {[d.isoformat() for d in days]}, record IDs replaced",
                     counts)
 

@@ -90,6 +90,7 @@ FROM bookings b LEFT JOIN visit_results v ON v.parcel_ref = b.parcel_ref WHERE b
 
 class DemoCourierConnector(PostgresConnector):
     name, schema, default_url, raw_table = "demo_courier", "courier", COURIER_URL, "bookings"
+    title = "Demo Courier"
     newest_run_sql = "SELECT DISTINCT ON (step) step, run_no, build, state AS status, began, ended, xmin::text FROM run_log ORDER BY step, run_no DESC"
     ended = set(STATES)
     priority_limit = PRIORITY_LIMIT

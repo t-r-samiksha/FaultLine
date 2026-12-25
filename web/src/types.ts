@@ -193,6 +193,7 @@ export interface IncidentRow {
 export interface Report {
   incident_id: string;
   platform?: string | null; // absent in older saved runs
+  platform_title?: string | null;
   status?: string; // only from the API
   fix?: string | null; // the state of its fix, only from the API
   report?: { written_by: "llm" | "template"; sentences: Claim[] } | null;
@@ -214,7 +215,7 @@ export interface Report {
 
 // What FAULTLINE can read of a platform, from GET /connection.
 export interface Connection {
-  platform: string; can_start: boolean; best: string[];
+  platform: string; platform_title: string; can_start: boolean; best: string[];
   items: { name: string; state: "ready" | "missing" | "not possible"; text: string }[];
 }
 

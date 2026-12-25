@@ -72,7 +72,7 @@ The reset takes about a minute, because it runs its pipeline once for each of th
 ## Step by step
 
 1. **Ask for a read-only login.** FAULTLINE tries one harmless write at the start and refuses to run if it is allowed.
-2. **Copy `faultline/connectors/starter.py`** and give the class a `name`. `demo_courier.py` is a larger example, with settings and changes that nobody logged. For PostgreSQL, start from `PostgresConnector`: it brings the login check, one consistent snapshot, the exact text of every request, the watcher's look at the newest run, and the table names inside SQL.
+2. **Copy `faultline/connectors/starter.py`** and give the class a `name`, for commands, and a `title`, the company's name on the pages. `demo_courier.py` is a larger example, with settings and changes that nobody logged. For PostgreSQL, start from `PostgresConnector`: it brings the login check, one consistent snapshot, the exact text of every request, the watcher's look at the newest run, and the table names inside SQL.
 3. **Name the number.** Write a query for `day, value`, and say which step makes it. Add a second number for "how many records were counted", so that records that disappear are noticed.
 4. **Point to the history.** Where are the numbers as first published? Without such a record a change that also rewrites the past looks normal, and the report says that this was not checked.
 5. **Describe the steps.** Give each step a few measurements for each day, such as rows for each 100 inputs.

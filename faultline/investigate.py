@@ -36,7 +36,7 @@ def investigate(connector, metric: str, folder: Path = RUNS, sandbox_url: str = 
 
     Without an LLM client the LLM is off. Use a new client for each investigation, because it holds the limits."""
     log = log or EvidenceLog(folder)
-    log.run.platform = connector.name
+    log.run.platform, log.run.platform_title = connector.name, connector.title
     log.trace.state("detecting")
     try:
         run_steps(TracedConnector(connector, log.trace), log, metric, sandbox_url, llm or LLMClient.off())

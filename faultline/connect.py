@@ -32,6 +32,7 @@ class Item(BaseModel):
 
 class Connection(BaseModel):
     platform: str
+    platform_title: str
     items: list[Item] = []
     best: list[str] = []        # the best verdict that is possible, for each kind of change
     can_start: bool = False
@@ -47,7 +48,7 @@ class NotPossible(Exception):
 
 def check_connection(connector, url: str | None = None, sandbox_url: str = SANDBOX_URL) -> Connection:
     """connector is a class. Every question gets its own connection, so one that fails cannot spoil the next."""
-    found, facts = Connection(platform=connector.name), {}
+    found, facts = Connection(platform=connector.name, platform_title=connector.title), {}
 
     def ask(name: str, question) -> bool:
         try:
@@ -203,7 +204,7 @@ def best_verdicts(can_start: bool, sandbox: bool, kept: list[str], can_compare: 
 
 
 def show(found: Connection) -> None:
-    print(f"\nConnection to {found.platform}\n")
+    print(f"\nConnection to {found.platform_title}\n")
     for item in found.items:
         print(f"  {item.state.upper():<13} {item.name}: {item.text}")
     print("\n  Best verdict that is possible")

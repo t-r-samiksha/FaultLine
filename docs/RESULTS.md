@@ -123,7 +123,7 @@ A second invented company with other tables, other words and another main number
 
 When a case is still open, the AI chooses the next check from a fixed list. The same case was run again with the fixed order. The rules that choose the verdict are the same in both.
 
-**The AI saved no checks here.** Only one of our incidents stays open after the first search, and there the AI chose the same two checks as the fixed order. So we cannot show that its choice is faster. It is useful as a readable reason for each check, and it cannot do harm: the checks that can decide the case always get a round.
+**The AI saved no checks here.** Only one of our incidents stays open after the first search, and there the AI chose the same two checks as the fixed order. Its choices also change. In two later runs of the same case it once read the list of older changes first, which made 3 checks instead of 2, and once gave an answer in a wrong format, so the fixed order took over. The verdict was the same every time. So we cannot show that its choice is faster. It is useful as a readable reason for each check, and it cannot do harm: the checks that can decide the case always get a round.
 
 <!-- rounds -->
 | Fault | With the AI | Fixed order | Verdict with the AI | Verdict with the fixed order |

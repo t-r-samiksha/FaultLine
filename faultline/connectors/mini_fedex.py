@@ -287,6 +287,7 @@ def read_error(log: str | None) -> dict | None:
 
 class MiniFedexConnector(PostgresConnector):
     name, schema, default_url, raw_table = "mini_fedex", "platform", READER_URL, "shipments"
+    title = "Demo Parcel Network"
     newest_run_sql, ended = NEWEST_RUN, {"success", "failed", "skipped"}
     priority_limit = PRIORITY_LIMIT
     record_words = {"records": "parcels", "good": "on time", "bad": "late"}

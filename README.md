@@ -20,7 +20,7 @@ That goes wrong when two changes are harmless alone and break the number only to
 
 ## The proof
 
-Our demo platform, **Mini FedEx**, is a small invented parcel company. On 12 January 2027 its on-time number falls from 96.4% to 87.7%, with 0 failed jobs. Two changes went live that day: two stations got one new code, and someone simplified the SQL that looks up old codes. FAULTLINE re-runs the pipeline with each change in place and undone:
+Our demo platform, **Demo Parcel Network** (`mini_fedex/` in the code), is a small invented parcel company. On 12 January 2027 its on-time number falls from 96.4% to 87.7%, with 0 failed jobs. Two changes went live that day: two stations got one new code, and someone simplified the SQL that looks up old codes. FAULTLINE re-runs the pipeline with each change in place and undone:
 
 | | SQL change undone | SQL change in place |
 | --- | --- | --- |
@@ -106,7 +106,7 @@ It drafts only SQL fixes, there is no login for the approval, and [section 11.7]
 
 ## Results
 
-We ran 21 incidents that **we wrote ourselves**: 16 on Mini FedEx and 5 on a second invented company. "Right" means the exact set of changes and no other, or "nothing is wrong" for a harmless day.
+We ran 21 incidents that **we wrote ourselves**: 16 on Demo Parcel Network and 5 on a second invented company. "Right" means the exact set of changes and no other, or "nothing is wrong" for a harmless day.
 
 | | Right |
 | --- | --- |
@@ -114,7 +114,7 @@ We ran 21 incidents that **we wrote ourselves**: 16 on Mini FedEx and 5 on a sec
 | FAULTLINE without replay | 9 of 21, and "cannot tell" for the other 12 |
 | FAULTLINE | 21 of 21 |
 
-The language model is a small, free one, and its answers change: an earlier run on the first 14 Mini FedEx incidents gave 7 right, this one 10. Every miss, and what the live model did well and badly, is in [docs/RESULTS.md](docs/RESULTS.md).
+The language model is a small, free one, and its answers change: an earlier run on the first 14 Demo Parcel Network incidents gave 7 right, this one 10. Every miss, and what the live model did well and badly, is in [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Connect another system
 

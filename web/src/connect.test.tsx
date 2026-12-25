@@ -4,7 +4,7 @@ import { Connect } from "./pages/Connect";
 import type { Connection } from "./types";
 
 const found: Connection = {
-  platform: "a_platform", can_start: true, best: ["PROVEN for changes of SQL"],
+  platform: "a_platform", platform_title: "A Company", can_start: true, best: ["PROVEN for changes of SQL"],
   items: [{ name: "Read-only login", state: "ready", text: "A write was refused" }, { name: "Change log", state: "missing", text: "Not found" }, { name: "Sandbox", state: "not possible", text: "Same server" }],
 };
 const html = (shown: Connection | null, problem = "") => renderToStaticMarkup(<Connect found={shown} problem={problem} busy={false} check={() => {}} />);

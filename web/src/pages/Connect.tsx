@@ -34,7 +34,7 @@ export function Connect({ found, problem, busy, check }: { found: Connection | n
         </ol>
       </section>
       <section className="panel">
-        <h2>{found ? <>The connection to <code>{found.platform}</code> now</> : "The connection now"}</h2>
+        <h2>{found ? <>The connection to {found.platform_title} now</> : "The connection now"}</h2>
         {problem && <p role="alert" className="bad-text">The check could not run: {problem}</p>}
         {found && (
           <div className="wide"><table className="connection">

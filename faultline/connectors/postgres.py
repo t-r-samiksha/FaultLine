@@ -79,6 +79,7 @@ def plain(value):
 class PostgresConnector:
     """A connector sets these, and adds the questions in base.py."""
     name: str
+    title: str
     schema: str
     default_url: str
     raw_table: str              # a source table that this login must not be able to change
@@ -189,8 +190,8 @@ class PostgresConnector:
                 rows = [dict(zip(names, map(plain, row))) for row in cursor]
         except (psycopg.errors.UndefinedColumn, psycopg.errors.UndefinedTable, psycopg.errors.UndefinedFunction,
                 psycopg.errors.DatatypeMismatch) as error:
-            return Fact(f"{self.name} database", f"{request}\n-- not available: {error.diag.message_primary}", [])
-        return Fact(f"{self.name} database", request, rows)
+            return Fact(f"{self.title} database", f"{request}\n-- not available: {error.diag.message_primary}", [])
+        return Fact(f"{self.title} database", request, rows)
 
     def _columns(self, table: str) -> list[tuple[str, str]]:
         return self.conn.execute(
@@ -204,7 +205,7 @@ class PostgresConnector:
         tables = {row[0] for row in self.conn.execute(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = %s", (self.schema,))}
         pairs = {(name, step) for step, text in steps for name in tables_read(text) if name in tables and name != step}
-        return Fact(f"{self.name} deployed SQL", query + "\n-- then: table names after FROM and JOIN",
+        return Fact(f"{self.title} deployed SQL", query + "\n-- then: table names after FROM and JOIN",
                     [list(pair) for pair in sorted(pairs)])
 
     def uses_current_time(self, code: str) -> bool:

@@ -21,6 +21,7 @@ BAD = "NOT r.same_day"                                                          
 class StarterConnector(PostgresConnector):
     # CHANGE: a name, the schema to read, the environment variable with the read-only login, and one source table.
     name, schema, raw_table = "starter", "shop", "orders"
+    title = "Your company"      # shown on the pages
     default_url = os.getenv("STARTER_DB_URL", "postgresql://faultline_reader:reader@127.0.0.1:5434/platform")
     # CHANGE: one row for each step of the newest run. Anything that changes with a new run makes the watcher look again.
     newest_run_sql = "SELECT DISTINCT ON (step) step, run_no, version, status, started_at, finished_at FROM runs ORDER BY step, run_no DESC"
