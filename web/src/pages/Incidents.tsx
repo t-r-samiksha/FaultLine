@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Top } from "../components/Top";
 import { listIncidents } from "../data";
-import { dayText, metricName, metricValue, verdictWords } from "../format";
+import { dayText, FIX_WORDS, metricName, metricValue, verdictWords } from "../format";
 import { isOver, useIncidents } from "../live";
 import type { IncidentRow } from "../types";
 
@@ -67,7 +67,7 @@ export function Incidents({ rows, isSaved, connected }: { rows: IncidentRow[]; i
                       )) : running ? "being measured" : "not available"}
                     </td>
                     <td>{row.severity ? <b>{row.severity}</b> : row.result === "normal" ? "None" : running ? "" : "not available"}</td>
-                    <td><span className={`verdict ${verdict.look}`}>{verdict.text}</span></td>
+                    <td><span className={`verdict ${verdict.look}`}>{verdict.text}</span>{row.fix && <span className="quiet">Fix: {FIX_WORDS[row.fix] ?? row.fix}</span>}</td>
                     <td>{whatWasFound(row)}</td>
                   </tr>
                 );

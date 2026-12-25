@@ -301,6 +301,8 @@ class MiniFedexConnector(PostgresConnector):
 
     def _find_old_names(self) -> dict[str, dict[str, str]]:
         """{table: {name now: old name}}, from logged schema changes that match the table as it is now."""
+        if not self._columns("change_log"):      # a platform without a change log
+            return {}
         renamed = {}
         for target, before, after in self.conn.execute(
                 "SELECT target, before_ref, after_ref FROM change_log WHERE layer = 'schema' ORDER BY effective_at"):
@@ -441,10 +443,24 @@ WHERE s.promise_date = %s AND {chosen.bad} {group}""", (day, value) if field els
             known = row["layer"] == "code" and version is not None and step in last_run
             row["ran"] = version <= last_run[step] if known else None
         fact.request += f"\n-- ran: compared with{LAST_RUNS}"
+        self._find_late_entries(fact.result)
         for more in (self._add_settings(fact.result, since, until), self._add_broken_rules(fact.result, since, until)):
             fact.request += f"\n-- and:\n{more}"
         fact.result.sort(key=lambda row: (datetime.fromisoformat(row["effective_at"]), row["ref"]))
         return fact
+
+    def _find_late_entries(self, rows: list[dict]) -> None:
+        """Somebody may log a change to the scans hours after it began. If scans from before the logged time already hold the new
+        value, the logged time is late, so it says nothing about what the change could have caused."""
+        for row in rows:
+            table, _, column = row["target"].partition(".")
+            if row["layer"] not in ("source", "network") or table != "raw_scans" or column not in ("station_code", "event_type"):
+                continue
+            values = [value.strip() for value in (row["after_ref"] or "").split(",")]
+            first = self.conn.execute(sql.SQL("SELECT min(event_at) FROM raw_scans WHERE {} = ANY(%s)").format(
+                sql.Identifier(column)), (values,)).fetchone()[0]
+            if first and first < datetime.fromisoformat(row["effective_at"]):
+                row["rewrites"] = True
 
     def _add_settings(self, rows: list[dict], since: datetime, until: datetime) -> str:
         """Link each new setting value to its log entry, or add it as a change nobody logged."""
@@ -489,6 +505,11 @@ WHERE s.promise_date = %s AND {chosen.bad} {group}""", (day, value) if field els
         for row in rows:
             row["clean"] = row["layer"] == "source" and "rule" not in row
         return "\n-- and:\n".join(f.request for f in (batches, types, stations))
+
+    def kept_versions(self) -> Fact:
+        code = self._ask("SELECT 'code' AS kind, count(DISTINCT model) AS things, count(*) AS versions FROM deployed_models")
+        settings = self._ask("SELECT 'config' AS kind, count(DISTINCT (table_name, key, setting)) AS things, count(*) AS versions FROM settings_history")
+        return Fact(code.source, f"{code.request}\n-- and:\n{settings.request}", code.result + settings.result)
 
     def notes(self, since: datetime, until: datetime) -> Fact:
         return self._ask("SELECT 'NOTE-' || note_id AS ref, written_at AS at, author, note AS text FROM ops_notes "

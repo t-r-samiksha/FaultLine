@@ -25,9 +25,10 @@ class CannotCompare(ValueError):
 
 
 def measure_impact(connector, log, results: dict[frozenset, list[tuple] | None],
-                   histories: dict[frozenset, dict] | None = None) -> Impact:
-    """results holds the records of each replay run: (record, priority, result). histories holds its numbers by day."""
-    impact = count_records(connector, log, results)
+                   histories: dict[frozenset, dict] | None = None, due: tuple[Fact, str] | None = None) -> Impact:
+    """results holds the records of each replay run: (record, priority, result). histories holds its numbers by day.
+    due is how many records were due and its evidence ID, if that was read already."""
+    impact = count_records(connector, log, results, due)
     add_past_days(log, impact, histories or {})
     return impact
 
@@ -58,14 +59,14 @@ def add_past_days(log, impact: Impact, histories: dict[frozenset, dict]) -> None
             [{"day": day.day.isoformat(), "first": day.first, "now": day.now, "undone": day.undone} for day in again])))
 
 
-def count_records(connector, log, results: dict[frozenset, list[tuple] | None]) -> Impact:
+def count_records(connector, log, results: dict[frozenset, list[tuple] | None], known: tuple[Fact, str] | None = None) -> Impact:
     run, words = log.run, connector.record_words
     day, reasons, ids = run.detection.day, [], []
     due, replayed = None, [r.evidence_id for r in run.replay.runs] if run.replay else []
     proven = run.replay is not None and run.replay.proven
-    if run.detection.actual is None or proven:
-        fact = connector.records_due(day)
-        ids.append(log.record(fact))
+    if known or run.detection.actual is None or proven:
+        fact, evidence_id = known or (connector.records_due(day), None)
+        ids.append(evidence_id or log.record(fact))
         due = {row["priority"]: row["records"] for row in fact.result} or None
     if run.detection.actual is None:
         reasons.append("Today's number is missing. " + (f"{sum(due.values())} {words['records']} were due" if due else
@@ -79,7 +80,7 @@ def count_records(connector, log, results: dict[frozenset, list[tuple] | None]) 
 
     everything = [s.suspect_id for s in run.suspects if s.replayable]
     names = {s.suspect_id: f"{s.change_ref} ({s.summary})" for s in run.suspects}
-    runs = {frozenset(r.changes_on): r for r in run.replay.runs}
+    runs = {frozenset(r.changes_on + r.older_on): r for r in run.replay.runs}
     bad_run = runs[frozenset(everything)]
     problems = []
     for undone, label in comparisons(run.replay.cause_sets or [run.replay.cause_ids], names):

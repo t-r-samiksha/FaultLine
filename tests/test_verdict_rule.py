@@ -86,7 +86,7 @@ def test_changes_that_moved_the_number_are_named(tmp_path):
         pipeline.run(conn)
     run = investigate_and_check(tmp_path)
     assert run.verdict.verdict == "INSUFFICIENT_EVIDENCE" and run.verdict.cause_ids == []
-    pair = [s.suspect_id for s in run.suspects if s.replayable]
+    pair = [s.suspect_id for s in run.suspects if s.replayable and not s.older]
     assert [m.suspect_ids for m in run.replay.moved] == [[pair[0]], [pair[1]], pair]
     for item in run.replay.moved:
         assert item.before == run.detection.actual and item.after - item.before > 2

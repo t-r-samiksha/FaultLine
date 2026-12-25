@@ -1,5 +1,6 @@
 """Find the changes that cause the problem by re-running the pipeline without some of them."""
 import time
+from contextlib import contextmanager
 from datetime import date
 from typing import Callable
 
@@ -29,20 +30,21 @@ class Runner:
         self.run, self.ids, self.detection, self.others = run, ids, detection, others
         self.log, self.outcome = log, outcome
         self.done: dict[frozenset, ReplayRun] = {}
-        self.started = time.monotonic()
+        self.seconds = 0.0                  # of replay. Waiting for the AI between two runs does not count
+        self.stay_on: list[str] = []        # older changes, while they are on in every run
 
     def try_set(self, on: list[str], purpose: str) -> ReplayRun:
-        key = frozenset(on)
+        key = frozenset(on) | frozenset(self.stay_on)
         if key in self.done:
             return self.done[key]
         if len(self.done) >= MAX_RUNS:
             raise LimitReached(f"Stopped after {MAX_RUNS} replay runs")
-        if time.monotonic() - self.started > MAX_SECONDS:
+        if self.seconds > MAX_SECONDS:
             raise LimitReached(f"Stopped after {MAX_SECONDS} seconds of replay")
 
         began, values, is_bad, error = time.monotonic(), {}, None, None
         try:
-            histories = self.run(set(on))
+            histories = self.run(set(key))
             if not self.others:         # with one metric, run returns its history directly
                 histories = {self.detection.metric: histories}
             values = {name: history.get(self.detection.day) for name, history in histories.items()}
@@ -50,13 +52,15 @@ class Runner:
         except SandboxError as problem:
             error = problem.error or str(problem)
             is_bad = True if self.same_failure(problem) else None
+        self.seconds += time.monotonic() - began
         value = values.get(self.detection.metric)
-        changes_on = [i for i in self.ids if i in key]
+        changes_on = [i for i in self.ids if i in key and i not in self.stay_on]
+        stay_on = list(self.stay_on)
         result = {"value": value, "is_bad": is_bad, "error": error,
                   "other_values": {d.metric: values.get(d.metric) for d in self.others}, "changes_on": changes_on,
-                  "undone": [i for i in self.ids if i not in key]}
+                  "undone": [i for i in self.ids if i not in key]} | ({"older_on": stay_on} if stay_on else {})
         evidence_id = self.log.record(Fact("sandbox", f"Run the pipeline. {purpose}", result))
-        replay_run = ReplayRun(run_id=f"RUN-{len(self.done) + 1:02d}", purpose=purpose, changes_on=changes_on,
+        replay_run = ReplayRun(run_id=f"RUN-{len(self.done) + 1:02d}", purpose=purpose, changes_on=changes_on, older_on=stay_on,
                                metric_value=value, is_bad=is_bad, evidence_id=evidence_id,
                                duration_ms=round(1000 * (time.monotonic() - began)))
         self.log.trace.add("tool_call", "replay_run", {
@@ -145,22 +149,93 @@ def smallest_failing_set(changes: list[str], is_bad: Callable[[list[str]], bool]
 
 def replay(suspects: list[Suspect], run: Callable[[set[str]], dict],
            detection: Detection, log, others: list[Detection] | None = None) -> ReplayOutcome:
-    """others are further numbers that must be normal before a run counts as good."""
-    outcome = ReplayOutcome(no_live_number=detection.actual is None)
-    ids = [s.suspect_id for s in suspects if s.replayable]
-    runner = Runner(run, ids, detection, log, outcome, others or [])
-    try:
-        search(suspects, ids, runner, detection, outcome)
-    except LimitReached as limit:
-        outcome.missing.append(str(limit))
-        if not outcome.proven:
-            outcome.cause_ids = []
-    outcome.ran = bool(outcome.runs)
-    label_suspects(suspects, outcome)
-    log.trace.rule("confirm_causes", cause_ids=outcome.cause_ids, confirmed_both_ways=outcome.confirmed_both_ways,
-                   confirmed_separately=outcome.confirmed_separately, could_not_undo=outcome.could_not_undo,
-                   not_ruled_out=outcome.not_ruled_out)
-    return outcome
+    """The recent changes, and then the older ones."""
+    search = Search(suspects, run, detection, log, others)
+    search.test_older(search.waiting())
+    return search.outcome
+
+
+class Search:
+    """First the recent changes, with the older ones left in place. After that, older changes can be tested too."""
+
+    def __init__(self, suspects: list[Suspect], run: Callable[[set[str]], dict], detection: Detection, log,
+                 others: list[Detection] | None = None):
+        """others are further numbers that must be normal before a run counts as good."""
+        self.suspects, self.log = suspects, log
+        self.outcome = outcome = ReplayOutcome(no_live_number=detection.actual is None)
+        self.tested = [s.suspect_id for s in suspects if s.replayable and not s.older]
+        older = [s.suspect_id for s in suspects if s.replayable and s.older]
+        outcome.older_not_tested = [s.suspect_id for s in suspects if s.older]
+        self.runner = Runner(run, self.tested + older, detection, log, outcome, others or [])
+        self.runner.stay_on = older
+        self.as_found = [(s, s.status, s.reason, list(s.evidence_ids)) for s in suspects]
+        with self.limits():
+            search([s for s in suspects if not s.older], self.tested, self.runner, detection, outcome)
+
+    @contextmanager
+    def limits(self):
+        """Stop at a limit, and then say what every suspect's place is, from the start."""
+        outcome = self.outcome
+        try:
+            yield
+        except LimitReached as limit:
+            outcome.missing.append(str(limit))
+            if not outcome.proven:
+                outcome.cause_ids = []
+        outcome.ran = bool(outcome.runs)
+        self.missing = list(outcome.missing)        # without what the labels add
+        for suspect, status, reason, evidence_ids in self.as_found:
+            suspect.status, suspect.reason, suspect.evidence_ids = status, reason, list(evidence_ids)
+        label_suspects(self.suspects, outcome)
+        self.log.trace.rule("confirm_causes", cause_ids=outcome.cause_ids, confirmed_both_ways=outcome.confirmed_both_ways,
+                            confirmed_separately=outcome.confirmed_separately, could_not_undo=outcome.could_not_undo,
+                            not_ruled_out=outcome.not_ruled_out)
+
+    def waiting(self) -> list[str]:
+        """Older changes that can still be tested."""
+        found = self.outcome
+        if not found.reproduced_live or found.could_not_undo or found.still_bad_with_all_undone is None:
+            return []
+        return [i for i in self.runner.stay_on if i in found.older_not_tested]
+
+    def test_older(self, chosen: list[str]) -> bool | None:
+        """Did one of these changes, harmless for more than a week, become part of the cause? None when a run failed.
+
+        With a proven cause: does the cause alone still break the number when they are undone too? Then they do not matter.
+        Without one: does undoing them as well fix the number? If they matter, search again among all changes."""
+        if not chosen:
+            return None
+        answer, runner, outcome = None, self.runner, self.outcome
+        outcome.missing, before = self.missing, runner.stay_on
+        with self.limits():
+            runner.stay_on = [i for i in before if i not in chosen]
+            if outcome.proven:
+                runs = [runner.try_set(cause, "Only the cause on, with older changes undone too") for cause in outcome.cause_sets]
+                answer = None if any(r.is_bad is None for r in runs) else not all(r.is_bad for r in runs)
+            else:
+                undone = runner.try_set([], "Older changes undone too")
+                answer = None if undone.is_bad is None else not undone.is_bad
+                if undone.is_bad and runner.detection.actual is not None and not runner.matches_live(undone):
+                    outcome.undone_matches_live = False
+            if answer is None:
+                runner.stay_on = before
+            else:
+                outcome.older_not_tested = [i for i in outcome.older_not_tested if i not in chosen]
+                self.tested += chosen
+            if answer:
+                self.search_again(chosen)
+        return answer
+
+    def search_again(self, chosen: list[str]) -> None:
+        """What was found without these changes is incomplete, so it is not kept if this search cannot finish."""
+        outcome = self.outcome
+        outcome.cause_ids, outcome.cause_sets, outcome.moved, outcome.missing = [], [], [], []
+        outcome.confirmed_both_ways = outcome.confirmed_separately = False
+        outcome.still_bad_with_all_undone, outcome.undone_matches_live = False, True
+        for run in outcome.runs:            # from now on they are changes like any other
+            run.changes_on = [i for i in self.runner.ids if i in run.changes_on or (i in chosen and i in run.older_on)]
+            run.older_on = [i for i in run.older_on if i not in chosen]
+        find_causes(self.tested, self.runner, outcome)
 
 
 def search(suspects: list[Suspect], ids: list[str], runner: Runner,
@@ -243,6 +318,8 @@ def find_causes(ids: list[str], runner: Runner, outcome: ReplayOutcome) -> None:
 
 def label_suspects(suspects: list[Suspect], outcome: ReplayOutcome) -> None:
     """Only a confirmed cause blames or clears anything. Otherwise every suspect stays open."""
+    label_older([s for s in suspects if s.older], outcome)
+    suspects = [s for s in suspects if not s.older]
     waiting, lost = [], [s for s in hidden_changes(suspects) if s.layer in CAN_BE_UNDONE]
     # A proven cause settles the question. Without one, a change that could be involved must stay open.
     doubtful = [] if outcome.proven else [s for s in suspects if not s.replayable and s.could_alter is not False]
@@ -275,3 +352,24 @@ def label_suspects(suspects: list[Suspect], outcome: ReplayOutcome) -> None:
         outcome.missing.append(f"Not tested, and not ruled out: {', '.join(s.suspect_id for s in reopened)}")
     if waiting:
         outcome.missing.append(f"Not tested, because they cannot be undone: {', '.join(waiting)}")
+
+
+def label_older(older: list[Suspect], outcome: ReplayOutcome) -> None:
+    """An older change is a cause only if replay confirmed it. If it could not be tested, that is said and nothing else changes."""
+    tested = [r.evidence_id for r in outcome.runs]
+    for suspect in older:
+        if suspect.suspect_id in outcome.older_not_tested:
+            why = f": {suspect.reason}" if suspect.reason else ""
+            suspect.status, suspect.reason = SuspectStatus.DROPPED, f"Harmless for more than a week, but not tested{why}"
+            continue
+        suspect.evidence_ids += tested
+        if outcome.proven and suspect.suspect_id in outcome.cause_ids:
+            suspect.status, suspect.reason = SuspectStatus.CAUSE, "Harmless when it was made. Now the number breaks with it and is fixed without it"
+        elif suspect.suspect_id in outcome.cause_ids:
+            suspect.reason = "Part of a set that breaks the number, but not confirmed"
+        elif outcome.proven:
+            suspect.status, suspect.reason = SuspectStatus.CLEARED, "The problem appears without this change"
+        elif outcome.still_bad_with_all_undone:
+            suspect.reason = "The number is still wrong without it"      # only a confirmed cause clears a change
+        else:
+            suspect.reason = "Replay could not decide"

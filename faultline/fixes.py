@@ -325,6 +325,15 @@ class Packages:
         with FILE_LOCK:
             return Package.model_validate_json(path.read_text(encoding="utf-8")) if path.exists() else None
 
+    def status(self, incident_id: str) -> str | None:
+        package = self.read(incident_id)
+        return package and package.status
+
+    def waiting(self) -> list[str]:
+        """Incidents with an approved fix that is not known to run yet, newest first."""
+        found = sorted((path.stem for path in self.folder.glob("INC-*.json")), reverse=True)
+        return [incident_id for incident_id in found if self.status(incident_id) in ("approved", "verifying")]
+
     def save(self, package: Package) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
         with FILE_LOCK:

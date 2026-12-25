@@ -22,6 +22,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown, usage_of
 from faultline.api.worker import Live, Worker
+from faultline.connect import Connection, check_connection
 from faultline.connectors.base import PlatformError, PlatformUnavailable
 from faultline.connectors import MiniFedexConnector
 from faultline.formats import Investigation, Trace
@@ -80,6 +81,8 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
     add_error_answers(app)
     api = APIRouter(prefix=BASE)
 
+    packages, checking = Packages(folder), threading.Lock()      # one check at a time
+
     def find(incident_id: str) -> dict:
         report = store.read(incident_id)
         if report is None:
@@ -93,6 +96,12 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
         return {"status": "ok" if good else "degraded", "platform": worker.platform, "platform_name": connector.name, "platform_access": "read_only",
                 "sandbox": sandbox, "watcher": "ok" if worker.threads[1].is_alive() else "down", "storage": "files",
                 "llm": llm_state(worker.new_llm(), store), "investigating": queued[0] if queued else None, "queued": max(len(queued) - 1, 0)}
+
+    @api.get("/connection")
+    def connection() -> Connection:
+        """Asks the platform and the sandbox now. Nothing is saved, and no login or address is shown."""
+        with checking:
+            return check_connection(connector, platform_url, sandbox_url)
 
     @api.get("/usage")
     def usage() -> dict:
@@ -135,7 +144,7 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
             if line and status in (None, line["status"]) and severity in (None, line["severity"]):
                 if len(items) == limit:         # one more exists, so there is a next page
                     return {"items": items, "next_cursor": items[-1]["incident_id"]}
-                items.append(line)
+                items.append(line | {"fix": packages.status(line["incident_id"])})
         return {"items": items, "next_cursor": None}
 
     @api.get("/events")
@@ -154,7 +163,7 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
         status = status_of({"trace": {"items": steps}})
         if live is None or status in FINAL:         # it has only ended when the file says so
             status = status_of(report)
-        return report | {"status": status, "created_at": store.created_at(report), "progress": progress}
+        return report | {"status": status, "created_at": store.created_at(report), "progress": progress, "fix": packages.status(incident_id)}
 
     @api.get("/incidents/{incident_id}/trace")
     def trace(incident_id: str, format: Literal["json", "md"] = "json"):
@@ -176,7 +185,7 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
         return StreamingResponse(stream(live, after, lambda: status_of(find(incident_id))),
                                  media_type="text/event-stream", headers={"Cache-Control": "no-store"})
 
-    add_fixes(api, find, Packages(folder), lambda: connector(platform_url), sandbox_url)
+    worker.after_run = add_fixes(api, find, packages, lambda: connector(platform_url), sandbox_url)
     app.include_router(api)
     if page and (page / "index.html").exists():
         add_page(app, page)
@@ -189,8 +198,10 @@ def from_our_page(content_type: str = Header("")) -> None:
         raise ApiError(415, "bad_request", "Send this as application/json")
 
 
-def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: str) -> None:
-    """Level 2 (sections 14.14 to 14.19). These routes write only to FAULTLINE's own folder. None can apply a patch."""
+def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: str):
+    """Level 2 (sections 14.14 to 14.19). These routes write only to FAULTLINE's own folder. None can apply a patch.
+
+    Returns the check that the watcher makes after every pipeline run: has a person applied an approved patch?"""
     one_at_a_time = threading.Lock()        # for the sandbox, and so that two decisions never cross
 
     def package_of(incident_id: str) -> Package:
@@ -276,13 +287,29 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
         with one_at_a_time:
             package = package_of(incident_id)
             if package.status == "verifying":
-                package.recovery = ask_platform(lambda platform, report: check_recovery(platform, report, package, sandbox_url), incident_id)
-                if package.recovery.result != "waiting":
-                    package.status = package.recovery.result
-                packages.save(package)
+                look(package)
         if package.recovery is None:
             raise ApiError(409, "wrong_state", "Nobody has reported this patch as applied")
         return {"status": package.status} | package.recovery.model_dump(mode="json")
+
+    def look(package: Package) -> None:
+        """Read-only. An approved patch that nobody has applied yet stays as it is."""
+        found = ask_platform(lambda platform, report: check_recovery(platform, report, package, sandbox_url), package.incident_id)
+        if found.result != "waiting":
+            package.status = found.result
+        elif package.status == "approved":
+            return
+        package.recovery = found
+        packages.save(package)
+
+    def after_run() -> None:
+        with one_at_a_time:
+            for incident_id in packages.waiting():
+                try:
+                    look(packages.read(incident_id))
+                except ApiError:        # another platform, or it cannot be read now
+                    continue
+    return after_run
 
 
 def add_page(app: FastAPI, folder: Path) -> None:
@@ -293,7 +320,7 @@ def add_page(app: FastAPI, folder: Path) -> None:
 
     def show():
         return FileResponse(folder / "index.html", headers=only_here)
-    for path in ("/", "/live", "/saved", "/incidents/{incident_id}", "/incidents/{incident_id}/approval", "/saved/incidents/{incident_id}"):
+    for path in ("/", "/live", "/connect", "/saved", "/incidents/{incident_id}", "/incidents/{incident_id}/approval", "/saved/incidents/{incident_id}"):
         app.get(path, include_in_schema=False)(show)
 
 

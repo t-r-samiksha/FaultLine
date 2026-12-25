@@ -1,38 +1,36 @@
-"""What the LLM adds to an investigation. It runs after the verdict is chosen, so it cannot change or delay it.
+"""What the LLM adds to an investigation. The AI can choose what to check next. It never decides the verdict.
 
 1. Read the team's notes and list the changes they mention. These are leads.
 2. Confirm each lead with our own code, in the platform's own records. Only a confirmed one can become a suspect.
-3. If the case is unresolved, let the LLM pick further checks from a fixed list. Our code runs them.
+3. If the case is still open, let the LLM pick the next check from a fixed list (next_checks.py). Our code runs it.
 4. Explain the finished verdict in plain words. Without the LLM, a fixed template does it.
 """
-import json
 import re
 from datetime import datetime, time, timedelta, timezone
 
 from faultline.engine.detect import same_weekdays
 from faultline.engine.suspects import LOOK_BACK
-from faultline.formats import (Assistant, Claim, FoundOrder, FurtherCheck, Lead, Suspect, VerdictType, WrittenReport)
+from faultline.formats import Assistant, Claim, FoundOrder, Lead, Suspect, WrittenReport
 from faultline.llm.client import LLMClient
-from faultline.llm.formats import AllowedCheck, SourceText
+from faultline.llm.formats import SourceText
 from faultline.llm.prompts import PROMPT_VERSION, VERDICT_MEANING
 from faultline.llm.safety import scan_for_orders
-from faultline.llm.tasks import extract_changes, suggest_next_check, write_report
+from faultline.llm.tasks import extract_changes, write_report
 
 NOTES_BACK = timedelta(days=30)
 MAX_NOTE_CHARS = 6_000      # the newest notes that fit. The rest are counted, never dropped in silence
 MAX_RESULT_CHARS = 900      # of a check's result, for the LLM only. The evidence holds all of it
-MAX_ROUNDS = 3
 
 
 def midnight(day) -> datetime:
     return datetime.combine(day, time(), timezone.utc)
 
 
-# The only checks the LLM can ask for. Each one just reads, and takes nothing from the LLM.
+# The checks that only read. The LLM can ask for one by its name, and gives it nothing else. next_checks.py adds two tests.
 CHECKS = {
     "job_history": ("The status and errors of every job in the last 7 days",
                     lambda c, d: c.job_runs(midnight(d.day) - timedelta(days=7), midnight(d.day) + timedelta(days=2))),
-    "older_changes": ("Changes from 7 to 30 days before the bad day. The investigation looked only at the last 7 days",
+    "older_changes": ("All changes from 7 to 30 days before the bad day, also those that do not touch the steps of the number",
                       lambda c, d: c.changes(midnight(d.day) - NOTES_BACK, midnight(d.day) - LOOK_BACK)),
     "records_due": ("How many records the number should have covered on the bad day, by priority",
                     lambda c, d: c.records_due(d.day)),
@@ -44,10 +42,11 @@ CHECKS = {
 }
 
 
-def assist(connector, log, llm: LLMClient) -> None:
-    """Never raises. Whatever goes wrong here, the verdict is already there."""
-    run = log.run
-    run.report = from_template(run)
+def prepare(connector, log, llm: LLMClient) -> list[SourceText]:
+    """Read the notes and follow them. Never raises: without the AI the investigation goes on.
+
+    For an open case this happens before the verdict, otherwise after it."""
+    run, notes = log.run, []
     llm.on_call = log.trace.llm_call
     part = run.assistant = Assistant(
         status="off" if llm.is_off else "unavailable" if llm.model is None else "ok", reason=llm.why_off,
@@ -56,20 +55,35 @@ def assist(connector, log, llm: LLMClient) -> None:
         log.trace.state("investigating", step="notes")
         notes = read_notes(connector, log, part)
         if llm.model:
-            log.save()                          # the page can show the verdict while the LLM works
+            log.save()                          # the page can show what is known while the LLM works
             release = getattr(connector, "release", None)
             if release:
                 release()                       # or waiting for the LLM would keep the pipeline waiting too
             follow_notes(connector, log, llm, notes)
-            if run.verdict.verdict == VerdictType.INSUFFICIENT_EVIDENCE:
-                log.trace.state("investigating", step="next_checks")
-                look_further(connector, log, llm)
+    except Exception as error:
+        stopped(log, error)
+    return notes
+
+
+def assist(connector, log, llm: LLMClient) -> None:
+    """After the verdict: the report in plain words. Never raises, and cannot change the verdict."""
+    run = log.run
+    run.report = from_template(run)
+    if run.assistant is None:
+        prepare(connector, log, llm)
+    try:
+        if llm.model:
             log.trace.state("investigating", step="report")
             explain(log, llm)
     except Exception as error:
-        log.trace.rule("assistant_stopped", error=type(error).__name__)
-        part.status, part.reason = "unavailable", f"it stopped after an unexpected error ({type(error).__name__})"
-    part.waited_seconds = round(llm.seconds_waited, 1)
+        stopped(log, error)
+    run.assistant.waited_seconds = round(llm.seconds_waited, 1)
+
+
+def stopped(log, error: Exception) -> None:
+    log.trace.rule("assistant_stopped", error=type(error).__name__)
+    part = log.run.assistant
+    part.status, part.reason = "unavailable", f"it stopped after an unexpected error ({type(error).__name__})"
 
 
 def note_failure(part: Assistant, task: str, result) -> None:
@@ -148,6 +162,10 @@ def as_row(suspect: Suspect) -> dict:
             "before_ref": suspect.before_ref, "after_ref": suspect.after_ref, "effective_at": suspect.effective_at.isoformat()}
 
 
+def sentences(text: str) -> list[str]:
+    return [part for part in re.split(r"(?<=[.!?])\s+|\n", text) if part.strip()]
+
+
 def squeeze(text: str) -> str:
     return " ".join(text.split())
 
@@ -190,47 +208,15 @@ def add_suspect(run, lead: Lead, row: dict, evidence_id: str) -> None:
         suspect = Suspect(suspect_id=f"SUS-{len(run.suspects) + 1:02d}", change_ref=row["ref"], summary=row["summary"],
                           layer=row["layer"], target=row["target"], effective_at=row["effective_at"],
                           before_ref=row["before_ref"], after_ref=row["after_ref"], replayable=False, from_note=True,
-                          reason="A team note led to it after the verdict. It is older than the changes we test, so it was not "
-                                 "tested and did not affect the verdict", evidence_ids=[evidence_id])
+                          reason="A team note led to it. It is older than 7 days and does not touch the steps of the number, so it was "
+                                 "not tested and did not affect the verdict", evidence_ids=[evidence_id])
         run.suspects.append(suspect)
     lead.status, lead.suspect_id = "confirmed", suspect.suspect_id
     lead.why = f"The platform's own records show it: {row['summary']}"
     lead.evidence_ids = [*lead.evidence_ids, evidence_id]
 
 
-# 3. Further checks
-
-def look_further(connector, log, llm: LLMClient) -> None:
-    run, part, day = log.run, log.run.assistant, log.run.detection
-    situation = [SourceText(kind="fact", evidence_ids=c.evidence_ids, text=c.text) for c in run.verdict.causal_chain]
-    situation += [SourceText(kind="missing", text=text) for text in run.verdict.missing + run.verdict.would_settle]
-    situation += [SourceText(kind=f"{lead.status} lead from a note", evidence_ids=lead.evidence_ids, text=lead.quote) for lead in part.leads]
-    left, newest = dict(CHECKS), getattr(connector, "last_run", lambda: None)()
-    for _ in range(MAX_ROUNDS):
-        result = suggest_next_check(llm, situation, [AllowedCheck(check_id=i, description=text) for i, (text, _) in left.items()])
-        note_failure(part, "Choosing a check", result)
-        if result.output is None:
-            return
-        chosen, ideas = result.output.next_check_id, [Claim(text=i.idea, evidence_ids=i.evidence_ids) for i in result.output.ideas]
-        if chosen is None:
-            part.ideas = part.ideas or ideas
-            return
-        if getattr(connector, "last_run", lambda: None)() != newest:
-            part.reason = "The pipeline has run again, so no further checks were made"
-            return
-        question, read = left.pop(chosen)
-        fact = read(connector, day)
-        evidence_id = log.record(fact)
-        part.ideas = ideas
-        part.checks.append(FurtherCheck(check_id=chosen, question=question, why=result.output.reason, rows=len(fact.result),
-                                        evidence_ids=[evidence_id]))
-        log.trace.rule("further_check", check_id=chosen, rows=len(fact.result), evidence_id=evidence_id)
-        text = json.dumps(fact.result, separators=(",", ":"))
-        shown = text if len(text) <= MAX_RESULT_CHARS else text[:MAX_RESULT_CHARS] + f"... cut. It has {len(fact.result)} rows"
-        situation.append(SourceText(kind=f"result of the check {chosen}", evidence_ids=[evidence_id], text=shown))
-
-
-# 4. The report
+# 3. The report
 
 def facts_of(run) -> list[Claim]:
     """The claims behind the verdict, worded so that each one is clear on its own, and the main counts."""

@@ -183,3 +183,11 @@ h1 { overflow-wrap: anywhere; }
 textarea { display: block; width: 100%; max-width: 40rem; min-height: 4rem; font: inherit; margin: .3rem 0 .8rem; }
 .buttons { display: flex; flex-wrap: wrap; gap: .6rem; }
 button:disabled { opacity: .55; cursor: default; }
+.recovered { background: var(--ok-soft); color: var(--ok); font-weight: 700; font-size: 1.2rem; }
+.button { display: inline-block; background: var(--link); color: #fff; text-decoration: none; border-radius: 4px; padding: .3rem .8rem; }
+.steps li { margin: .5rem 0; } .steps code, .connection code { font-size: .95em; } .warn-text { color: #8a5300; }
+.connection th { text-align: left; font-weight: 600; } .connection td:first-child { white-space: nowrap; }
+.rounds ol { list-style: none; margin: 0; padding: 0; } .rounds li { border-top: 1px solid var(--line, #cfd8dd); padding: .7rem 0; } .rounds h3 { margin: 0 0 .3rem; }
+.who { font-weight: 400; font-size: .85em; background: var(--ground); border-radius: 4px; padding: .1rem .5rem; white-space: nowrap; }
+.rounds dl { display: grid; grid-template-columns: 9rem 1fr; gap: .2rem 1rem; margin: 0; } .rounds dt { color: var(--quiet, #55656f); } .rounds dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 40rem) { .rounds dl { grid-template-columns: 1fr; } }

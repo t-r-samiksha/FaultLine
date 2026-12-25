@@ -111,7 +111,7 @@ def evidence_for_llm(run) -> str:
     platform = run.platform or "mini_fedex"
     with CONNECTORS[platform]() as c:
         start = pipeline.settings.day_start(day)
-        changes = c.changes(start - timedelta(days=7), start + timedelta(days=2)).result
+        changes = c.changes(start - timedelta(days=30), start + timedelta(days=2)).result        # as far back as FAULTLINE looks
         edits = sql_edits(c.conn.execute(PLATFORMS[platform].old_sql).fetchall())
         groups = [g for g in c.affected_groups(run.detection.metric, [day - timedelta(days=7), day]).result]
         history = [c.metric_history(m, 9).result for m in c.watched_metrics(run.detection.metric)]
@@ -178,6 +178,11 @@ def llm_part(run) -> dict | None:
             "report": {"by": run.report.written_by, "sentences": [s.text for s in run.report.sentences], "facts": [c.text for c in run.verdict.causal_chain]}}
 
 
+def rounds_of(run) -> dict:
+    """The further checks of an open case, and how it ended."""
+    return said(run) | {"checks": [[r.check_id, r.chosen_by] for r in run.rounds]}
+
+
 def one(fault: str, seed: int, folder: Path, platform: str = "mini_fedex") -> dict:
     truth, row = PLATFORMS[platform].load(fault, seed), {"platform": platform, "fault": fault, "seed": seed}
     chosen = CONNECTORS[platform]
@@ -190,6 +195,10 @@ def one(fault: str, seed: int, folder: Path, platform: str = "mini_fedex") -> di
         row[method] = said(run) | {"seconds": round(time.monotonic() - began - waited, 1), "incident_id": run.incident_id}
         if method == "faultline":
             row["llm_inside"], full = llm_part(run), run
+            row["rounds"] = {"with the AI": rounds_of(run), "fixed order": None}
+            if run.rounds and run.assistant.status != "off":        # the same open case again, without the AI
+                with chosen() as connector:
+                    row["rounds"]["fixed order"] = rounds_of(investigate(connector, chosen.main_metric, folder=folder))
     llm = LLMClient.from_env()
     row["llm_alone"] = ask_alone(llm, full) if llm.model else {"result": "not run", "why": llm.why_off}
     for method in METHODS:

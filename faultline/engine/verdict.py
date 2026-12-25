@@ -67,7 +67,8 @@ def conclude(run: Investigation) -> None:
                 if run.replay.confirmed_both_ways else
                 "Each cause breaks the number alone, and only undoing all of them fixes it")
         chain.append(Claim(text=text, evidence_ids=runs))
-        missing = []
+        found, missing = about_older(run, causes)
+        chain += found
     elif verdict == VerdictType.NOT_CAUSED_BY_KNOWN_CHANGE:
         clues = explanations(run.checks)
         chain += why_no_change(run) + [Claim(text=c.text, evidence_ids=c.evidence_ids) for c in clues]
@@ -89,6 +90,24 @@ def conclude(run: Investigation) -> None:
                           would_settle=what_would_settle(run) if verdict == VerdictType.INSUFFICIENT_EVIDENCE else [])
 
 
+def about_older(run: Investigation, causes: list[Suspect]) -> tuple[list[Claim], list[str]]:
+    """What a proof says about changes that are more than a week old."""
+    day, chain, missing = run.detection.day, [], []
+    slept = [s for s in causes if s.older]
+    for s in slept:
+        chain.append(Claim(text=f"{s.suspect_id} was made on {s.effective_at.date()}. It was harmless when it was made, and harmful since {day}: "
+                                "the number a week earlier was still normal", evidence_ids=s.evidence_ids[:1] + run.detection.evidence_ids))
+    if slept and len(slept) == len(causes):
+        chain.append(Claim(text=f"No cause was made close to {day}, so something that is not in the change log may also have changed",
+                           evidence_ids=ids_of(slept)[:1] + run.replay.evidence_ids[:1] + [r.evidence_id for r in run.replay.runs[:1]]))
+        missing.append(f"What else changed shortly before {day}. The change log does not say")
+    waiting = [s for s in run.suspects if s.suspect_id in run.replay.older_not_tested]
+    if waiting:
+        chain.append(Claim(text=f"{names(waiting)}: older, touches the same steps, and was not tested. It may play a part too",
+                           evidence_ids=ids_of(waiting)))
+    return chain, missing
+
+
 def why_no_change(run: Investigation) -> list[Claim]:
     """The reasons for saying that no known change caused it."""
     replay, undone = run.replay, run.replay.runs[0].changes_on
@@ -96,7 +115,7 @@ def why_no_change(run: Investigation) -> list[Claim]:
     chain = [Claim(text=f"The sandbox gives {replay.runs[-1].metric_value} and the live number is {run.detection.actual}, "
                         f"without any of the untested changes{also}",
                    evidence_ids=[r.evidence_id for r in replay.runs])]
-    untested = [s for s in run.suspects if not s.replayable]
+    untested = [s for s in run.suspects if not s.replayable and not s.older]
     still_open = [s for s in untested if s.status == SuspectStatus.OPEN]
     if still_open:
         chain.append(Claim(text=f"{count(still_open, 'This', 'These')} not tested: {names(still_open)}. "
@@ -106,7 +125,7 @@ def why_no_change(run: Investigation) -> list[Claim]:
         chain.append(Claim(text="No untested change can alter the source data or the calculation, according to the "
                                 f"system inventory and the lineage. They changed: {', '.join(targets)}",
                            evidence_ids=ids_of(untested) + replay.evidence_ids[:1]))
-    return chain
+    return chain + about_older(run, [])[0]
 
 
 def what_we_know(run: Investigation) -> tuple[list[Claim], list[str]]:

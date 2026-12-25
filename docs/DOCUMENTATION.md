@@ -167,7 +167,7 @@ flowchart TD
 | 3. List suspects | Git, config, schema, station, permission and batch history | Turn each change into one suspect; drop those that cannot reach the metric | Suspect list | Our code |
 | 4. Replay or check | Suspects, data snapshots | Re-run with changes undone, or check other evidence | Replay runs, evidence | Our code |
 | 5. Verdict | All evidence | Apply fixed rules | Verdict and causal chain | Our code |
-| 5b. Assistant | The finished report and the team's notes | Find changes nobody logged, pick further checks, write the summary (section 12) | Leads, checks and a summary. The verdict stays the same | LLM, checked by our code |
+| 5b. Assistant | The open case, the team's notes, and later the finished report | Find changes nobody logged, choose the next check while the case is open, write the summary (section 12) | Leads, a choice and a summary. It never decides the verdict | LLM, checked by our code |
 | 6. Draft fixes | Proven or supported cause | Write two or three patches | Patches | LLM |
 | 7. Test fixes | Patches | Run five tests in the sandbox | Pass or reject, with reasons | Our code |
 | 8. Package | Everything above | Assemble proof, patch, risks and rollback | JSON and readable page | Our code, LLM wording |
@@ -188,9 +188,15 @@ sequenceDiagram
     F->>P: Read metrics, history and logs (read-only)
     F->>S: Re-run with changes undone
     S-->>F: Results of each run
+    opt The case is still open, up to 3 rounds
+        F->>L: What is unknown, and the list of checks
+        L-->>F: The name of one check
+        F->>S: Our code runs it, for example with older changes undone
+        S-->>F: Results
+    end
     F->>F: Apply verdict rules
-    F->>L: Masked notes and the finished verdict
-    L-->>F: Leads and a summary, checked by our code
+    F->>L: The finished verdict and its facts
+    L-->>F: A summary, checked by our code
     Note over F,E: From here on: Level 2, when the engineer asks for it
     F->>F: Draft patches
     F->>S: Test each patch
@@ -434,7 +440,9 @@ FaultLine/
 ├── demo_courier/               # a second invented company, on its own database
 ├── faultline/
 │   ├── investigate.py          # one investigation from start to end
-│   ├── assistant.py            # what the LLM may do, after the verdict
+│   ├── assistant.py            # reads notes and writes the report with the LLM
+│   ├── next_checks.py          # the rounds for an open case: the AI may choose the next check
+│   ├── connect.py              # checks a connection, and says which verdicts are possible
 │   ├── formats.py, sandbox.py, env.py
 │   ├── api/                    # endpoints, saved reports, queue and watcher
 │   ├── connectors/             # base.py lists the functions; one file for each platform
@@ -669,6 +677,8 @@ python manage.py break newest_only               # the other half: harmless
 python manage.py break new_scan_code             # one station sends a new code instead of DELIVERED; not logged
 python manage.py break earlier_promise           # new SQL lowers every day, including the past
 python manage.py break same_sum                  # new SQL that gives the same numbers: harmless
+python manage.py break sleeping_cleanup          # an SQL clean-up from 12 days ago becomes harmful when two stations merge
+python manage.py break sleeping_unlogged         # the same, but the merge is not in the change log
 python manage.py setup                           # back to a healthy platform
 ```
 
@@ -738,6 +748,10 @@ A lower row count is not always a fault. Each check follows the rules of that st
 - Code versions that the pipeline did not use in the run that produced the number
 
 Dropped changes stay in the log with the reason.
+
+**Changes that were logged late.** People often write a change down hours after it began. The time in the log is then too late, and the rule above would drop the real cause. So our rule is: *if records from before the logged time already show the new value, the logged time is late and proves nothing.* Such a change is not dropped. Replay tests it like any other, so a harmless change that was logged late is cleared and not blamed. This works for changes to the scans' station codes and scan types, where the records can be asked. If no earlier record shows the new value, the change is dropped as before.
+
+**Changes that slept.** A change can be harmless when it is made and become harmful weeks later, when something else changes. So changes from 7 to 30 days ago are listed too, if they touch something that feeds the number. They are marked `older` and tested in a second step (section 10.4). An older change that cannot be undone is not blamed and not cleared. The report names it and says that it was not tested.
 
 **A change that was not ruled out is never dropped.** If no cause is proven, a dropped change that was not tested and could alter the source data or the calculation (section 10.6) becomes open again. It keeps its reason, followed by "but it was not ruled out".
 
@@ -821,6 +835,17 @@ The result cannot be made smaller by removing any single change. It is not guara
 
 **When something cannot be undone:** if a change that feeds the metric cannot be undone, it is present in every run and may hide half of the cause. Replay then names no cause and lists what is missing.
 
+**The second step: older changes.** The first search looks only at the last 7 days and leaves the older changes in place. Then:
+
+| After the first search | The question | If the answer is no | If it is yes |
+| --- | --- | --- | --- |
+| A cause is proven | Does the cause alone still break the number when the older changes are undone too? | An older change is part of the cause. Search again among all changes | The proof stays as it is. This costs one run |
+| Still wrong with every recent change undone | Is it still wrong when the older changes are undone too? | An older change matters. Search again among all changes | The older changes are cleared |
+
+An older change that is part of the cause is reported as "harmless when it was made, and harmful since" the bad day. The number of the same weekday one week earlier was normal, and the change was already there. If *every* cause is older, something else must have woken it, so the report adds that something that is not in the change log may also have changed. If a limit stops the second search, no cause is named, because we then know that the first answer was incomplete.
+
+**How this could fail.** Changes older than 30 days are not tested. If an older version of a step's SQL is inside a newer version that is also being tested, undoing only the older one has no effect.
+
 **Keeping replay reliable**
 
 - Do not replay models that use the current time. A fixed "as of" time could replace this later.
@@ -890,7 +915,7 @@ def decide_verdict(replay, checks):
 - **Two or more separate causes** are `PROVEN` only if each breaks the healthy version alone, each is confirmed both ways with the others undone, and undoing all of them fixes the number. Causes that share a change are not separate.
 - Normal days get no verdict. Too little history gives `INSUFFICIENT_EVIDENCE`.
 
-The LLM cannot set or change a verdict.
+The AI can choose what to check next. It never decides the verdict. The same rules look at the results of every check, whoever chose it.
 
 ### 10.7 Evidence log
 
@@ -997,7 +1022,7 @@ If the package changes after the engineer opened it, the approval is refused and
 
 1. The engineer runs `scripts/apply_patch.sh` with their own login, or applies the patch in Git.
 2. The engineer or the normal schedule re-runs the pipeline. FAULTLINE cannot trigger it, because that would write to live tables.
-3. The engineer clicks **I have applied this**.
+3. After an approval, FAULTLINE looks at every new pipeline run by itself. The engineer can also click **I have applied this**.
 4. FAULTLINE waits for a finished run that started after that time, then reads the results.
 5. It checks the first four tests again and compares live with the sandbox. They must match within 0.5 percentage points.
 6. If everything passes, the incident is resolved. If not, FAULTLINE recommends a rollback and investigates again. Any new fix needs a new approval.
@@ -1033,7 +1058,7 @@ The code is `faultline/fixes.py`, the endpoints are in `faultline/api/app.py`, a
 | A sent-back note becomes evidence for a new investigation | The note is saved, and the fixes are drafted and tested again as the next version |
 | Roles | None. Decisions need a JSON request, so another website cannot send one |
 | FAULTLINE waits for a run that started after the reported time | It waits for a new run that used exactly the approved SQL. The demo's clock is in 2027, so times cannot be compared |
-| `scripts/apply_patch.sh` | `python manage.py apply INC-0007.patch`, which belongs to the demo company and uses its login |
+| `scripts/apply_patch.sh` | `python manage.py apply INC-0007.patch`, or **Deploy approved patch** on the demo company's own website. Both belong to the company and use its login |
 
 **How it could fail.** The comparison is the same data without the causes. If the earlier SQL was also wrong in some way, putting it back passes the tests and brings that old error back.
 
@@ -1043,7 +1068,12 @@ The code is `faultline/fixes.py`, the endpoints are in `faultline/api/app.py`, a
 
 ### 12.1 When it works
 
-**Only after the verdict and the impact are finished.** So a slow, broken or hostile model cannot change them or make them wait. Before the first call, the connector ends its snapshot, so the pipeline can run again.
+**The AI can choose what to check next. It never decides the verdict.** It works at two moments:
+
+1. **While a case is still open**, before the verdict. It reads the team's notes and chooses the next check from our fixed list.
+2. **After the verdict.** It explains the result in plain words. If the case was never open, it also reads the notes only now.
+
+Our own code runs each check, and the fixed rules of section 10.6 look at the result. What the model says is never evidence, and a PROVEN result is never put to it. Before the first call, the connector ends its snapshot, so the pipeline can run while the model thinks.
 
 | Job | Our code | LLM |
 | --- | --- | --- |
@@ -1053,17 +1083,33 @@ The code is `faultline/fixes.py`, the endpoints are in `faultline/api/app.py`, a
 | Write the summary | Checks every number and evidence ID, and writes the verdict sentence | Yes |
 | Draft and test fixes (Level 2) | Yes | No. An engineer can add their own SQL |
 
-With the LLM off, only the notes, the further checks and the written summary are lost. The summary then comes from a fixed template.
+With the LLM off, a fixed order makes the further checks. Only the leads from notes and the model's wording are lost, and the summary comes from a fixed template.
+
+**The rounds for an open case** (`faultline/next_checks.py`)
+
+A case is open when the fixed rules would say INSUFFICIENT_EVIDENCE. Then there are at most three rounds, inside the same limits for replay:
+
+| Check | What it does | Can it decide the case? |
+| --- | --- | --- |
+| `test_noted_change` | Undoes the older change that a team note points to. Our own comparison of the note with the platform's records must confirm it | Yes |
+| `test_older_changes` | Undoes every change from 7 to 30 days ago that touches the steps of the number | Yes |
+| `job_history`, `older_changes`, `records_due`, `records_due_a_week_before`, `affected_groups`, `system_inventory` | Only read. The result is saved as evidence for a person | No |
+
+- The AI picks one by its name. It cannot write SQL, a command or a parameter. A name that is not on the list is refused.
+- **The tests that can decide the case always get a round.** If only as many rounds are left as there are such tests, nothing else is offered. So a poor choice costs a round, and never the answer.
+- Without the AI, after an error, or when it says that no check would help, the fixed order goes on: the noted change, the older changes, then the reading checks.
+- If the pipeline has run again, the rounds stop, because the platform's tables no longer show the same moment.
+- The page shows each round: what was unknown, which check was chosen, by whom and why, what came back, and what that changed.
+
+**How this could fail.** The model may choose badly, which costs time. A note with ordinary words only cannot be matched with a change, and then points to nothing.
 
 ### 12.2 Calls
 
 | Call | Input | Output | What our code does with it |
 | --- | --- | --- | --- |
 | `extract_changes` | Masked notes | Possible changes, each with an exact quote | Looks for the same change in the platform's own records. Only a match becomes a suspect, marked "from a note". The others are shown as unconfirmed leads |
-| `suggest_next_check` | The open case | The ID of one check | Runs that read-only check. At most three rounds, and only for `INSUFFICIENT_EVIDENCE`. A result is evidence; the suggestion is not. The verdict stays the same |
+| `suggest_next_check` | The open case | The ID of one check | Runs that check, at most three times and only for an open case. A result is evidence; the suggestion is not. The fixed rules then decide |
 | `write_report` | The verdict and facts, already decided | Sentences with evidence IDs | Refuses unknown IDs and numbers that are not in the facts |
-
-The fixed checks are: job history, older changes, records due, records due a week before, affected groups, and the system inventory.
 
 ### 12.3 Controls
 
@@ -1284,11 +1330,12 @@ One investigation runs at a time and the rest wait in a queue. During an investi
 
 ### 14.2 Endpoint list
 
-**Built:** `/health`, `/usage`, `/signals`, `/events`, `/incidents`, `/incidents/{id}`, `/incidents/{id}/events`, `/incidents/{id}/trace`, and for Level 2 `/fixes`, `/package`, `/package/patch`, `/decision`, `/applied` and `/verification` below `/incidents/{id}`. The full report from `/incidents/{id}` already holds the location, suspects, replays, evidence and verdict, so those separate endpoints do not exist. `POST /incidents/{id}/package` is new: it drafts and tests the fixes, because this happens only when a person asks.
+**Built:** `/health`, `/connection`, `/usage`, `/signals`, `/events`, `/incidents`, `/incidents/{id}`, `/incidents/{id}/events`, `/incidents/{id}/trace`, and for Level 2 `/fixes`, `/package`, `/package/patch`, `/decision`, `/applied` and `/verification` below `/incidents/{id}`. The full report from `/incidents/{id}` already holds the location, suspects, replays, evidence and verdict, so those separate endpoints do not exist. `POST /incidents/{id}/package` is new: it drafts and tests the fixes, because this happens only when a person asks.
 
 | Method | Path | Purpose | Role | Level |
 | --- | --- | --- | --- | --- |
 | GET | `/health` | Is the service up? | None | 1 |
+| GET | `/connection` | Check the platform and the sandbox now, and say which verdicts are possible | None | 1 |
 | POST | `/signals` | Send an alert and start an investigation | monitor, engineer | 1 |
 | GET | `/events` | Live stream: an incident is new or has changed | viewer | 1 |
 | GET | `/incidents` | List incidents | viewer | 1 |
@@ -1381,7 +1428,7 @@ Errors: `400` unknown metric or source, `401` missing or wrong token, `422` miss
 
 **200**
 
-The saved report, unchanged, plus `status`, `created_at` and `progress`. Parts that are not ready yet are `null` or empty.
+The saved report, unchanged, plus `status`, `created_at`, `progress` and `fix`. `fix` is the state of the fix (section 11), or `null` when none was drafted. Parts that are not ready yet are `null` or empty.
 
 ```json
 {
@@ -1419,7 +1466,7 @@ data: {"status": "verdict_ready"}
 | --- | --- |
 | `state` | A change of state or step |
 | `tool_call` | A read of the platform or the sandbox |
-| `llm_call` | One call to the model, after the verdict |
+| `llm_call` | One call to the model |
 | `replay` | One replay run |
 | `rule` | A fixed rule that was applied |
 | `verdict` | The rule that chose the verdict |
@@ -1751,6 +1798,7 @@ All errors use one shape.
 | `/` | Incidents, live | Built |
 | `/live` | The newest investigation. A new one opens by itself | Built |
 | `/incidents/:id` | One investigation, live or finished | Built |
+| `/connect` | What FAULTLINE can read now, and how to connect another system | Built |
 | `/saved`, `/saved/incidents/:id` | Saved runs, clearly labelled. They need no API | Built |
 | `/incidents/:id/approval` | Draft, review and decide on a fix, and see the recovery | Built |
 | `/incidents/:id/report`, `/system` | A page to print, and a system page | Not built. The trace can be opened as Markdown |
@@ -1893,7 +1941,7 @@ The API uses the same read-only login. During an investigation it holds a read l
 
 | Threat | Control |
 | --- | --- |
-| Instructions hidden in logs or commits | Marked as untrusted data; the LLM has no tools and is asked only after the verdict; output must fit a format; suspicious text is reported |
+| Instructions hidden in logs or commits | Marked as untrusted data; the LLM has no tools, can only name a check from our list, and never decides the verdict; output must fit a format; suspicious text is reported |
 | Harmful SQL in a drafted fix | Must be a single `SELECT`; runs only in the sandbox with a limited login and a time limit |
 | Patch touching protected files | Only listed folders are allowed |
 | Secrets or personal data leaking | Masked before storage, LLM calls and reports |
@@ -1974,6 +2022,7 @@ Never commit `.env`.
 | `python manage.py break <fault> --seed <n>` | Inject a chosen fault |
 | `python manage.py status` | Show the dashboard number |
 | `python -m faultline.investigate` | One investigation in the terminal |
+| `python -m faultline.connect` | Check the connection to a platform, and say which verdicts are possible |
 | `python -m faultline.api` | Start the API and the watcher. Add `--port <n>` for another port |
 | `python -m pytest` | Run the tests. Stop the API first, or it investigates the test data |
 | `python -m bench.run --seed <n>` | Run the benchmark |
@@ -1985,7 +2034,7 @@ Never commit `.env`.
 | Problem | What FAULTLINE does |
 | --- | --- |
 | Platform cannot be reached | Retries three times, then records it as missing evidence |
-| LLM is down or returns bad output | Retries once, then uses the template. The verdict was already saved |
+| LLM is down or returns bad output | Retries once, then the fixed order and the template take over. The verdict is the same |
 | The free limit of the LLM is reached | Waits up to 150 seconds, unless another investigation is waiting. Then uses the template |
 | Sandbox does not reproduce the problem | Stops replay and reports the mismatch |
 | Old version or snapshot is missing | Marks the suspect as not replayable and uses evidence checks |

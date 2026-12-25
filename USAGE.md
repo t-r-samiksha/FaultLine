@@ -16,7 +16,7 @@
 | Answer format | A strict JSON schema, checked again by our code |
 | What is sent | Synthetic data only, after masking |
 
-The model is asked only after the verdict. Without a key it is off, and the verdict is the same.
+The AI can choose what to check next. It never decides the verdict. Without a key it is off, a fixed order runs the same checks, and the verdict is the same.
 
 **Claude is supported in the code but was not used by FAULTLINE.** That path was tested only with simulated replies. It takes no temperature or seed.
 

@@ -18,6 +18,12 @@ READABLE_TABLES = """
 SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = %s AND c.relkind = 'r' AND has_table_privilege(c.oid, 'SELECT') ORDER BY 1"""
 
+# Tables that this login could change, in any schema of the platform's database.
+WRITABLE_TABLES = """
+SELECT n.nspname || '.' || c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relkind IN ('r', 'p', 'v', 'f') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_t%'
+  AND (has_any_column_privilege(c.oid, 'INSERT, UPDATE') OR has_table_privilege(c.oid, 'DELETE, TRUNCATE')) ORDER BY 1"""
+
 # What an error of a job is about: (kind, pattern that finds the object).
 ERRORS = [("schema", r"column \W?(?:\w+\.)?(\w+)\W? does not exist"),
           ("schema", r"relation \W?(?:\w+\.)?(\w+)\W? does not exist"),
@@ -161,6 +167,14 @@ class PostgresConnector:
         finally:
             self.conn.rollback()
         raise PlatformError("This login can write to the platform. FAULTLINE needs a read-only login.")
+
+    def writable_tables(self) -> list[str]:
+        """For the connection check. The start tries one write; this looks at the rights to every table."""
+        return [name for name, in self.conn.execute(WRITABLE_TABLES)]
+
+    def server_started(self) -> str:
+        """Tells two database servers apart, for the connection check."""
+        return str(self.conn.execute("SELECT pg_postmaster_start_time()").fetchone()[0])
 
     def _ask(self, query: str, params: tuple = ()) -> Fact:
         """Run one query. If a table or column is gone, the answer is empty and the request says why."""

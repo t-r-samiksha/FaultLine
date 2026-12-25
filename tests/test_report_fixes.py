@@ -57,7 +57,9 @@ def test_different_counts_are_all_shown(tmp_path):
     late = [r["wrongly_bad"] for r in right]
     assert impact.summary.startswith(f"Between {min(late)} and {max(late)} parcels wrongly marked late")
     assert impact.summary.endswith("depending on which change was intended")
-    assert {r.run_id for r in impact.results} <= {r.run_id for r in run.replay.runs} and len(run.replay.runs) == 4
+    assert {r.run_id for r in impact.results} <= {r.run_id for r in run.replay.runs} and len(run.replay.runs) == 5
+    # The first four test the two changes. The last one clears the harmless change that is two weeks old.
+    assert all(r.older_on for r in run.replay.runs[:4]) and run.replay.runs[4].older_on == []
 
 
 def test_equal_counts_give_one_result(tmp_path):

@@ -65,15 +65,17 @@ flowchart LR
     D --> L[2 Locate<br>first wrong step]
     L --> S[3 Suspects<br>every recent change]
     S --> R[4 Replay in a sandbox<br>with changes undone]
-    R --> V[5 Verdict<br>fixed rules]
+    R -->|still open| N[Next check, up to 3<br>the AI or a fixed order chooses]
+    N --> V[5 Verdict<br>fixed rules]
+    R --> V
     V --> I[6 Impact<br>records counted]
-    I --> A[LLM: reads notes,<br>explains the verdict]
+    I --> A[AI explains the verdict<br>in plain words]
     A --> H[A human decides]
 ```
 
 1. **Detect.** Compares the newest number with the same weekday in the past eight weeks, as it was first published then. It also reports past days whose number has changed since.
 2. **Locate.** Measures every pipeline step and finds the first one that differs, and what the bad records share.
-3. **Suspects.** Lists every change of the last seven days, also those that nobody logged. It drops only what cannot matter, and says why.
+3. **Suspects.** Lists every change of the last seven days, also those that nobody logged, and older ones (up to 30 days) that touch the same steps. It drops only what cannot matter, and says why.
 4. **Replay.** Copies the inputs to a separate database, with record IDs replaced. There it re-runs the pipeline with changes undone, until it knows the smallest set that breaks the number.
 5. **Verdict.** Fixed rules choose one of four. No model is involved.
 6. **Impact.** Counts which records got the wrong result.
@@ -85,7 +87,7 @@ flowchart LR
 | NOT_CAUSED_BY_KNOWN_CHANGE | It stays wrong with every change undone, and the records explain why. For example, a real delay |
 | INSUFFICIENT_EVIDENCE | We cannot tell. The report lists what is missing |
 
-The LLM is asked only **after** the verdict. It reads the team's notes for changes that nobody logged, picks further checks from a fixed list when a case is unresolved, and writes the summary. Our code confirms each lead in the platform's own records and checks every number and evidence ID in the text.
+**The AI can choose what to check next. It never decides the verdict.** It reads the team's notes for changes that nobody logged, picks the next check from a fixed list while a case is still open, and writes the summary. Our code confirms each lead in the platform's own records and checks every number and evidence ID in the text.
 
 ## From cause to fix
 
@@ -144,7 +146,7 @@ It must be a platform whose steps are SQL that PostgreSQL can run, and which kee
 - Tested only on synthetic data and on faults that we wrote.
 - It can prove only changes that it can undo: SQL, settings, column names and some source data. Permissions, servers and networks cannot be replayed, so those end as SUPPORTED at best.
 - Pipelines that use the current time cannot be replayed reliably. It says so.
-- It looks at the last seven days of changes. It needs at least four earlier values for the same weekday.
+- It looks at the last 30 days of changes. It needs at least four earlier values for the same weekday.
 - Two investigations never run at the same time.
 - The page has no login, so do not open it to a network.
 
@@ -163,6 +165,8 @@ It must be a platform whose steps are SQL that PostgreSQL can run, and which kee
 | `revoked_permission` | A job loses access to a table | SUPPORTED |
 | `hub_storm` | A real delay at one hub | NOT_CAUSED_BY_KNOWN_CHANGE |
 | `fast_clock` | A scanner's clock is 90 minutes fast | NOT_CAUSED_BY_KNOWN_CHANGE |
+| `sleeping_cleanup` | An old, harmless change becomes harmful when two stations merge 12 days later | PROVEN, two causes |
+| `sleeping_unlogged` | The same, but nobody logged the merge | PROVEN for the old change. It adds that an unlogged change may be involved |
 | `merge_only`, `cleanup_only`, `resend_only`, `newest_only`, `same_sum` | Harmless changes | No incident |
 
 ## Develop
@@ -183,6 +187,7 @@ npm --prefix web install && npm --prefix web run dev      (page, port 5173)
 | Command | Does |
 | --- | --- |
 | `python -m faultline.investigate` | One investigation in the terminal |
+| `python -m faultline.connect` | Check the connection to a platform, and say which verdicts are possible |
 | `python -m pytest` | All tests. Stop the API first, because they reset the data |
 | `npm --prefix web test` | The page's tests |
 | `python -m bench.run` | The benchmark |

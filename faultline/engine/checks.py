@@ -43,7 +43,7 @@ def run_checks(connector, log, metric: str, jobs: dict[str, dict]) -> list[Check
 
     results = []
     for suspect in run.suspects:
-        if suspect.status == SuspectStatus.DROPPED:
+        if suspect.status == SuspectStatus.DROPPED or suspect.older:       # only replay can say something about an old change
             continue
         named = set(re.split(r"[./]", suspect.target))
         users = {job for job in jobs if named & ({job} | inputs[job])}     # jobs that use what was changed

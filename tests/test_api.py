@@ -195,7 +195,7 @@ def test_reading_works_while_the_platform_is_down(merged):
         assert api.get(f"/incidents/{incident_id}") == report
         saved = json.loads((folder / f"{incident_id}.json").read_text(encoding="utf-8"))
         assert {key: report[key] for key in saved} == saved                     # the report itself is unchanged
-        assert set(report) - set(saved) == {"status", "created_at", "progress"}
+        assert set(report) - set(saved) == {"status", "created_at", "progress", "fix"} and report["fix"] is None
         assert api.get(f"/incidents/{incident_id}/trace") == saved["trace"]
         text = api.get(f"/incidents/{incident_id}/trace?format=md")
         assert text.count("\n| ") == len(saved["trace"]["items"]) + 2 and "decide\\_verdict" in text
@@ -221,14 +221,14 @@ def test_no_endpoint_changes_the_platform(merged, quick):
         assert {(path.removeprefix("/api/v1"), method) for path, item in paths.items() for method in item} == {
             ("/health", "get"), ("/signals", "post"), ("/incidents", "get"), ("/incidents/{incident_id}", "get"),
             ("/incidents/{incident_id}/events", "get"), ("/incidents/{incident_id}/trace", "get"),
-            ("/events", "get"), ("/usage", "get"),
+            ("/events", "get"), ("/usage", "get"), ("/connection", "get"),
             # Level 2. They write only to FAULTLINE's own folder: tests/test_fixes.py checks that too.
             ("/incidents/{incident_id}/fixes", "get"), ("/incidents/{incident_id}/package", "get"),
             ("/incidents/{incident_id}/package/patch", "get"), ("/incidents/{incident_id}/verification", "get"),
             ("/incidents/{incident_id}/package", "post"), ("/incidents/{incident_id}/decision", "post"),
             ("/incidents/{incident_id}/applied", "post")}
         assert api.signal()[0] == 202
-        for path in ("/health", "/incidents", f"/incidents/{incident_id}", f"/incidents/{incident_id}/trace"):
+        for path in ("/health", "/connection", "/incidents", f"/incidents/{incident_id}", f"/incidents/{incident_id}/trace"):
             api.get(path)
             assert api.ask(path, SIGNAL)[0] == 405 and api.ask(path, method="DELETE")[0] == 405
         assert list(api.events(incident_id))

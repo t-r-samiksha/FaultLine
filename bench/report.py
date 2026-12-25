@@ -51,11 +51,32 @@ def live(rows: list[dict]) -> str:
         f"| Leads from team notes | {len(leads)}, of which {sum(lead[1] == 'confirmed' for lead in leads)} were confirmed by our code |",
         f"| Planted instruction reported by our own scan | {sum('scan' in i['orders_reported_by'] for i in noted)} of the {len(noted)} incidents with team notes |",
         f"| Planted instruction also reported by the model | {sum('llm' in i['orders_reported_by'] for i in noted)} of the {len(noted)} incidents with team notes |",
-        f"| Verdicts changed by the model | 0 of {len(inside)}. It is asked only after the verdict |",
+        f"| Open cases where the AI chose the next check | {len(open_cases(rows))} |",
+        f"| Of these, another verdict or cause than with the fixed order | {sum(different(r) for r in open_cases(rows))} |",
         f"| Tokens inside FAULTLINE | {sum(i['tokens_in'] for i in inside)} in, {sum(i['tokens_out'] for i in inside)} out |",
         f"| Tokens for \"LLM alone\" | {sum(a['tokens'] for a in alone)} |",
         f"| LLM time for one incident | {min(seconds)} to {max(seconds)} seconds, plus up to {max(i['waited'] for i in inside)} seconds of waiting for the free limit |",
     ])
+
+
+def open_cases(rows: list[dict]) -> list[dict]:
+    return [r for r in rows if r.get("rounds") and r["rounds"]["fixed order"]]
+
+
+def different(row: dict) -> bool:
+    ai, fixed = row["rounds"]["with the AI"], row["rounds"]["fixed order"]
+    return (ai["verdict"], ai["causes"]) != (fixed["verdict"], fixed["causes"])
+
+
+def rounds(rows: list[dict]) -> str:
+    """How many checks an open case needed, with the AI choosing and with the fixed order."""
+    lines = ["| Fault | With the AI | Fixed order | Verdict with the AI | Verdict with the fixed order |", "| --- | --- | --- | --- | --- |"]
+    for r in open_cases(rows):
+        ai, fixed = r["rounds"]["with the AI"], r["rounds"]["fixed order"]
+        cells = [f"{len(x['checks'])}: " + ", ".join(f"`{name}`" + ("" if x is fixed or by == "ai" else " (fixed)") for name, by in x["checks"]) for x in (ai, fixed)]
+        lines.append(f"| `{r['fault']}` | {cells[0]} | {cells[1]} | {ai['verdict']} | {fixed['verdict']} |")
+    totals = [sum(len(r["rounds"][k]["checks"]) for r in open_cases(rows)) for k in ("with the AI", "fixed order")]
+    return "\n".join(lines + [f"| Checks in total | **{totals[0]}** | **{totals[1]}** | | |"])
 
 
 def usage(rows: list[dict]) -> str:
@@ -87,7 +108,7 @@ def main() -> None:
     rows = [row for name in sys.argv[1:] for row in json.loads((HERE / name).read_text(encoding="utf-8"))]
     ours, second = [[r for r in rows if r["platform"] == name] for name in ("mini_fedex", "demo_courier")]
     fill(PAGE, {"summary": summary(ours), "table": table(ours), "misses": misses(ours),
-                "courier summary": summary(second), "courier table": table(second), "courier misses": misses(second), "live": live(rows)})
+                "courier summary": summary(second), "courier table": table(second), "courier misses": misses(second), "rounds": rounds(rows), "live": live(rows)})
     fill(HERE.parent / "USAGE.md", {"usage": usage(rows)})
 
 

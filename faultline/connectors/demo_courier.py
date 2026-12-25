@@ -214,6 +214,11 @@ WHERE b.visit_on = ANY(%s) AND g.value IS NOT NULL GROUP BY 1, 2, 3 ORDER BY 1, 
                      "before_ref": None, "after_ref": became, "effective_at": at, "logged": False, "ran": None})
         return rows[-1]
 
+    def kept_versions(self) -> Fact:
+        code = self._ask("SELECT 'code' AS kind, count(DISTINCT step) AS things, count(*) AS versions FROM sql_library")
+        rules = self._ask("SELECT 'config' AS kind, count(DISTINCT rule) AS things, count(*) AS versions FROM rule_history")
+        return Fact(code.source, f"{code.request}\n-- and:\n{rules.request}", code.result + rules.result)
+
     def undo(self, change: dict, days: list[date]) -> tuple[Undo | None, str, Fact | None]:
         """Only SQL and rules. The platform keeps the old version of nothing else."""
         before, after = change["before_ref"], change["after_ref"]

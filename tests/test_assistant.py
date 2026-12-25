@@ -3,6 +3,7 @@ import io
 import json
 import re
 import urllib.error
+from datetime import timedelta
 
 import pytest
 
@@ -14,7 +15,7 @@ from faultline.llm import client as client_module
 from faultline.llm.client import GroqModel, LLMClient, ModelError, Reply, Settings
 from faultline.llm.formats import ExtractedChanges
 from injector import faults
-from mini_fedex import settings
+from mini_fedex import notes, settings
 from test_llm import CHANGE, KEY, LOG, assert_unavailable, changes, extract_changes
 from test_step2 import check_evidence
 from test_step3 import change, saved_copy
@@ -126,7 +127,9 @@ def test_the_llm_never_changes_the_result(fault, tmp_path):
             assert (run.assistant.status, run.report.written_by) == ("ok", "llm")
             old = next(lead for lead in run.assistant.leads if "MEM" in lead.quote)
             suspect = next(s for s in run.suspects if s.suspect_id == old.suspect_id)
-            assert (old.status, suspect.change_ref, suspect.from_note) == ("confirmed", "unlogged stations.MEM.timezone", True)
+            # Our own search looks back 30 days, so it lists this change with or without the note.
+            assert (old.status, suspect.change_ref) == ("confirmed", "unlogged stations.MEM.timezone")
+            assert suspect.older and not suspect.from_note and any(s.change_ref == suspect.change_ref for s in off.suspects)
             assert run.trace.totals.tokens_in == 100 * len(model.sent)
         else:
             assert run.report.written_by == "template" and not any(s.from_note for s in run.suspects)
@@ -148,6 +151,24 @@ def test_an_unlogged_fault_in_a_note_leads_to_the_suspect_we_found(tmp_path):
     lead = next(lead for lead in run.assistant.leads if "batch" in lead.quote)
     suspect = next(s for s in run.suspects if s.suspect_id == lead.suspect_id)
     assert lead.status == "confirmed" and suspect.change_ref.startswith("batch ") and suspect.status == "cause"
+
+
+def test_a_note_adds_an_old_change_that_does_not_touch_the_steps(tmp_path):
+    """Our search leaves such a change out, because the number does not use it. The note adds it, untested."""
+    load("station_merge")
+    with settings.connect() as conn:
+        at = settings.day_start(settings.TODAY) - timedelta(days=12)
+        conn.execute("INSERT INTO change_log VALUES ('CHG-900', 'config', 'driver_app.theme', 'Driver app theme set to dark', 'light', 'dark', %s, %s)", (at, at))
+        notes.add(conn, 12, 9, "app team", "Changed the driver_app theme to dark today.")
+
+    class ReadsIt(Helpful):
+        def changes(self, user):
+            note = next(n for n in self.data(user) if "driver_app" in n["text"])
+            return changes(CHANGE | {"summary": "Theme", "effective_at": None, "evidence_ids": note["evidence_ids"], "quote": "Changed the driver_app theme to dark today"})
+    off, run = look(tmp_path), look(tmp_path, ReadsIt())
+    added = [s for s in run.suspects if s.from_note]
+    assert [(s.change_ref, s.replayable) for s in added] == [("CHG-900", False)] and "not tested" in added[0].reason and "CHG-900" not in [s.change_ref for s in off.suspects]
+    assert decided(run) == decided(off)
 
 
 def unresolved(folder, model):

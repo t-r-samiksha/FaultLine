@@ -118,11 +118,16 @@ class Connector(Protocol):
         """Rows of {ref, layer, target, summary, before_ref, after_ref, effective_at, logged, ran}.
 
         ran is False when a code version was deployed but not used by the last run.
-        rewrites is True when the change alters earlier records, so its time proves nothing.
+        rewrites is True when the change alters earlier records, so its time proves nothing. Also when it was logged late:
+        records from before the logged time already show it.
         clean is True for a source-data change whose records break no data rule."""
 
     def undo(self, change: dict, days: list[date]) -> tuple[Undo | None, str, Fact | None]:
         """How to undo a change, or None with the reason, and any fact that was needed to decide."""
+
+    def kept_versions(self) -> Fact:
+        """Rows of {kind, things, versions}, for the connection check: how many steps (kind code) or settings (kind config) have
+        their earlier versions kept, and how many versions there are. Leave out a kind that is not kept."""
 
     def notes(self, since: datetime, until: datetime) -> Fact:
         """Rows of {ref, at, author, text}, oldest first: what the team wrote down. Leave this out if there are none."""

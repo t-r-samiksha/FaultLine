@@ -19,7 +19,7 @@ export function Assistant({ report }: { report: Report }) {
     <section className="panel assistant">
       <h2>AI assistant: suggestions, not proof</h2>
       <p className="quiet">
-        {part.model ? `${part.model}, prompts ${part.prompt_version}. ` : ""}It worked after the verdict was chosen and cannot change it.
+        {part.model ? `${part.model}, prompts ${part.prompt_version}. ` : ""}The AI can choose what to check next. It never decides the verdict.
         {STATUS[part.status] && <> <b>{STATUS[part.status]}{part.reason && part.status !== "off" ? `. ${part.reason}` : ""}.</b></>}
       </p>
       {confirmed.length > 0 && <><h3>Changes mentioned in team notes, and found in the platform's records</h3>{list(confirmed)}</>}
@@ -31,7 +31,7 @@ export function Assistant({ report }: { report: Report }) {
         </>
       )}
       {part.ideas.length > 0 && <><h3>Ideas to look into</h3><ul>{part.ideas.map((i) => <li key={i.text}>{i.text} <Tags ids={i.evidence_ids} /></li>)}</ul></>}
-      {part.checks.length > 0 && (
+      {part.checks.length > 0 && !report.rounds?.length && (
         <>
           <h3>Further checks it picked from our list</h3>
           <ul>{part.checks.map((c) => <li key={c.check_id}>{c.question}: {c.rows} rows <Tags ids={c.evidence_ids} /></li>)}</ul>

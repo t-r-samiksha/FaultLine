@@ -9,19 +9,20 @@ from pathlib import Path
 
 from faultline.assistant import assist
 from faultline.connectors import CONNECTORS
-from faultline.connectors.base import NotAvailable, PlatformError
+from faultline.connectors.base import Fact, NotAvailable, PlatformError
 from faultline.engine.checks import read_jobs, run_checks
 from faultline.engine.detect import detect, same_weekdays, severity
 from faultline.engine.evidence import EvidenceLog, UnknownEvidence, reject_unknown_ids
 from faultline.engine.impact import measure_impact
 from faultline.engine.locate import locate, steps_in_order
-from faultline.engine.replay import label_suspects, replay
+from faultline.engine.replay import Search, label_suspects
 from faultline.engine.suspects import list_suspects
 from faultline.engine.trace import TracedConnector
-from faultline.engine.verdict import conclude
+from faultline.engine.verdict import conclude, decide_verdict
 from faultline.env import load_env
-from faultline.formats import DetectionStatus, Investigation, ReplayOutcome
+from faultline.formats import DetectionStatus, Investigation, ReplayOutcome, VerdictType
 from faultline.llm.client import LLMClient
+from faultline.next_checks import look_further
 from faultline.sandbox import SANDBOX_URL, Sandbox, SandboxError, pipeline_with
 
 RUNS = Path(__file__).parent.parent / "runs"
@@ -47,7 +48,7 @@ def investigate(connector, metric: str, folder: Path = RUNS, sandbox_url: str = 
 
 
 def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> None:
-    run, results, histories = log.run, {}, {}
+    run, results, histories, due = log.run, {}, {}, None
     numbers = [detect(connector, log, name) for name in connector.watched_metrics(metric)]
     # Investigate the first number that is wrong. The others must be normal before anything counts as fixed.
     found = next((n for status in (DetectionStatus.INCIDENT, DetectionStatus.UNCERTAIN) for n in numbers
@@ -67,10 +68,7 @@ def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> 
             found.severity = severity(affected, run.location.priority_bad, connector.priority_limit)
             log.trace.rule("severity", affected_pct=affected, priority_bad=run.location.priority_bad,
                            priority_limit=connector.priority_limit, result=found.severity)
-            results, histories = find_cause(connector, log, metric, sandbox_url)
-            if not run.replay.proven:
-                log.trace.state("investigating", step="checks")
-                run.checks = run_checks(connector, log, metric, jobs)
+            results, histories, due = find_cause(connector, log, metric, sandbox_url, jobs, llm)
         log.trace.state("investigating", step="verdict")
         began = time.monotonic()
         conclude(run)
@@ -79,14 +77,14 @@ def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> 
             | (run.replay.model_dump(include=VERDICT_INPUTS) if run.replay else {}), began)
         log.trace.state("investigating", step="impact")
         began, saved = time.monotonic(), len(run.evidence)
-        run.impact = measure_impact(connector, log, results, histories)
+        run.impact = measure_impact(connector, log, results, histories, due)
         counted = log.trace.add("rule", "measure_impact", {
             "available": run.impact.available, "compared_runs": run.impact.compared_runs, "reasons": run.impact.reasons,
             "summary": run.impact.summary, "groups": {g.name: g.records for g in run.impact.groups},
             "results": {r.label: {g.name: g.records for g in r.groups} for r in run.impact.results},
             "not_compared": run.impact.not_compared, "past_days": run.impact.past_summary}, began)
         counted.saved_as += [e.evidence_id for e in run.evidence[saved:] if e.source == "sandbox"]
-        assist(connector, log, llm)         # last, so the LLM cannot change or delay the verdict
+        assist(connector, log, llm)         # after the verdict. The AI can choose what to check next. It never decides the verdict
         log.trace.state("verdict_ready")
     reject_unknown_ids(run)
     run.complete = True
@@ -105,11 +103,11 @@ def count_priority(connector, log, wrong: list[str]) -> None:
         run.location.priority_bad = fact.result[0]["priority_bad"]
 
 
-def find_cause(connector, log, metric: str, sandbox_url: str) -> tuple[dict, dict]:
-    """List the suspects, copy the inputs to the sandbox and replay.
+def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: LLMClient) -> tuple[dict, dict, tuple[Fact, str] | None]:
+    """List the suspects, copy the inputs to the sandbox, replay, and check further if the case is still open.
 
-    Returns every record's result in each run, and every number by day in each run."""
-    results, by_run = {}, {}
+    Returns every record's result in each run, every number by day in each run, and how many records were due if that was read."""
+    results, by_run, due = {}, {}, None
     log.trace.state("investigating", step="suspects")
     run, day, others = log.run, log.run.detection.day, log.run.watched
     lineage = connector.lineage(all_versions=True)
@@ -123,11 +121,11 @@ def find_cause(connector, log, metric: str, sandbox_url: str) -> tuple[dict, dic
     clock_steps = [step for step in order if step in code and connector.uses_current_time(code[step])]
     if run.detection.actual is None and run.detection.failed_error is None:
         run.replay = no_replay(run, "There is no live number to reproduce", lineage_id)
-        return results, by_run
+        return results, by_run, settle(connector, log, metric, jobs, llm)
     if clock_steps:
         run.replay = no_replay(run, f"Not reliably replayable, because the current time is used by: "
                                f"{', '.join(clock_steps)}", lineage_id)
-        return results, by_run
+        return results, by_run, settle(connector, log, metric, jobs, llm)
     log.trace.state("investigating", step="replay")
     try:
         with Sandbox(sandbox_url) as sandbox:
@@ -142,12 +140,30 @@ def find_cause(connector, log, metric: str, sandbox_url: str) -> tuple[dict, dic
                 by_run[frozenset(on)] = histories
                 return histories if others else histories[metric]
 
-            run.replay = replay(run.suspects, run_with, run.detection, log, others)
+            search = Search(run.suspects, run_with, run.detection, log, others)
+            run.replay = search.outcome
             run.replay.evidence_ids = [lineage_id, copied_id]
+            due = settle(connector, log, metric, jobs, llm, search)
     except (SandboxError, NotAvailable) as error:
         log.trace.add("tool_call", "sandbox", {"error": str(error)})
         run.replay = no_replay(run, str(error), lineage_id)
-    return results, by_run
+        due = settle(connector, log, metric, jobs, llm)
+    return results, by_run, due
+
+
+def settle(connector, log, metric: str, jobs: dict, llm: LLMClient, search: Search | None = None) -> tuple[Fact, str] | None:
+    """What still has to be asked before the verdict.
+
+    An open case gets up to three further checks. A proof, or "no known change", is final only after the older changes were tested."""
+    run, due = log.run, None
+    if not run.replay.proven:
+        log.trace.state("investigating", step="checks")
+        run.checks = run_checks(connector, log, metric, jobs)
+    if decide_verdict(run.replay, run.checks)[0] == VerdictType.INSUFFICIENT_EVIDENCE:
+        due = look_further(connector, log, llm, search)
+    if search and decide_verdict(run.replay, run.checks)[0] != VerdictType.INSUFFICIENT_EVIDENCE:
+        search.test_older(search.waiting())
+    return due
 
 
 def no_replay(run: Investigation, why: str, evidence_id: str) -> ReplayOutcome:
@@ -210,6 +226,12 @@ def show(run: Investigation) -> None:
             if c.result != "unknown":
                 print(f"    {c.result.upper():<11} {c.suspect_id or 'records'}  {c.kind}: {c.text}  {c.evidence_ids}")
         print(f"    ({sum(c.result == 'unknown' for c in run.checks)} more could not tell)")
+    if run.rounds:
+        print("\n  Further checks, before the verdict")
+        for r in run.rounds:
+            print(f"    Round {r.number}. Unknown: {r.unknown}")
+            print(f"      Chosen by the {'AI' if r.chosen_by == 'ai' else 'fixed order'}: {r.question}. {r.why}")
+            print(f"      {r.came_back[:160]}. {r.changed}  {r.evidence_ids}")
     if run.verdict:
         print(f"\n  VERDICT: {run.verdict.verdict}" + (f", {run.verdict.finding}" if run.verdict.finding else ""))
         for claim in run.verdict.causal_chain:
@@ -237,8 +259,6 @@ def show_assistant(run: Investigation) -> None:
         print(f"    Ignored an instruction in a note ({found.found_by}): {found.quote}  {found.evidence_ids}")
     for idea in part.ideas:
         print(f"    Idea: {idea.text}  {idea.evidence_ids}")
-    for check in part.checks:
-        print(f"    Further check: {check.question}, {check.rows} rows  {check.evidence_ids}")
     print(f"\n  Report, written by the {'LLM' if run.report.written_by == 'llm' else 'template'}")
     for sentence in run.report.sentences:
         print(f"    {sentence.text}  {sentence.evidence_ids}")

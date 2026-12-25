@@ -1,4 +1,4 @@
-"""List every recent change, and drop those that cannot be the cause."""
+"""List every recent change, and drop those that cannot be the cause. Then add older changes that may have slept until now."""
 import re
 from datetime import date, datetime, time, timedelta, timezone
 
@@ -7,6 +7,7 @@ from faultline.engine.detect import same_weekdays
 from faultline.formats import Layer, Location, Suspect, SuspectStatus
 
 LOOK_BACK = timedelta(days=7)
+LOOK_BACK_FURTHER = timedelta(days=30)      # for changes to the same steps that were harmless when they were made
 CLOCK_MARGIN = timedelta(hours=1)
 DATA_LAYERS = {Layer.NETWORK, Layer.SOURCE}
 # A change of these kinds names the thing it changed. For the others we may not be able to tell.
@@ -65,7 +66,33 @@ def list_suspects(connector, log, metric: str, day: date, location: Location,
             undos[suspect.suspect_id] = undo
         else:
             suspect.reason = why_not
+    add_older(connector, log, suspects, undos, start, upstream, same_weekdays(day) + [day])
     return suspects, undos
+
+
+def add_older(connector, log, suspects: list[Suspect], undos: dict[str, Undo], start: datetime, upstream: set[str], days: list[date]) -> None:
+    """Changes from 7 to 30 days ago that touch what feeds the number. Each was harmless when it was made, because the number
+    was still right a week ago. A newer change may have made it harmful."""
+    fact = connector.changes(start - LOOK_BACK_FURTHER, start - LOOK_BACK)
+    known = {s.change_ref for s in suspects}
+    rows = [row for row in fact.result if row["ref"] not in known and feeds(row, upstream) and row["ran"] is not False and not row.get("clean")]
+    log.trace.rule("older_changes", found=len(fact.result), touch_the_same_steps=[row["ref"] for row in rows])
+    if not rows:
+        return
+    changes_id = log.record(fact)
+    for number, change in enumerate(rows, start=len(suspects) + 1):
+        suspect = Suspect(suspect_id=f"SUS-{number:02d}", change_ref=change["ref"], summary=change["summary"], layer=change["layer"],
+                          target=change["target"], effective_at=change["effective_at"], before_ref=change["before_ref"],
+                          after_ref=change["after_ref"], feeds_metric=True, older=True, replayable=False, evidence_ids=[changes_id])
+        undo, why_not, undo_fact = connector.undo(change, days)
+        if undo_fact:
+            suspect.evidence_ids.append(log.record(undo_fact))
+        if undo and undo.name in upstream:
+            suspect.replayable, suspect.undo, undos[suspect.suspect_id] = True, undo.label, undo
+        else:
+            suspect.reason = why_not or f"The pipeline does not read {undo.name}"
+        log.trace.rule("drop_suspect", suspect_id=suspect.suspect_id, result=bool(suspect.reason), reason=suspect.reason)
+        suspects.append(suspect)
 
 
 def could_alter(change: dict, sources: set[str], steps: set[str], unrelated: set[str],
@@ -107,7 +134,8 @@ def reason_to_drop(suspect: Suspect, change: dict, first_bad: datetime | None) -
         return "Its records break no data rule"
     if change["ran"] is False:
         return "This version was not used by the run that produced the number"
-    # Only for new data. New code, or data that rewrites earlier records, can come later and still be the cause.
+    # Only for new data. New code, data that rewrites earlier records, and a change that was logged late can come later and
+    # still be the cause. The connector says which data changes those are.
     if suspect.layer in DATA_LAYERS and not change.get("rewrites") and first_bad and suspect.effective_at > first_bad + CLOCK_MARGIN:
         return "It took effect after the first bad record"
     return None

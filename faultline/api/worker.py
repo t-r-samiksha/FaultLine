@@ -101,6 +101,7 @@ class Worker:
         self.platform = "unknown"           # what the watcher saw last: ok, busy or down
         self.changed = threading.Condition()
         self.stopping = threading.Event()
+        self.after_run = lambda: None       # called when a pipeline run has been looked at, to check approved fixes
         self.threads = [threading.Thread(target=target, daemon=True) for target in (self.work, self.watch)]
 
     def start(self) -> None:
@@ -166,6 +167,10 @@ class Worker:
                 self.jobs.remove(job)
             job.live.finish()
             self.news.changed()
+            try:
+                self.after_run()
+            except Exception as error:      # the next run is a new chance
+                print(f"Recovery check: {type(error).__name__}", file=sys.stderr)
 
     def run_job(self, job: Job) -> bool:
         """False when the platform cannot be read yet."""

@@ -62,7 +62,7 @@ export interface Detection {
   past_check?: string | null;
 }
 
-/** What the LLM added after the verdict. Suggestions, not proof. */
+/** What the LLM added. The AI can choose what to check next. It never decides the verdict. */
 export interface Assistant {
   status: "ok" | "partly" | "unavailable" | "off";
   reason: string | null;
@@ -73,6 +73,12 @@ export interface Assistant {
   instructions_found: { quote: string; evidence_ids: string[]; found_by: "scan" | "llm" }[];
   ideas: Claim[];
   checks: { check_id: string; question: string; why: string; rows: number; evidence_ids: string[] }[];
+}
+
+/** One further check of an open case. */
+export interface Round {
+  number: number; unknown: string; check_id: string; question: string; chosen_by: "ai" | "fixed order"; why: string;
+  rows: number; came_back: string; changed: string; evidence_ids: string[];
 }
 
 /** A past day that no longer shows the number it was first published with. */
@@ -112,6 +118,7 @@ export interface ReplayRun {
   run_id: string;
   purpose: string;
   changes_on: string[];
+  older_on?: string[]; // older changes that were left in place in this run
   metric_value: number | null;
   is_bad: boolean | null;
   duration_ms: number;
@@ -179,12 +186,14 @@ export interface IncidentRow {
   verdict: VerdictType | null;
   finding: string | null;
   causes: string[];
+  fix?: string | null; // the state of its fix, only from the API
 }
 
 export interface Report {
   incident_id: string;
   platform?: string | null; // absent in older saved runs
   status?: string; // only from the API
+  fix?: string | null; // the state of its fix, only from the API
   report?: { written_by: "llm" | "template"; sentences: Claim[] } | null;
   assistant?: Assistant | null;
   complete: boolean;
@@ -194,10 +203,18 @@ export interface Report {
   suspects?: Suspect[];
   replay?: Replay | null;
   checks?: Check[];
+  rounds?: Round[]; // further checks for an open case, before the verdict
+  rounds_stopped?: string | null;
   verdict?: Verdict | null;
   impact?: Impact | null;
   trace?: Trace;
   evidence: Evidence[];
+}
+
+// What FAULTLINE can read of a platform, from GET /connection.
+export interface Connection {
+  platform: string; can_start: boolean; best: string[];
+  items: { name: string; state: "ready" | "missing" | "not possible"; text: string }[];
 }
 
 // Level 2: a tested fix that waits for a person.

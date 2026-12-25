@@ -103,6 +103,13 @@ A second invented company with other tables, other words and another main number
 
 `tests/test_demo_connector.py` repeats every fault, and a healthy day, with two sets of data, and checks that the platform's data is the same before and after.
 
+## Who chooses the next check
+
+When a case is still open, the AI chooses the next check from a fixed list. The same case was run again with the fixed order. The rules that choose the verdict are the same in both.
+
+<!-- rounds -->
+<!-- end -->
+
 ## The live model inside FAULTLINE
 
 Both platforms together:

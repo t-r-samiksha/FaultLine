@@ -37,8 +37,8 @@ export const VERDICT_WORDS: Record<VerdictType, string> = {
 
 /** A suspect was tested only if replay ran both with it and without it. */
 export function wasReplayed(suspect: Suspect, runs: ReplayRun[]): boolean {
-  return runs.some((r) => r.changes_on.includes(suspect.suspect_id)) &&
-    runs.some((r) => !r.changes_on.includes(suspect.suspect_id));
+  const on = (r: ReplayRun) => r.changes_on.concat(r.older_on ?? []).includes(suspect.suspect_id);
+  return runs.some(on) && !runs.every(on);
 }
 
 export function suspectStatus(suspect: Suspect, runs: ReplayRun[]): string {
@@ -57,6 +57,12 @@ export function verdictWords(verdict: VerdictType | null | undefined, status?: s
   if (status === "normal") return { text: "No incident", look: "normal" };
   return { text: "Verdict not available", look: "weak" };
 }
+
+/** What became of the fix, for the list and the incident. */
+export const FIX_WORDS: Record<string, string> = {
+  no_fix: "No fix passed", awaiting_approval: "Waiting for your decision", approved: "Approved, not applied yet", rejected: "Rejected",
+  sent_back: "Sent back", verifying: "Checking the platform", resolved: "Recovered", not_recovered: "Not recovered",
+};
 
 /** "173", or "216 to 222" when the comparisons do not agree. */
 export function range(counts: number[]): string {

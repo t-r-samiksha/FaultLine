@@ -6,13 +6,14 @@ import { Impact } from "../components/Impact";
 import { MetricChart } from "../components/MetricChart";
 import { Progress } from "../components/Progress";
 import { Proof } from "../components/Proof";
+import { Rounds } from "../components/Rounds";
 import { Suspects } from "../components/Suspects";
 import { Top } from "../components/Top";
 import { Trace } from "../components/Trace";
 import { Where } from "../components/Where";
 import { OtherNumbers, Why } from "../components/Why";
 import { loadInvestigation, type Loaded } from "../data";
-import { dayText, metricName, metricValue, verdictWords } from "../format";
+import { dayText, FIX_WORDS, metricName, metricValue, verdictWords } from "../format";
 import { isOver, useIncidents, useInvestigation } from "../live";
 import type { Report } from "../types";
 
@@ -99,6 +100,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
             <p className="labels">
               {d?.status === "incident" && (d.severity || !running) && <span className="severity">Severity {d.severity ?? "not available"}</span>}
               <span className={`verdict ${verdict.look}`}>{verdict.text}</span>
+              {report.fix === "resolved" && <span className="verdict normal">{FIX_WORDS.resolved}</span>}
             </p>
             <Progress report={report} />
           </div>
@@ -121,8 +123,9 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
             <div className="board">
               <div className="stack"><MetricChart report={report} /><Where location={report.location} /></div>
               <Suspects report={report} />
-              <div className="stack"><Proof report={report} />{!isSaved && !running && report.verdict?.verdict === "PROVEN" && <p className="panel"><a href={`/incidents/${report.incident_id}/approval`}>Draft and review a fix</a></p>}<Impact impact={report.impact} running={running} /></div>
+              <div className="stack"><Proof report={report} />{!isSaved && !running && report.verdict?.verdict === "PROVEN" && <p className="panel"><a href={`/incidents/${report.incident_id}/approval`}>{report.fix ? "Open the fix" : "Draft and review a fix"}</a>{report.fix && <>. {FIX_WORDS[report.fix] ?? report.fix}</>}</p>}<Impact impact={report.impact} running={running} /></div>
             </div>
+            <Rounds report={report} />
             <div className="columns"><Why report={report} /><OtherNumbers report={report} /></div>
             <div className="columns"><Written report={report} /><Assistant report={report} /></div>
           </>

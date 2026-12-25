@@ -2,13 +2,10 @@ import { useEffect, useState } from "react";
 import { Top } from "../components/Top";
 import { NotFound } from "../data";
 import { checkRecovery, chosenFix, decide, draftPackage, patchLink, readPackage, reportApplied } from "../decide";
+import { FIX_WORDS } from "../format";
 import type { FixTest, Package } from "../types";
 
 const TESTS = ["recovered", "repaired", "honest", "contained", "reversible"];
-const WORDS: Record<string, string> = {
-  no_fix: "No fix passed", awaiting_approval: "Waiting for your decision", approved: "Approved, not applied yet", rejected: "Rejected",
-  sent_back: "Sent back", verifying: "Checking the platform", resolved: "Recovered", not_recovered: "Not recovered",
-};
 const CHECK_MS = 5000;
 
 /** Review the tested fixes, decide, and see whether the number recovered. FAULTLINE applies nothing. */
@@ -26,6 +23,13 @@ export function ApprovalPage({ id }: { id: string }) {
     try { await work(); setNote(""); } catch (error) { setProblem((error as Error).message); }
     await read(); setBusy(false);
   };
+  // After the approval FAULTLINE looks at every new pipeline run by itself, so this page only reads what it found.
+  const approved = pack?.status === "approved";
+  useEffect(() => {
+    if (!approved) return;
+    const timer = setInterval(() => void read(), CHECK_MS);
+    return () => clearInterval(timer);
+  }, [approved, id]);
   const waiting = pack?.status === "verifying";
   useEffect(() => {
     if (!waiting) return;
@@ -53,8 +57,9 @@ export function Approval({ id, pack, problem, busy, note, setNote, act }: Shown)
         <header>
           <p className="quiet"><a href={`/incidents/${id}`}>Back to {id}</a>{pack && <>, package version {pack.version}</>}</p>
           <h1>{pack ? pack.summary : "Fixes for this incident"}</h1>
-          {pack && <p>Status: <b>{WORDS[pack.status] ?? pack.status}</b></p>}
+          {pack && <p>Status: <b>{FIX_WORDS[pack.status] ?? pack.status}</b></p>}
         </header>
+        {pack?.status === "resolved" && <p className="panel recovered" role="status">Recovered. The number and the records are right again.</p>}
         {problem && <p role="alert" className="panel bad-text">{problem}</p>}
         {pack === null && <section className="panel"><p>FAULTLINE can draft fixes and test each one in its sandbox. It never applies one.</p>{draft}</section>}
         {pack && (
@@ -104,7 +109,13 @@ export function Approval({ id, pack, problem, busy, note, setNote, act }: Shown)
                   </p>
                 </>
               )}
-              {pack.status === "approved" && <><p>Apply the patch and run the pipeline yourself. Then:</p><button disabled={busy} onClick={() => act(() => reportApplied(id))}>I have applied this</button></>}
+              {pack.status === "approved" && (
+                <>
+                  <p>Now apply it with your own system and run your pipeline. FAULTLINE cannot do that. It looks at every new run and shows here whether the number recovered.</p>
+                  <p className="buttons"><a className="button" href={patchLink(id)}>Download the approved patch</a>
+                    <button disabled={busy} onClick={() => act(() => reportApplied(id))}>I have applied this</button></p>
+                </>
+              )}
               {["no_fix", "sent_back", "not_recovered"].includes(pack.status) && draft}
               {pack.recovery && (
                 <>

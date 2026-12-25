@@ -58,7 +58,8 @@ class Suspect(BaseModel):
     replayable: bool
     status: SuspectStatus = SuspectStatus.OPEN
     reason: str | None = None
-    from_note: bool = False         # a team note led to it, after the verdict
+    from_note: bool = False         # a team note led to it, and our own search had not listed it
+    older: bool = False             # made more than a week before the number went wrong
     evidence_ids: list[str] = Field(min_length=1)
 
 
@@ -170,6 +171,7 @@ class ReplayRun(BaseModel):
     run_id: str
     purpose: str
     changes_on: list[str]
+    older_on: list[str] = []            # older changes that were left in place, not tested in this run
     metric_value: float | None = None
     is_bad: bool | None = None          # None when the run failed
     duration_ms: int
@@ -199,6 +201,7 @@ class ReplayOutcome(BaseModel):
     undone_matches_live: bool = True    # False when undoing every change moved the number but did not fix it
     moved: list[Moved] = []             # which undos moved it
     lost_old_version: list[str] = []    # those that could be undone if the old version were still known
+    older_not_tested: list[str] = []    # older changes that touch the same steps, and stayed on in every run
     no_live_number: bool = False        # a job failed, so there was only its error to compare with
     runs: list[ReplayRun] = []
     missing: list[str] = []
@@ -264,12 +267,26 @@ class FoundOrder(BaseModel):
 
 
 class FurtherCheck(BaseModel):
-    """A check from our fixed list that the LLM picked. Our code ran it, and its result is evidence."""
+    """A check from our fixed list that the LLM picked. Our code ran it, and its result is evidence. See Round for all of them."""
     check_id: str
     question: str
     why: str                    # the LLM's reason, a suggestion only
     rows: int
     evidence_ids: list[str] = Field(min_length=1)
+
+
+class Round(BaseModel):
+    """One round for an open case: what was unknown, which check was chosen and why, what came back, and what that changed."""
+    number: int
+    unknown: str
+    check_id: str
+    question: str
+    chosen_by: Literal["ai", "fixed order"]
+    why: str                    # a suggestion or our fixed reason, never evidence
+    rows: int = 0               # rows that were read, or replay runs that were made
+    came_back: str
+    changed: str
+    evidence_ids: list[str] = []
 
 
 class Assistant(BaseModel):
@@ -333,6 +350,8 @@ class Investigation(BaseModel):
     suspects: list[Suspect] = []
     replay: ReplayOutcome | None = None
     checks: list[CheckResult] = []
+    rounds: list[Round] = []            # further checks for an open case, before the verdict
+    rounds_stopped: str | None = None   # why they ended early
     verdict: Verdict | None = None      # None when nothing is wrong
     impact: Impact | None = None        # None when nothing is wrong
     report: WrittenReport | None = None         # None when nothing is wrong

@@ -185,3 +185,13 @@ describe("the incidents page", () => {
     expect(renderToStaticMarkup(<Incidents rows={[]} isSaved />)).toContain("No incidents yet");
   });
 });
+
+it("shows each further check: what was unknown, who chose it and why, what came back and what it changed", () => {
+  const report = sample("INC-0032");
+  report.rounds = [{ number: 1, unknown: "What else changed", check_id: "test_older_changes", question: "Undo the older changes", chosen_by: "ai", why: "One of them may matter",
+    rows: 2, came_back: "The number is 96.4, which is normal", changed: "The fixed rules now say PROVEN: SUS-09", evidence_ids: [] }];
+  const page = text(report);
+  for (const part of ["Undo the older changes", "Chosen by the AI", "What else changed", "One of them may matter", "which is normal", "The fixed rules now say PROVEN", "It never decides the verdict"])
+    expect(page).toContain(part);
+  expect(text(sample("INC-0042"))).not.toContain("What we checked next");
+});
