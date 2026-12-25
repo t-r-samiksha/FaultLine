@@ -47,8 +47,10 @@ export function suspectStatus(suspect: Suspect, runs: ReplayRun[]): string {
 }
 
 /** The run where exactly these changes were in place, if there was one. */
-export function runWith(changes: string[], runs: ReplayRun[]): ReplayRun | undefined {
-  return runs.find((r) => r.changes_on.length === changes.length && changes.every((c) => r.changes_on.includes(c)));
+export function runWith(changes: string[], runs: ReplayRun[], harmless: string[] = []): ReplayRun | undefined {
+  const same = (on: string[]) => on.length === changes.length && changes.every((c) => on.includes(c));
+  // A run that also has old harmless changes in place counts too, if there is no run without them.
+  return runs.find((r) => same(r.changes_on)) ?? runs.find((r) => same(r.changes_on.filter((c) => !harmless.includes(c))));
 }
 
 /** The words and the look of a verdict. A normal number has no verdict. */

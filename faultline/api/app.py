@@ -399,7 +399,13 @@ def add_error_answers(app: FastAPI) -> None:
         return answer(422, "invalid_input", f"Missing or wrong: {', '.join(fields)[:200] or 'the request body'}")
 
     @app.exception_handler(HTTPException)
-    async def http(_: Request, error: HTTPException):
+    async def http(request: Request, error: HTTPException):
+        if error.status_code == 405:        # read what was sent, or Windows can cut the connection before the answer arrives
+            size = 0
+            async for part in request.stream():
+                size += len(part)
+                if size > 100_000:
+                    break
         code = {404: "not_found", 405: "not_allowed"}.get(error.status_code, "bad_request")
         return answer(error.status_code, code, str(error.detail))
 

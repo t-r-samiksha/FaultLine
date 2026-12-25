@@ -95,6 +95,11 @@ PLATFORMS = {
 }
 
 
+# Days of changes that the LLM alone sees. The main comparison gives it 7, as in our earlier runs, which was right slightly more often.
+# The answer with 30, as far back as FAULTLINE looks, is kept beside it.
+CHANGES_BACK, LONG_BACK = 7, 30
+
+
 def sql_edits(versions: list[tuple]) -> dict:
     """The changed lines of every version of every step, compared with the version before it."""
     edits = {}
@@ -105,13 +110,13 @@ def sql_edits(versions: list[tuple]) -> dict:
     return edits
 
 
-def evidence_for_llm(run) -> str:
+def evidence_for_llm(run, back: int = CHANGES_BACK) -> str:
     """What FAULTLINE knew before it re-ran anything: numbers, broken step, groups, jobs, changes, SQL edits and notes."""
     day = run.detection.day
     platform = run.platform or "mini_fedex"
     with CONNECTORS[platform]() as c:
         start = pipeline.settings.day_start(day)
-        changes = c.changes(start - timedelta(days=30), start + timedelta(days=2)).result        # as far back as FAULTLINE looks
+        changes = c.changes(start - timedelta(days=back), start + timedelta(days=2)).result
         edits = sql_edits(c.conn.execute(PLATFORMS[platform].old_sql).fetchall())
         groups = [g for g in c.affected_groups(run.detection.metric, [day - timedelta(days=7), day]).result]
         history = [c.metric_history(m, 9).result for m in c.watched_metrics(run.detection.metric)]
@@ -135,8 +140,8 @@ def evidence_for_llm(run) -> str:
     return json.dumps(mask(data), separators=(",", ":"), default=str).replace("<", "\\u003c")
 
 
-def ask_alone(llm: LLMClient, run) -> dict:
-    began, prompt = time.monotonic(), TASK.format(metric=run.detection.metric, day=run.detection.day, data=evidence_for_llm(run))
+def ask_alone(llm: LLMClient, run, back: int = CHANGES_BACK) -> dict:
+    began, prompt = time.monotonic(), TASK.format(metric=run.detection.metric, day=run.detection.day, data=evidence_for_llm(run, back))
     answer, why_not = llm.ask("llm_alone", prompt, Answer, lambda _: None, system=SYSTEM)
     used = {"seconds": round(llm.seconds_used, 1), "calls": len(llm.calls), "tokens": sum((c.tokens_in or 0) + (c.tokens_out or 0) for c in llm.calls),
             "outcomes": [c.outcome for c in llm.calls]}
@@ -199,9 +204,10 @@ def one(fault: str, seed: int, folder: Path, platform: str = "mini_fedex") -> di
             if run.rounds and run.assistant.status != "off":        # the same open case again, without the AI
                 with chosen() as connector:
                     row["rounds"]["fixed order"] = rounds_of(investigate(connector, chosen.main_metric, folder=folder))
-    llm = LLMClient.from_env()
-    row["llm_alone"] = ask_alone(llm, full) if llm.model else {"result": "not run", "why": llm.why_off}
-    for method in METHODS:
+    for name, back in (("llm_alone", CHANGES_BACK), ("llm_alone_30_days", LONG_BACK)):
+        llm = LLMClient.from_env()
+        row[name] = ask_alone(llm, full, back) if llm.model else {"result": "not run", "why": llm.why_off}
+    for method in (*METHODS, "llm_alone_30_days"):
         row[method]["grade"] = grade(row[method], truth)
     return row
 

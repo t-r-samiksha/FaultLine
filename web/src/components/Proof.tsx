@@ -17,7 +17,7 @@ function Cell({ run, metric, running }: { run?: ReplayRun; metric: string; runni
 }
 
 /** One cause gives one row. Two causes give two rows, so all four combinations are visible. */
-function Grid({ causes, runs, metric, running }: { causes: Suspect[]; runs: ReplayRun[]; metric: string; running?: boolean }) {
+function Grid({ causes, runs, harmless, metric, running }: { causes: Suspect[]; runs: ReplayRun[]; harmless: string[]; metric: string; running?: boolean }) {
   const across = causes[causes.length - 1];
   const down = causes.length === 2 ? causes[0] : null;
   const rows = down ? [[], [down.suspect_id]] : [[]];
@@ -34,8 +34,8 @@ function Grid({ causes, runs, metric, running }: { causes: Suspect[]; runs: Repl
         {rows.map((on) => (
           <tr key={on.length}>
             {down && <th scope="row">{on.length ? "In place:" : "Undone:"}<br />{down.summary}</th>}
-            <Cell run={runWith(on, runs)} metric={metric} running={running} />
-            <Cell run={runWith([...on, across.suspect_id], runs)} metric={metric} running={running} />
+            <Cell run={runWith(on, runs, harmless)} metric={metric} running={running} />
+            <Cell run={runWith([...on, across.suspect_id], runs, harmless)} metric={metric} running={running} />
           </tr>
         ))}
       </tbody>
@@ -58,7 +58,8 @@ function RunList({ runs, metric, anyReplayable }: { runs: ReplayRun[]; metric: s
 
 /** While replay runs: the same grid, filled by each run as it finishes. */
 function ProofSoFar({ report, runs, metric }: { report: Report; runs: ReplayRun[]; metric: string }) {
-  const tested = (report.suspects ?? []).filter((s) => s.replayable);
+  const older = (report.suspects ?? []).filter((s) => s.older).map((s) => s.suspect_id);        // tested last, on their own
+  const tested = (report.suspects ?? []).filter((s) => s.replayable && !s.older);
   const small = tested.length === 1 || tested.length === 2;
   return (
     <section className="panel">
@@ -66,7 +67,7 @@ function ProofSoFar({ report, runs, metric }: { report: Report; runs: ReplayRun[
       {!report.suspects?.length ? <p>Waiting for the list of suspects.</p>
         : tested.length === 0 ? <p>No change can be undone in the sandbox.</p>
         : <p>Re-running the pipeline in a sandbox, with and without {tested.length === 1 ? "the 1 change" : `the ${tested.length} changes`} that can be undone.</p>}
-      {small && <Grid causes={tested} runs={runs} metric={metric} running />}
+      {small && <Grid causes={tested} runs={runs} harmless={older} metric={metric} running />}
       {runs.length > 0 && !small && <RunList runs={runs} metric={metric} anyReplayable={tested.length > 0} />}
     </section>
   );
@@ -82,11 +83,12 @@ export function Proof({ report }: { report: Report }) {
   if (verdict?.verdict === "PROVEN") {
     const causes = (report.suspects ?? []).filter((s) => verdict.cause_ids.includes(s.suspect_id));
     const small = causes.length === 1 || causes.length === 2;
+    const harmless = (report.suspects ?? []).filter((s) => s.older && !causes.includes(s)).map((s) => s.suspect_id);
     return (
       <section className="panel">
         <h2>Proof</h2>
         <p>We re-ran the pipeline in a sandbox with changes undone.</p>
-        {small && <Grid causes={causes} runs={runs} metric={metric} />}
+        {small && <Grid causes={causes} runs={runs} harmless={harmless} metric={metric} />}
         {small ? <details><summary>All {runs.length} runs</summary><RunList runs={runs} metric={metric} anyReplayable={anyReplayable} /></details>
           : <RunList runs={runs} metric={metric} anyReplayable={anyReplayable} />}
       </section>

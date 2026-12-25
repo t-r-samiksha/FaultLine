@@ -19,8 +19,8 @@
     "REL-3201"
    ],
    "verdict": "PROVEN",
-   "seconds": 3.6,
-   "incident_id": "INC-0011",
+   "seconds": 3.7,
+   "incident_id": "INC-0001",
    "grade": "right"
   },
   "llm_inside": {
@@ -31,8 +31,8 @@
     "ok"
    ],
    "tokens_in": 1131,
-   "tokens_out": 354,
-   "seconds": 1.0,
+   "tokens_out": 352,
+   "seconds": 0.9,
    "waited": 0.0,
    "leads": [],
    "orders_reported_by": [],
@@ -40,9 +40,9 @@
     "by": "llm",
     "sentences": [
      "On 2027-03-18, first_visit_pct was 85.0, lower than the normal 91.95, and no job failed.",
-     "The error occurs at first_visits, where % with result DOOR is 65.1 instead of 70.9, and % with result NOBODY_HOME is 15.0 instead of 8.1.",
+     "The error occurs at first_visits: % with result DOOR was 65.1 instead of 70.9, and % with result NOBODY_HOME was 15.0 instead of 8.1.",
      "SUS-01, \"Simplified the tap clean-up\", is one of the changes to blame.",
-     "SUS-03, \"Visit window tuned\", is one of the changes to blame.",
+     "SUS-03, \"Visit window tuned\", is also one of the changes to blame.",
      "The number breaks when SUS-01 and SUS-03 are both applied, and undoing either one fixes it.",
      "Of 2000 records due on 2027-03-18, 173 were wrongly marked not delivered first time, 127 were genuinely not delivered first time in both runs, and 1700 were delivered first time in both runs.",
      "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
@@ -56,12 +56,24 @@
     ]
    }
   },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "REL-2033",
+     "REL-3201"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "cannot_tell",
    "causes": [],
    "verdict": "INSUFFICIENT_EVIDENCE",
-   "seconds": 3.1,
-   "incident_id": "INC-0012",
+   "seconds": 3.2,
+   "incident_id": "INC-0002",
    "grade": "cannot tell"
   },
   "llm_alone": {
@@ -76,6 +88,20 @@
     "REL-3201"
    ],
    "reason": "The first‑visit percentage fell sharply on 2027‑03‑18 to 85.0%, matching the unusual value reported in the pipeline step for visit_results. This drop coincides with the configuration change REL‑3201 that tightened the visit window from 30 to 2 minutes, which would reduce the number of parcels delivered on the first visit.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.7,
+   "calls": 1,
+   "tokens": 3541,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "REL-3201"
+   ],
+   "reason": "The first‑visit percentage fell sharply on 2027‑03‑18 because the visit window was tightened from 30 to 2 minutes (REL‑3201), which caused many deliveries to be recorded as not on the first visit.",
    "grade": "wrong"
   }
  },
@@ -97,8 +123,8 @@
     "REL-3201"
    ],
    "verdict": "PROVEN",
-   "seconds": 3.1,
-   "incident_id": "INC-0013",
+   "seconds": 2.8,
+   "incident_id": "INC-0003",
    "grade": "right"
   },
   "llm_inside": {
@@ -109,8 +135,8 @@
     "ok"
    ],
    "tokens_in": 1076,
-   "tokens_out": 314,
-   "seconds": 0.8,
+   "tokens_out": 312,
+   "seconds": 0.7,
    "waited": 0.0,
    "leads": [],
    "orders_reported_by": [],
@@ -121,7 +147,7 @@
      "The issue occurs at visit_results, where % delivered on the first visit is 81.5 instead of the normal 91.9.",
      "All 244 of 244 records with outcome = LOCKER are bad.",
      "SUS-01, a change titled \"Locker rule reviewed\", is one of the changes to blame.",
-     "The number breaks when SUS-01 is applied, and undoing it restores the correct number.",
+     "The number breaks with SUS-01, and undoing it restores the correct number.",
      "Of 2000 records due on 2027-03-18, 244 were wrongly marked not delivered first time, 127 were genuinely not delivered first time in both runs, and 1629 were delivered first time in both runs.",
      "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
     ],
@@ -134,12 +160,23 @@
     ]
    }
   },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "REL-3201"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "cannot_tell",
    "causes": [],
    "verdict": "INSUFFICIENT_EVIDENCE",
-   "seconds": 2.9,
-   "incident_id": "INC-0014",
+   "seconds": 3.1,
+   "incident_id": "INC-0004",
    "grade": "cannot tell"
   },
   "llm_alone": {
@@ -154,6 +191,20 @@
     "REL-3201"
    ],
    "reason": "The first visit percentage fell sharply on 2027‑03‑18 because the locker rule was changed from counting as delivered to not counting, as recorded in change REL‑3201, which took effect before the daily pipeline ran.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.8,
+   "calls": 1,
+   "tokens": 3393,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "REL-3201"
+   ],
+   "reason": "The first‑visit percentage fell sharply on 2027‑03‑18 because the locker rule was changed (REL‑3201), so parcels that were delivered to lockers no longer count as first‑visit deliveries, causing the drop.",
    "grade": "right"
   }
  },
@@ -175,8 +226,8 @@
     "REL-3201"
    ],
    "verdict": "PROVEN",
-   "seconds": 2.8,
-   "incident_id": "INC-0015",
+   "seconds": 4.7,
+   "incident_id": "INC-0005",
    "grade": "right"
   },
   "llm_inside": {
@@ -187,19 +238,19 @@
     "ok"
    ],
    "tokens_in": 1113,
-   "tokens_out": 336,
-   "seconds": 0.9,
+   "tokens_out": 333,
+   "seconds": 2.7,
    "waited": 0.0,
    "leads": [],
    "orders_reported_by": [],
    "report": {
     "by": "llm",
     "sentences": [
-     "On 2027-03-18, first_visit_pct was 84.2, lower than the normal 91.95, and no job failed.",
+     "On 2027-03-18, first_visit_pct was 84.2, below the normal 91.95, and no job failed.",
      "All 56 past days had a different first_visit_pct than when first published, moving by -11.9 to -8.6 points.",
      "The error occurs at visit_results, where % delivered on the first visit is 84.2 instead of the normal 91.9.",
      "SUS-01, titled \"Tidied the visit results\", is one of the changes blamed for the issue.",
-     "The number breaks when SUS-01 is applied, and undoing SUS-01 restores the correct number.",
+     "The number breaks when SUS-01 is applied, and undoing it restores the correct value.",
      "Of 2000 records due on 2027-03-18, 190 were wrongly marked not delivered first time, 127 were genuinely not delivered first time in both runs, and 1683 were delivered first time in both runs.",
      "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
     ],
@@ -212,12 +263,23 @@
     ]
    }
   },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "REL-3201"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "cannot_tell",
    "causes": [],
    "verdict": "INSUFFICIENT_EVIDENCE",
-   "seconds": 3.0,
-   "incident_id": "INC-0016",
+   "seconds": 3.2,
+   "incident_id": "INC-0006",
    "grade": "cannot tell"
   },
   "llm_alone": {
@@ -232,6 +294,20 @@
     "REL-3201"
    ],
    "reason": "The first‑visit percentage dropped to 84.2 % on 2027‑03‑18 because the recent change REL‑3201 altered the visit_results logic to exclude NEIGHBOUR outcomes from the first‑time calculation, reducing the count of first‑visit deliveries.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.6,
+   "calls": 1,
+   "tokens": 3432,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "REL-3201"
+   ],
+   "reason": "The first‑visit percentage dropped to 84.2 % on 2027‑03‑18 because the recent REL‑3201 change altered the visit_results logic to exclude NEIGHBOUR outcomes from the first‑time calculation, reducing the numerator.",
    "grade": "right"
   }
  },
@@ -250,16 +326,25 @@
    "causes": [],
    "verdict": "normal",
    "seconds": 0.2,
-   "incident_id": "INC-0017",
+   "incident_id": "INC-0007",
    "grade": "right"
   },
   "llm_inside": null,
+  "rounds": {
+   "with the AI": {
+    "said": "nothing_wrong",
+    "causes": [],
+    "verdict": "normal",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "nothing_wrong",
    "causes": [],
    "verdict": "normal",
    "seconds": 0.2,
-   "incident_id": "INC-0018",
+   "incident_id": "INC-0008",
    "grade": "right"
   },
   "llm_alone": {
@@ -275,6 +360,18 @@
    ],
    "reason": "The first_visit_pct jumped to 93.7 on 2027‑03‑18, above the normal 91.95, coinciding with the REL‑3201 change that simplified tap clean‑up, which likely altered the tap‑cleaning logic and increased the first‑visit percentage.",
    "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.7,
+   "calls": 1,
+   "tokens": 3368,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "nothing_wrong",
+   "causes": [],
+   "reason": "The first_visit_pct for 2027-03-18 is 93.7, which is above the normal 91.95 but within expected variation and there is no evidence of late or missing parcels that would explain a discrepancy. No listed change directly impacts this metric, so the number appears correct.",
+   "grade": "right"
   }
  },
  {
@@ -292,20 +389,41 @@
    "causes": [],
    "verdict": "normal",
    "seconds": 0.2,
-   "incident_id": "INC-0019",
+   "incident_id": "INC-0009",
    "grade": "right"
   },
   "llm_inside": null,
+  "rounds": {
+   "with the AI": {
+    "said": "nothing_wrong",
+    "causes": [],
+    "verdict": "normal",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "nothing_wrong",
    "causes": [],
    "verdict": "normal",
    "seconds": 0.2,
-   "incident_id": "INC-0020",
+   "incident_id": "INC-0010",
    "grade": "right"
   },
   "llm_alone": {
    "seconds": 0.7,
+   "calls": 1,
+   "tokens": 3285,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "nothing_wrong",
+   "causes": [],
+   "reason": "The first_visit_pct for 2027-03-18 is 93.7, which is above the normal 91.95 but there are no late or missing parcels and no relevant changes that would explain a discrepancy. All data appears consistent.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.9,
    "calls": 1,
    "tokens": 3285,
    "outcomes": [

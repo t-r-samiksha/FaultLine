@@ -195,3 +195,19 @@ it("shows each further check: what was unknown, who chose it and why, what came 
     expect(page).toContain(part);
   expect(text(sample("INC-0042"))).not.toContain("What we checked next");
 });
+
+it("fills all four boxes when an old harmless change stayed in place", () => {
+  const run = (id: string, changes_on: string[], is_bad: boolean) => ({ ...sample("INC-0042").replay!.runs[0], run_id: id, changes_on, is_bad });
+  // The real runs of a case where one cause is 12 days old (S9) and another old change is harmless (S8).
+  const runs = [run("1", ["S5", "S8", "S9"], true), run("2", ["S8", "S9"], false), run("3", ["S5"], false), run("4", ["S8"], false), run("5", ["S9"], false), run("6", ["S5", "S9"], true)];
+  expect([[], ["S5"], ["S9"], ["S5", "S9"]].map((on) => runWith(on, runs, ["S8"])?.run_id)).toEqual(["4", "3", "5", "6"]);
+  expect(runWith([], runs)).toBeUndefined();
+});
+
+it("fills the four boxes while the replay still runs, also with an old change in the list", () => {
+  const report = sample("INC-0042");
+  report.suspects!.push({ ...report.suspects![0], suspect_id: "SUS-99", older: true, replayable: true, status: "open" });
+  const page = text({ ...report, status: "investigating", verdict: null });
+  expect(page).toContain("the 2 changes");
+  expect(page).toContain("In place:");
+});

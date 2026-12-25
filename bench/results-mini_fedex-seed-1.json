@@ -13,17 +13,26 @@
    "said": "nothing_wrong",
    "causes": [],
    "verdict": "normal",
-   "seconds": 0.3,
-   "incident_id": "INC-0029",
+   "seconds": 0.4,
+   "incident_id": "INC-0001",
    "grade": "right"
   },
   "llm_inside": null,
+  "rounds": {
+   "with the AI": {
+    "said": "nothing_wrong",
+    "causes": [],
+    "verdict": "normal",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "nothing_wrong",
    "causes": [],
    "verdict": "normal",
    "seconds": 0.3,
-   "incident_id": "INC-0030",
+   "incident_id": "INC-0002",
    "grade": "right"
   },
   "llm_alone": {
@@ -38,6 +47,20 @@
     "CHG-237"
    ],
    "reason": "The on_time_pct for 2027-01-12 dropped below the normal 96.8% after the model simplification change CHG-237 was applied at 01:10, indicating the change caused the lower figure.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.8,
+   "calls": 1,
+   "tokens": 2334,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "reason": "The on‑time percentage dropped from the normal 96.8 % to 96.4 % on 2027‑01‑12, coinciding with the deployment of CHG‑237 (simplified the on‑time model) which changed the calculation logic for that metric.",
    "grade": "wrong"
   }
  },
@@ -59,8 +82,8 @@
     "CHG-237"
    ],
    "verdict": "PROVEN",
-   "seconds": 10.3,
-   "incident_id": "INC-0031",
+   "seconds": 12.2,
+   "incident_id": "INC-0003",
    "grade": "right"
   },
   "llm_inside": {
@@ -71,9 +94,9 @@
     "ok",
     "ok"
    ],
-   "tokens_in": 2767,
-   "tokens_out": 577,
-   "seconds": 1.1,
+   "tokens_in": 2774,
+   "tokens_out": 572,
+   "seconds": 1.5,
    "waited": 0.0,
    "leads": [
     [
@@ -88,11 +111,11 @@
    "report": {
     "by": "llm",
     "sentences": [
-     "On 2027-01-12, the on_time_pct was 86.3, compared to the normal 96.8, and no job failed.",
-     "All 56 past days had a different on_time_pct than when first published, moving by -12.4 to -9.2 points.",
+     "On 2027-01-12, the on_time_pct was 86.3, below the normal 96.8, and no job failed.",
+     "All 56 past days had on_time_pct values different from their original publication, moving by -12.4 to -9.2 points.",
      "The error occurs at fct_on_time, where the on-time % is 86.2 instead of the normal 96.8.",
      "SUS-05, titled \"Tidied the on-time comparison\", is one of the changes to blame.",
-     "The number breaks when SUS-05 is applied, and undoing it restores the correct number.",
+     "The number breaks with SUS-05, and undoing it restores the correct value.",
      "Of 2000 records due on 2027-01-12, 202 were wrongly marked late, 73 were genuinely late in both runs, and 1725 were on time in both runs.",
      "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
     ],
@@ -105,12 +128,23 @@
     ]
    }
   },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "CHG-237"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "cannot_tell",
    "causes": [],
    "verdict": "INSUFFICIENT_EVIDENCE",
-   "seconds": 5.4,
-   "incident_id": "INC-0032",
+   "seconds": 7.8,
+   "incident_id": "INC-0004",
    "grade": "cannot tell"
   },
   "llm_alone": {
@@ -125,6 +159,20 @@
     "CHG-237"
    ],
    "reason": "The on‑time calculation was altered by CHG‑237, which added a 30‑minute penalty to the on‑time condition, causing the 86.3 % figure on 2027‑01‑12 to drop from the normal 96.8 %.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.7,
+   "calls": 1,
+   "tokens": 2358,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "reason": "The on‑time percentage dropped to 86.3% on 2027‑01‑12 because the fct_on_time code was updated (CHG‑237) to subtract 30 minutes from the on‑time window, causing more parcels to be counted as late.",
    "grade": "right"
   }
  },
@@ -142,8 +190,8 @@
    "said": "bad_source_data",
    "causes": [],
    "verdict": "NOT_CAUSED_BY_KNOWN_CHANGE",
-   "seconds": 9.4,
-   "incident_id": "INC-0033",
+   "seconds": 11.1,
+   "incident_id": "INC-0005",
    "grade": "right"
   },
   "llm_inside": {
@@ -154,13 +202,13 @@
     "ok",
     "ok"
    ],
-   "tokens_in": 2855,
-   "tokens_out": 604,
-   "seconds": 1.7,
+   "tokens_in": 2862,
+   "tokens_out": 634,
+   "seconds": 1.5,
    "waited": 0.0,
    "leads": [
     [
-     "Changed the MEM timezone setting from US/Central to America/Chicago. Same clock, just the new spelling. Didn't raise a change for it, sorry",
+     "Changed the MEM timezone setting from US/Central to America/Chicago",
      "confirmed",
      "SUS-07"
     ]
@@ -171,12 +219,12 @@
    "report": {
     "by": "llm",
     "sentences": [
-     "On 2027-01-12, the on_time_pct was 89.5, below the normal 96.8, and no job failed.",
-     "At stg_scans, the average seconds from scan to server were -339.5 instead of the normal 60.4, and the average minutes for DELIVERED and OUT_FOR_DELIVERY were 975.2 and 885.6 versus the normal 965.2 and 875.4.",
-     "144 of 222 records with station_code = S09 were bad.",
-     "The sandbox and live numbers both show 89.5, without any of the untested changes.",
-     "The problem appears without the five untested changes SUS-01, SUS-02, SUS-03, SUS-05, SUS-06.",
-     "No untested change can alter the source data or the calculation, according to the system inventory and the lineage; the changes were alerting, backup job, dashboard, pipeline runner, reporting account.",
+     "On 2027-01-12 the on_time_pct was 89.5, below the normal 96.8, and no job failed.",
+     "The issue occurs at stg_scans, where the average seconds from scan to server is -339.5 instead of 60.4, the average minute of DELIVERED is 975.2 instead of 965.2, and the average minute of OUT_FOR_DELIVERY is 885.6 instead of 875.4.",
+     "Among 222 records with station_code = S09, 144 are bad.",
+     "Both the sandbox and the live environment report 89.5, with no untested changes applied.",
+     "The problem appears even when the five untested changes SUS-01, SUS-02, SUS-03, SUS-05, SUS-06 are omitted.",
+     "No untested change can alter the source data or the calculation, as confirmed by the system inventory and lineage; the changes made were alerting, backup job, dashboard, pipeline runner, and reporting account.",
      "All 144 late parcels were stamped as delivered after the server received the scan.",
      "The verdict is NOT_CAUSED_BY_KNOWN_CHANGE: the number is still wrong with every change undone, no untested change could alter it, and a check on the records explains it."
     ],
@@ -191,12 +239,21 @@
     ]
    }
   },
+  "rounds": {
+   "with the AI": {
+    "said": "bad_source_data",
+    "causes": [],
+    "verdict": "NOT_CAUSED_BY_KNOWN_CHANGE",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "cannot_tell",
    "causes": [],
    "verdict": "INSUFFICIENT_EVIDENCE",
-   "seconds": 5.1,
-   "incident_id": "INC-0034",
+   "seconds": 7.7,
+   "incident_id": "INC-0006",
    "grade": "cannot tell"
   },
   "llm_alone": {
@@ -209,6 +266,18 @@
    "said": "nothing_wrong",
    "causes": [],
    "reason": "The evidence does not provide a clear link between the listed changes and the sudden drop in on_time_pct on 2027‑01‑12, nor does it conclusively rule out other factors such as data quality or operational issues.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.8,
+   "calls": 1,
+   "tokens": 2338,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "real_delay",
+   "causes": [],
+   "reason": "The on‑time percentage fell sharply on 2027‑01‑12, coinciding with a large spike in late parcels for standard priority and other groups, indicating a genuine delay rather than a data or configuration issue.",
    "grade": "wrong"
   }
  },
@@ -226,8 +295,8 @@
    "said": "real_delay",
    "causes": [],
    "verdict": "NOT_CAUSED_BY_KNOWN_CHANGE",
-   "seconds": 9.5,
-   "incident_id": "INC-0035",
+   "seconds": 10.7,
+   "incident_id": "INC-0007",
    "grade": "right"
   },
   "llm_inside": {
@@ -238,13 +307,13 @@
     "ok",
     "ok"
    ],
-   "tokens_in": 2853,
-   "tokens_out": 623,
-   "seconds": 1.9,
+   "tokens_in": 2860,
+   "tokens_out": 633,
+   "seconds": 1.4,
    "waited": 0.0,
    "leads": [
     [
-     "Changed the MEM timezone setting from US/Central to America/Chicago. Same clock, just the new spelling. Didn't raise a change for it, sorry",
+     "Changed the MEM timezone setting from US/Central to America/Chicago",
      "confirmed",
      "SUS-07"
     ]
@@ -256,12 +325,12 @@
     "by": "llm",
     "sentences": [
      "On 2027-01-12, the on_time_pct was 82.6, below the normal 96.8, and no job failed.",
-     "The issue occurs at stg_scans, where the average minute of DELIVERED is 996.1 instead of 965.2, HUB_DEPARTED is 610.9 instead of 580.1, and OUT_FOR_DELIVERY is 906.5 instead of 875.4.",
+     "The issue occurs at stg_scans, where average minutes for DELIVERED, HUB_DEPARTED, and OUT_FOR_DELIVERY are 996.1, 610.9, and 906.5 respectively, higher than the normal 965.2, 580.1, and 875.4.",
      "297 of 686 records with origin_hub = MEM are bad.",
-     "The sandbox and live numbers both show 82.6, even without any of the untested changes.",
-     "The five untested changes—SUS-01, SUS-02, SUS-03, SUS-05, SUS-06—do not affect the source data or calculation, as the problem appears without them.",
-     "No untested change can alter the source data or the calculation, according to the system inventory and lineage; the changes were alerting, backup job, dashboard, pipeline runner, and reporting account.",
-     "All 297 late parcels also left their hub later than usual.",
+     "The sandbox and live numbers both show 82.6, without any of the untested changes.",
+     "The five untested changes SUS-01, SUS-02, SUS-03, SUS-05, SUS-06 do not affect the source data or calculation, as shown by the system inventory and lineage.",
+     "No untested change can alter the source data or the calculation, according to the system inventory and the lineage; the changes were alerting, backup job, dashboard, pipeline runner, and reporting account.",
+     "All 297 late parcels left their hub later than usual.",
      "The verdict is NOT_CAUSED_BY_KNOWN_CHANGE: the number is still wrong with every change undone, no untested change could alter it, and a check on the records explains it."
     ],
     "facts": [
@@ -275,12 +344,21 @@
     ]
    }
   },
+  "rounds": {
+   "with the AI": {
+    "said": "real_delay",
+    "causes": [],
+    "verdict": "NOT_CAUSED_BY_KNOWN_CHANGE",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "cannot_tell",
    "causes": [],
    "verdict": "INSUFFICIENT_EVIDENCE",
-   "seconds": 5.2,
-   "incident_id": "INC-0036",
+   "seconds": 7.2,
+   "incident_id": "INC-0008",
    "grade": "cannot tell"
   },
   "llm_alone": {
@@ -294,6 +372,20 @@
    "causes": [],
    "reason": "The on‑time percentage dropped sharply on 2027‑01‑12, and the late_or_missing_by_group data shows a large number of late parcels across all groups, indicating a real delay rather than a data or configuration issue.",
    "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.7,
+   "calls": 1,
+   "tokens": 2442,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-682"
+   ],
+   "reason": "The on_time_pct dropped sharply on 2027-01-12, coinciding with the worker memory increase (CHG-682) that went live the previous day, which is reflected in the unusual fct_on_time step.",
+   "grade": "wrong"
   }
  },
  {
@@ -310,17 +402,26 @@
    "said": "nothing_wrong",
    "causes": [],
    "verdict": "normal",
-   "seconds": 0.4,
-   "incident_id": "INC-0037",
+   "seconds": 0.3,
+   "incident_id": "INC-0009",
    "grade": "right"
   },
   "llm_inside": null,
+  "rounds": {
+   "with the AI": {
+    "said": "nothing_wrong",
+    "causes": [],
+    "verdict": "normal",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "nothing_wrong",
    "causes": [],
    "verdict": "normal",
    "seconds": 0.4,
-   "incident_id": "INC-0038",
+   "incident_id": "INC-0010",
    "grade": "right"
   },
   "llm_alone": {
@@ -334,6 +435,20 @@
    "causes": [],
    "reason": "The on_time_pct for 2027-01-12 (96.4%) is within the normal range and follows the expected trend from the previous days; no listed change or data issue explains a discrepancy.",
    "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.7,
+   "calls": 1,
+   "tokens": 2238,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "reason": "The on_time_pct dropped on 2027-01-12 because stations S07 and S08 were merged into S70 at midnight, causing a shift in how late parcels are attributed and lowering the overall on‑time percentage.",
+   "grade": "wrong"
   }
  },
  {
@@ -354,8 +469,8 @@
     "raw_scans.event_type = DLV"
    ],
    "verdict": "PROVEN",
-   "seconds": 11.6,
-   "incident_id": "INC-0039",
+   "seconds": 12.7,
+   "incident_id": "INC-0011",
    "grade": "right"
   },
   "llm_inside": {
@@ -366,8 +481,8 @@
     "ok",
     "ok"
    ],
-   "tokens_in": 2831,
-   "tokens_out": 513,
+   "tokens_in": 2838,
+   "tokens_out": 575,
    "seconds": 1.5,
    "waited": 0.0,
    "leads": [
@@ -383,12 +498,12 @@
    "report": {
     "by": "llm",
     "sentences": [
-     "On 2027-01-12, parcels_counted_pct was 88.9, below the normal 100.0, and no job failed.",
-     "The issue occurs at stg_scans, where the average minute of DELIVERED is 970.6 instead of the normal 965.2.",
-     "All 222 records with station_code = S09 are bad.",
-     "SUS-07 is one of the changes to blame, as it caused 222 scans to have the unknown event_type DLV.",
-     "The number breaks when SUS-07 is applied, and undoing it restores the correct number.",
-     "Of 2000 records due on 2027-01-12, 222 are missing from the count, 6 of them are really late, 67 are genuinely late in both runs, and 1711 are on time in both runs.",
+     "parcels_counted_pct was 88.9 on 2027-01-12; normal is 100.0. Jobs: no job failed",
+     "It goes wrong at stg_scans. average minute of DELIVERED: 970.6, normally 965.2",
+     "222 of 222 records with station_code = S09 are bad",
+     "SUS-07 is one of the changes to blame: \"222 scans have the unknown event_type DLV\"",
+     "The number breaks with SUS-07, and undoing it fixes the number",
+     "Of 2000 records due on 2027-01-12: 222 missing from the count, 6 of them really late, 67 genuinely late in both runs, 1711 on time in both runs",
      "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
     ],
     "facts": [
@@ -400,12 +515,23 @@
     ]
    }
   },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "raw_scans.event_type = DLV"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "cannot_tell",
    "causes": [],
    "verdict": "INSUFFICIENT_EVIDENCE",
-   "seconds": 5.1,
-   "incident_id": "INC-0040",
+   "seconds": 8.8,
+   "incident_id": "INC-0012",
    "grade": "cannot tell"
   },
   "llm_alone": {
@@ -419,6 +545,20 @@
    "causes": [],
    "reason": "The raw_scans event_type change introduced 222 scans with an unknown event_type DLV, causing a drop in counted parcels to 88.9 on 2027-01-12.",
    "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.7,
+   "calls": 1,
+   "tokens": 2418,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "raw_scans.event_type = DLV"
+   ],
+   "reason": "The drop in parcels_counted_pct on 2027‑01‑12 is caused by the source change that introduced 222 scans with the unknown event_type DLV, reducing the counted parcels. No other listed change explains the anomaly.",
+   "grade": "right"
   }
  },
  {
@@ -436,16 +576,25 @@
    "causes": [],
    "verdict": "normal",
    "seconds": 0.3,
-   "incident_id": "INC-0041",
+   "incident_id": "INC-0013",
    "grade": "right"
   },
   "llm_inside": null,
+  "rounds": {
+   "with the AI": {
+    "said": "nothing_wrong",
+    "causes": [],
+    "verdict": "normal",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "nothing_wrong",
    "causes": [],
    "verdict": "normal",
    "seconds": 0.3,
-   "incident_id": "INC-0042",
+   "incident_id": "INC-0014",
    "grade": "right"
   },
   "llm_alone": {
@@ -459,6 +608,21 @@
    "causes": [],
    "reason": "The on_time_pct for 2027-01-12 is 96.4%, only slightly below the normal 96.8% and consistent with the published value. No evidence of data errors or significant changes affecting this metric is present.",
    "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.7,
+   "calls": 1,
+   "tokens": 2295,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-237",
+    "CHG-921"
+   ],
+   "reason": "The on_time_pct dropped to 96.4 on 2027‑01‑12, below the normal 96.8. Two changes effective that day—CHG‑237 (altered stg_scans ordering) and CHG‑921 (increased retry limit)—can explain the shift in the calculated on‑time percentage.",
+   "grade": "wrong"
   }
  },
  {
@@ -479,8 +643,8 @@
     "CHG-237"
    ],
    "verdict": "PROVEN",
-   "seconds": 8.9,
-   "incident_id": "INC-0043",
+   "seconds": 8.8,
+   "incident_id": "INC-0015",
    "grade": "right"
   },
   "llm_inside": {
@@ -491,13 +655,13 @@
     "ok",
     "ok"
    ],
-   "tokens_in": 2612,
-   "tokens_out": 450,
-   "seconds": 1.3,
+   "tokens_in": 2619,
+   "tokens_out": 448,
+   "seconds": 1.4,
    "waited": 0.0,
    "leads": [
     [
-     "Changed the MEM timezone setting from US/Central to America/Chicago. Same clock, just the new spelling. Didn't raise a change for it, sorry",
+     "Changed the MEM timezone setting from US/Central to America/Chicago",
      "confirmed",
      "SUS-08"
     ]
@@ -508,10 +672,10 @@
    "report": {
     "by": "llm",
     "sentences": [
-     "The on_time_pct metric had no number on 2027-01-12, normally 96.8, because int_journey failed with ERROR: column s.promise_date does not exist.",
-     "The failure occurs at int_journey, where rows per 100 input records dropped from 100.0 to 0.0.",
+     "On 2027-01-12, on_time_pct had no number; normal is 96.8.",
+     "The issue occurs at int_journey, where rows per 100 input records dropped to 0.0 from normally 100.0.",
      "SUS-07, a change that renamed a column in shipments, is one of the changes to blame.",
-     "The number breaks when SUS-07 is applied, and undoing SUS-07 restores the correct number.",
+     "The number breaks with SUS-07, and undoing it restores the correct number.",
      "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
     ],
     "facts": [
@@ -522,14 +686,25 @@
     ]
    }
   },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "CHG-237"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "changes",
    "causes": [
     "CHG-237"
    ],
    "verdict": "SUPPORTED",
-   "seconds": 5.4,
-   "incident_id": "INC-0044",
+   "seconds": 6.1,
+   "incident_id": "INC-0016",
    "grade": "right"
   },
   "llm_alone": {
@@ -544,6 +719,20 @@
     "CHG-237"
    ],
    "reason": "The on_time_pct for 2027‑01‑12 is null because the int_journey job failed due to a missing column (s.promise_date). That column was renamed to due_date by change CHG‑237, which caused the failure and prevented the on_time_daily calculation.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.4,
+   "calls": 1,
+   "tokens": 2081,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "reason": "The on_time_pct for 2027-01-12 is null because the pipeline failed to run: the int_journey step failed due to a missing column, which is caused by the schema change CHG-237 that renamed promise_date to due_date on that day.",
    "grade": "right"
   }
  },
@@ -562,16 +751,25 @@
    "causes": [],
    "verdict": "normal",
    "seconds": 0.3,
-   "incident_id": "INC-0045",
+   "incident_id": "INC-0017",
    "grade": "right"
   },
   "llm_inside": null,
+  "rounds": {
+   "with the AI": {
+    "said": "nothing_wrong",
+    "causes": [],
+    "verdict": "normal",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "nothing_wrong",
    "causes": [],
    "verdict": "normal",
    "seconds": 0.3,
-   "incident_id": "INC-0046",
+   "incident_id": "INC-0018",
    "grade": "right"
   },
   "llm_alone": {
@@ -585,6 +783,20 @@
    "causes": [],
    "reason": "The on_time_pct for 2027-01-12 is 96.4, only slightly below the normal 96.8 and within the typical daily variation. No listed change or source data issue explains a significant deviation, and the number of late parcels (73) is comparable to recent days. Thus there is no incident.",
    "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.8,
+   "calls": 1,
+   "tokens": 2446,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "batch 20270112-S09"
+   ],
+   "reason": "The on_time_pct dropped to 96.4 on 2027‑01‑12, and the late_or_missing_by_group data shows a significant increase in late parcels. The batch 20270112‑S09 change indicates that 444 scans had already arrived earlier, which would cause those parcels to be counted as late and explain the drop.",
+   "grade": "wrong"
   }
  },
  {
@@ -607,8 +819,8 @@
     "batch 20270112-S09"
    ],
    "verdict": "PROVEN",
-   "seconds": 15.1,
-   "incident_id": "INC-0047",
+   "seconds": 16.4,
+   "incident_id": "INC-0019",
    "grade": "right"
   },
   "llm_inside": {
@@ -619,13 +831,13 @@
     "ok",
     "ok"
    ],
-   "tokens_in": 2946,
-   "tokens_out": 608,
-   "seconds": 1.3,
+   "tokens_in": 2953,
+   "tokens_out": 577,
+   "seconds": 1.5,
    "waited": 0.0,
    "leads": [
     [
-     "Changed the MEM timezone setting from US/Central to America/Chicago. Same clock, just the new spelling. Didn't raise a change for it, sorry",
+     "Changed the MEM timezone setting from US/Central to America/Chicago",
      "confirmed",
      "SUS-09"
     ]
@@ -637,10 +849,9 @@
     "by": "llm",
     "sentences": [
      "On 2027-01-12, on_time_pct was 89.5, below the normal 96.8, and no job failed.",
-     "The issue occurs at stg_scans, where the average seconds from scan to server rose to 1353.4 from the normal 60.4, and the average minutes for DELIVERED and OUT_FOR_DELIVERY increased to 975.2 and 885.6 from 965.2 and 875.4.",
-     "144 of 222 records with station_code = S09 are bad.",
-     "SUS-06, \"Keep the most recent copy of each scan\", is one of the changes to blame.",
-     "SUS-08, \"444 scans in batch 20270112-S09 had already arrived earlier\", is also one of the changes to blame.",
+     "The issue occurs at stg_scans, where the average seconds from scan to server rose to 1353.4 from 60.4, the average minute of DELIVERED increased to 975.2 from 965.2, and the average minute of OUT_FOR_DELIVERY increased to 885.6 from 875.4.",
+     "Among 222 records with station_code = S09, 144 were bad.",
+     "The changes SUS-06 (\"Keep the most recent copy of each scan\") and SUS-08 (\"444 scans in batch 20270112-S09 had already arrived earlier\") are blamed for the problem.",
      "The number breaks when SUS-06 and SUS-08 are both applied, and undoing either one fixes it.",
      "Of 2000 records due on 2027-01-12, 138 were wrongly marked late, 73 were genuinely late in both runs, and 1789 were on time in both runs.",
      "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
@@ -655,12 +866,24 @@
     ]
    }
   },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "CHG-682",
+     "batch 20270112-S09"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "cannot_tell",
    "causes": [],
    "verdict": "INSUFFICIENT_EVIDENCE",
-   "seconds": 5.2,
-   "incident_id": "INC-0048",
+   "seconds": 8.0,
+   "incident_id": "INC-0020",
    "grade": "cannot tell"
   },
   "llm_alone": {
@@ -676,6 +899,21 @@
     "batch 20270112-S09"
    ],
    "reason": "The on‑time percentage fell sharply on 2027‑01‑12 because the stg_scans code change (CHG‑682) altered scan ordering, combined with the duplicate‑scan batch (20270112‑S09) that was re‑processed, leading to inflated late counts.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.7,
+   "calls": 1,
+   "tokens": 2546,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-682",
+    "batch 20270112-S09"
+   ],
+   "reason": "The on‑time percentage dropped because the stg_scans code change (CHG-682) and the duplicate raw scans batch (batch 20270112‑S09) caused incorrect scan ordering and double‑counting, leading to a lower calculated on‑time rate.",
    "grade": "right"
   }
  },
@@ -697,8 +935,8 @@
     "CHG-237"
    ],
    "verdict": "SUPPORTED",
-   "seconds": 6.1,
-   "incident_id": "INC-0049",
+   "seconds": 7.4,
+   "incident_id": "INC-0021",
    "grade": "right"
   },
   "llm_inside": {
@@ -710,12 +948,12 @@
     "ok"
    ],
    "tokens_in": 2755,
-   "tokens_out": 545,
-   "seconds": 1.4,
+   "tokens_out": 482,
+   "seconds": 1.2,
    "waited": 0.0,
    "leads": [
     [
-     "Changed the MEM timezone setting from US/Central to America/Chicago",
+     "Changed the MEM timezone setting from US/Central to America/Chicago. Same clock, just the new spelling. Didn't raise a change for it, sorry",
      "confirmed",
      "SUS-08"
     ]
@@ -726,11 +964,11 @@
    "report": {
     "by": "llm",
     "sentences": [
-     "On 2027-01-12, the on_time_pct metric had no number; normal is 96.8, because fct_on_time failed with ERROR: permission denied for table delivery_promise.",
+     "On 2027-01-12, the on_time_pct metric had no number; normally it is 96.8, and the job failed with ERROR: permission denied for table delivery_promise.",
      "The failure occurred at fct_on_time, where rows per 100 input records dropped from 100.0 to 0.0.",
-     "SUS-07, a change that removed read access to delivery_promise from pipeline_job, is one of the changes to blame.",
-     "The change was made 3.3 hours before the problem started.",
-     "After the change, fct_on_time had a denial on delivery_promise for pipeline_job.",
+     "The change SUS-07, which removed read access to delivery_promise from pipeline_job, is a candidate for the cause.",
+     "The change was made 3.3 hours before the problem began.",
+     "After the change, fct_on_time experienced a denial on delivery_promise for pipeline_job.",
      "While fct_on_time failed, int_journey and stg_scans, which do not use delivery_promise, continued to work.",
      "The verdict is SUPPORTED: at least two independent checks point to the same change and none points away from it, but re-running the pipeline did not prove it."
     ],
@@ -744,14 +982,25 @@
     ]
    }
   },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "CHG-237"
+    ],
+    "verdict": "SUPPORTED",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "changes",
    "causes": [
     "CHG-237"
    ],
    "verdict": "SUPPORTED",
-   "seconds": 2.9,
-   "incident_id": "INC-0050",
+   "seconds": 5.2,
+   "incident_id": "INC-0022",
    "grade": "right"
   },
   "llm_alone": {
@@ -765,6 +1014,20 @@
    "causes": [],
    "reason": "The on_time_pct for 2027-01-12 is null because the fct_on_time job failed due to a permission error on the delivery_promise table, and later that day the read access was removed, preventing any data from being sourced.",
    "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.7,
+   "calls": 1,
+   "tokens": 2071,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "reason": "The on_time_pct for 2027-01-12 is null because the fct_on_time job failed due to a permission change (CHG-237) that removed read access to the delivery_promise table, preventing the pipeline from producing a value.",
+   "grade": "right"
   }
  },
  {
@@ -781,17 +1044,26 @@
    "said": "nothing_wrong",
    "causes": [],
    "verdict": "normal",
-   "seconds": 0.4,
-   "incident_id": "INC-0051",
+   "seconds": 0.3,
+   "incident_id": "INC-0023",
    "grade": "right"
   },
   "llm_inside": null,
+  "rounds": {
+   "with the AI": {
+    "said": "nothing_wrong",
+    "causes": [],
+    "verdict": "normal",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "nothing_wrong",
    "causes": [],
    "verdict": "normal",
-   "seconds": 0.4,
-   "incident_id": "INC-0052",
+   "seconds": 0.3,
+   "incident_id": "INC-0024",
    "grade": "right"
   },
   "llm_alone": {
@@ -804,6 +1076,282 @@
    "said": "nothing_wrong",
    "causes": [],
    "reason": "The on_time_pct for 2027-01-12 matches the previously published value and the calculation logic (CHG-237) does not alter the result. No evidence of delay or data error.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.5,
+   "calls": 1,
+   "tokens": 2265,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "reason": "The on_time_pct dropped to 96.4 on 2027-01-12, below the normal 96.8, coinciding with the implementation of CHG-237 (rewriting the daily percentage calculation) at 01:00 on that day.",
+   "grade": "wrong"
+  }
+ },
+ {
+  "platform": "mini_fedex",
+  "fault": "sleeping_cleanup",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "CHG-237",
+    "CHG-682"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "CHG-237",
+    "CHG-682"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 16.1,
+   "incident_id": "INC-0025",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 2,
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "tokens_in": 2985,
+   "tokens_out": 679,
+   "seconds": 1.8,
+   "waited": 0.0,
+   "leads": [
+    [
+     "Changed the MEM timezone setting from US/Central to America/Chicago",
+     "confirmed",
+     "SUS-08"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "On 2027-01-12, the on_time_pct was 87.7, below the normal 96.8, and no job failed.",
+     "The error occurs at fct_on_time, where on-time % is 87.7 versus normal 96.8; with promised_time 10:30:00 it drops to 33.3 from 11.1, and with promised_time 12:00:00 it drops to 66.7 from 88.9.",
+     "186 of 444 records with station_code = S70 are bad.",
+     "SUS-05, which merged Stations S07 and S08 and switched scans to use S70, is one of the changes to blame.",
+     "SUS-09, which simplified the on-time model, is also one of the changes to blame.",
+     "The number breaks when SUS-05 and SUS-09 are both present, and undoing either one fixes it.",
+     "SUS-09 was made on 2026-12-31, was harmless when made, and became harmful since 2027-01-12, as the number was still normal a week earlier.",
+     "Of 2000 records due on 2027-01-12, 173 were wrongly marked late, 73 were genuinely late in both runs, and 1754 were on time in both runs.",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "on_time_pct was 87.7 on 2027-01-12; normal is 96.8. Jobs: no job failed",
+     "It goes wrong at fct_on_time. on-time %: 87.7, normally 96.8; % with promised_time 10:30:00: 33.3, normally 11.1; % with promised_time 12:00:00: 66.7, normally 88.9",
+     "186 of 444 records with station_code = S70 are bad",
+     "SUS-05: Stations S07 and S08 merged; scans now use S70",
+     "SUS-09: Simplified the on-time model",
+     "The number breaks with these changes together, and undoing any one of them fixes it",
+     "SUS-09 was made on 2026-12-31. It was harmless when it was made, and harmful since 2027-01-12: the number a week earlier was still normal"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "CHG-237",
+     "CHG-682"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 8.4,
+   "incident_id": "INC-0026",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 1.0,
+   "calls": 1,
+   "tokens": 2326,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-682"
+   ],
+   "reason": "The on‑time percentage fell sharply on 2027‑01‑12 because the change that merged stations S07 and S08 into S70 (CHG‑682) altered how scans are matched to stations, causing many parcels to be counted as late and lowering the overall on‑time metric.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.6,
+   "calls": 1,
+   "tokens": 2483,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-682"
+   ],
+   "reason": "The on‑time percentage dropped sharply on 2027‑01‑12 because the change that merged stations S07 and S08 into S70 (CHG‑682) was applied that day, altering how scans were matched and causing many parcels to be counted as late.",
+   "grade": "wrong"
+  }
+ },
+ {
+  "platform": "mini_fedex",
+  "fault": "sleeping_unlogged",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "CHG-237"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 16.8,
+   "incident_id": "INC-0027",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 5,
+   "outcomes": [
+    "ok",
+    "the answer did not fit the required format",
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "tokens_in": 6299,
+   "tokens_out": 1616,
+   "seconds": 4.8,
+   "waited": 0.0,
+   "leads": [
+    [
+     "Changed the MEM timezone setting from US/Central to America/Chicago",
+     "confirmed",
+     "SUS-07"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "On 2027-01-12, the on_time_pct was 87.7, compared to the normal 96.8, and no job failed.",
+     "The discrepancy occurs at fct_on_time, where the on-time % is 87.7 versus the normal 96.8; with promised_time 10:30:00 the % is 33.3 versus the normal 11.1, and with promised_time 12:00:00 the % is 66.7 versus the normal 88.9.",
+     "186 of 444 records with station_code = S70 are bad.",
+     "SUS-08, a change that simplified the on-time model, was made on 2026-12-31 and was harmless when made, but became harmful since 2027-01-12, when the number was still normal a week earlier.",
+     "The number breaks with SUS-08, and undoing it fixes the number.",
+     "No cause was made close to 2027-01-12, so something that is not in the change log may also have changed.",
+     "Of 2000 records due on 2027-01-12, 173 were wrongly marked late, 73 were genuinely late in both runs, and 1754 were on time in both runs.",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "on_time_pct was 87.7 on 2027-01-12; normal is 96.8. Jobs: no job failed",
+     "It goes wrong at fct_on_time. on-time %: 87.7, normally 96.8; % with promised_time 10:30:00: 33.3, normally 11.1; % with promised_time 12:00:00: 66.7, normally 88.9",
+     "186 of 444 records with station_code = S70 are bad",
+     "SUS-08: Simplified the on-time model",
+     "The number breaks with this change, and undoing it fixes the number",
+     "SUS-08 was made on 2026-12-31. It was harmless when it was made, and harmful since 2027-01-12: the number a week earlier was still normal",
+     "No cause was made close to 2027-01-12, so something that is not in the change log may also have changed"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "CHG-237"
+    ],
+    "verdict": "PROVEN",
+    "checks": [
+     [
+      "test_noted_change",
+      "ai"
+     ],
+     [
+      "test_older_changes",
+      "ai"
+     ]
+    ]
+   },
+   "fixed order": {
+    "said": "changes",
+    "causes": [
+     "CHG-237"
+    ],
+    "verdict": "PROVEN",
+    "checks": [
+     [
+      "test_noted_change",
+      "fixed order"
+     ],
+     [
+      "test_older_changes",
+      "fixed order"
+     ]
+    ]
+   }
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 8.2,
+   "incident_id": "INC-0029",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.6,
+   "calls": 1,
+   "tokens": 2315,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-967"
+   ],
+   "reason": "The on‑time percentage dropped sharply on 2027‑01‑12, coinciding with the worker memory increase (CHG‑967) that went live the previous evening, which is the only change that could explain the sudden performance degradation.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.8,
+   "calls": 1,
+   "tokens": 2386,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "reason": "The on‑time percentage fell sharply on 2027‑01‑12 after the model was simplified (CHG‑237), which altered the calculation of on‑time parcels and caused the reported drop.",
    "grade": "right"
   }
  },
@@ -827,8 +1375,8 @@
     "CHG-682"
    ],
    "verdict": "PROVEN",
-   "seconds": 12.7,
-   "incident_id": "INC-0053",
+   "seconds": 12.1,
+   "incident_id": "INC-0030",
    "grade": "right"
   },
   "llm_inside": {
@@ -839,13 +1387,13 @@
     "ok",
     "ok"
    ],
-   "tokens_in": 2870,
-   "tokens_out": 597,
-   "seconds": 1.5,
+   "tokens_in": 2877,
+   "tokens_out": 580,
+   "seconds": 1.4,
    "waited": 0.0,
    "leads": [
     [
-     "Changed the MEM timezone setting from US/Central to America/Chicago",
+     "Changed the MEM timezone setting from US/Central to America/Chicago. Same clock, just the new spelling. Didn't raise a change for it, sorry",
      "confirmed",
      "SUS-09"
     ]
@@ -856,10 +1404,10 @@
    "report": {
     "by": "llm",
     "sentences": [
-     "On 2027-01-12, on_time_pct was 87.7, below the normal 96.8, and no job failed.",
-     "The error occurs at fct_on_time, where on-time % is 87.7 versus normal 96.8; with promised_time 10:30:00 it drops to 33.3 from 11.1, and with promised_time 12:00:00 it drops to 66.7 from 88.9.",
+     "On 2027-01-12, the on_time_pct was 87.7, below the normal 96.8, and no job failed.",
+     "The error occurs at fct_on_time, where the on-time % is 87.7 versus normal 96.8; with promised_time 10:30:00 it drops to 33.3 from 11.1, and with promised_time 12:00:00 it drops to 66.7 from 88.9.",
      "186 of 444 records with station_code = S70 are bad.",
-     "SUS-05, which merged Stations S07 and S08 and switched scans to use S70, is one of the changes to blame.",
+     "SUS-05, which merged Stations S07 and S08 and now uses S70, is one of the changes to blame.",
      "SUS-07, which simplified the on-time model, is also one of the changes to blame.",
      "The number breaks when SUS-05 and SUS-07 are applied together, and undoing either one fixes it.",
      "Of 2000 records due on 2027-01-12, 173 were wrongly marked late, 73 were genuinely late in both runs, and 1754 were on time in both runs.",
@@ -875,12 +1423,24 @@
     ]
    }
   },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "CHG-237",
+     "CHG-682"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "cannot_tell",
    "causes": [],
    "verdict": "INSUFFICIENT_EVIDENCE",
-   "seconds": 5.2,
-   "incident_id": "INC-0054",
+   "seconds": 7.9,
+   "incident_id": "INC-0031",
    "grade": "cannot tell"
   },
   "llm_alone": {
@@ -896,6 +1456,21 @@
     "CHG-682"
    ],
    "reason": "The on‑time percentage dropped sharply on 2027‑01‑12 because the pipeline changed the station code mapping (S07/S08 merged into S70) and the on‑time model was simplified, both effective that day, which altered the calculation of on‑time parcels.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.4,
+   "calls": 1,
+   "tokens": 2497,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-237",
+    "CHG-682"
+   ],
+   "reason": "The on‑time percentage dropped sharply on 2027‑01‑12 because the station merge (S07/S08 → S70) and the model simplification (v1→v2) were applied that day, causing many parcels to be counted as late for the new station code.",
    "grade": "right"
   }
  },
@@ -917,8 +1492,8 @@
     "CHG-237"
    ],
    "verdict": "PROVEN",
-   "seconds": 12.0,
-   "incident_id": "INC-0055",
+   "seconds": 12.3,
+   "incident_id": "INC-0032",
    "grade": "right"
   },
   "llm_inside": {
@@ -929,13 +1504,13 @@
     "ok",
     "ok"
    ],
-   "tokens_in": 2730,
-   "tokens_out": 531,
-   "seconds": 1.8,
+   "tokens_in": 2737,
+   "tokens_out": 505,
+   "seconds": 1.2,
    "waited": 0.0,
    "leads": [
     [
-     "Changed the MEM timezone setting from US/Central to America/Chicago. Same clock, just the new spelling. Didn't raise a change for it, sorry",
+     "Changed the MEM timezone setting from US/Central to America/Chicago.",
      "confirmed",
      "SUS-08"
     ]
@@ -963,12 +1538,23 @@
     ]
    }
   },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "CHG-237"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
   "without_replay": {
    "said": "cannot_tell",
    "causes": [],
    "verdict": "INSUFFICIENT_EVIDENCE",
-   "seconds": 5.3,
-   "incident_id": "INC-0056",
+   "seconds": 8.1,
+   "incident_id": "INC-0033",
    "grade": "cannot tell"
   },
   "llm_alone": {
@@ -983,6 +1569,20 @@
     "CHG-237"
    ],
    "reason": "The on‑time percentage dropped sharply on 2027‑01‑12, coinciding with the timezone change for station S09 (CHG‑237). This change likely caused the late‑by‑group data for S09 to be mis‑timed, inflating the late count and lowering the overall on‑time percentage.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.5,
+   "calls": 1,
+   "tokens": 2305,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "reason": "The on‑time percentage fell sharply on 2027‑01‑12, coinciding with the timezone change for station S09 (CHG‑237). This change altered the local delivery time calculation, causing the drop in on‑time performance.",
    "grade": "right"
   }
  }

@@ -213,6 +213,17 @@ def platform_contents():
         return {n: conn.execute(f'SELECT count(*), sum(hashtextextended(t::text, 0)) FROM "{n}" t').fetchone() for n in names}
 
 
+def test_a_refused_request_always_gets_its_answer(tmp_path):
+    """The body arrives after the refusal. Windows cut the connection then, and the caller saw an error instead of 405."""
+    with Api(tmp_path, "postgresql://faultline_reader:x@127.0.0.1:1/platform") as api:
+        for n in range(40):
+            with socket.create_connection(("127.0.0.1", api.port), timeout=10) as line:
+                line.sendall(b"POST /api/v1/health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nContent-Length: 8\r\n\r\n")
+                time.sleep(0.002 * (n % 5))
+                line.sendall(b'{"a": 1}')
+                assert line.recv(4096).startswith(b"HTTP/1.1 405")
+
+
 def test_no_endpoint_changes_the_platform(merged, quick):
     folder, incident_id, *_ = merged
     before = platform_contents()

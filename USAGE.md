@@ -23,16 +23,16 @@ The AI can choose what to check next. It never decides the verdict. Without a ke
 ## Totals
 
 <!-- usage -->
-One run of each of the 19 incidents:
+One run of each of the 21 incidents:
 
 | | |
 | --- | --- |
-| Tool calls (reads of the platform and the sandbox) | 417 |
-| Replay runs | 26 |
-| LLM calls inside FAULTLINE | 21 |
-| Tokens inside FAULTLINE | 28539 in, 6052 out |
-| LLM calls and tokens for "LLM alone" | 19 calls, 48677 tokens in and out |
-| Paid | $0. On Groq's paid plan, the tokens inside FAULTLINE would cost about $0.0070 |
+| Tool calls (reads of the platform and the sandbox) | 517 |
+| Replay runs | 45 |
+| LLM calls inside FAULTLINE | 28 |
+| Tokens inside FAULTLINE | 37879 in, 8298 out |
+| LLM calls and tokens for "LLM alone" | 21 calls, 53318 tokens in and out |
+| Paid | $0. On Groq's paid plan, the tokens inside FAULTLINE would cost about $0.0094 |
 <!-- end -->
 
 FAULTLINE's own page shows the same kind of totals for the saved runs, at `/api/v1/usage`.

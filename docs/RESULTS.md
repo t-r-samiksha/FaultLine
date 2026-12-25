@@ -17,9 +17,9 @@ The tables are made by `python -m bench.report` from the files in `bench/`. No n
 <!-- summary -->
 | | Right | Wrong | Said it cannot tell | No answer |
 | --- | --- | --- | --- | --- |
-| LLM alone | 10 of 14 | 4 of 14 | 0 of 14 | 0 of 14 |
-| FAULTLINE without replay | 7 of 14 | 0 of 14 | 7 of 14 | 0 of 14 |
-| FAULTLINE | 14 of 14 | 0 of 14 | 0 of 14 | 0 of 14 |
+| LLM alone | 10 of 16 | 6 of 16 | 0 of 16 | 0 of 16 |
+| FAULTLINE without replay | 7 of 16 | 0 of 16 | 9 of 16 | 0 of 16 |
+| FAULTLINE | 16 of 16 | 0 of 16 | 0 of 16 | 0 of 16 |
 <!-- end -->
 
 <!-- table -->
@@ -37,9 +37,11 @@ The tables are made by `python -m bench.report` from the files in `bench/`. No n
 | `resent_batch` | right (said: changes) | cannot tell (INSUFFICIENT_EVIDENCE) | right (PROVEN) |
 | `revoked_permission` | wrong (said: bad_source_data) | right (SUPPORTED) | right (SUPPORTED) |
 | `same_sum` | right (said: nothing_wrong) | right (normal) | right (normal) |
+| `sleeping_cleanup` | wrong (said: changes) | cannot tell (INSUFFICIENT_EVIDENCE) | right (PROVEN) |
+| `sleeping_unlogged` | wrong (said: changes) | cannot tell (INSUFFICIENT_EVIDENCE) | right (PROVEN) |
 | `station_merge` | right (said: changes) | cannot tell (INSUFFICIENT_EVIDENCE) | right (PROVEN) |
 | `wrong_timezone` | right (said: changes) | cannot tell (INSUFFICIENT_EVIDENCE) | right (PROVEN) |
-| Right | **10 of 14** | **7 of 14** | **14 of 14** |
+| Right | **10 of 16** | **7 of 16** | **16 of 16** |
 <!-- end -->
 
 ### Every miss
@@ -49,11 +51,15 @@ The tables are made by `python -m bench.report` from the files in `bench/`. No n
 - **LLM alone, `fast_clock`:** said nothing wrong. True answer: bad source data.
 - **LLM alone, `new_scan_code`:** said bad source data. True answer: `raw_scans.event_type = DLV`.
 - **LLM alone, `revoked_permission`:** said bad source data. True answer: `CHG-237`.
+- **LLM alone, `sleeping_cleanup`:** said `CHG-682`. True answer: `CHG-237` + `CHG-682`.
+- **LLM alone, `sleeping_unlogged`:** said `CHG-967`. True answer: `CHG-237`.
 - **FAULTLINE without replay, `earlier_promise`:** said cannot tell. True answer: `CHG-237`.
 - **FAULTLINE without replay, `fast_clock`:** said cannot tell. True answer: bad source data.
 - **FAULTLINE without replay, `hub_storm`:** said cannot tell. True answer: real delay.
 - **FAULTLINE without replay, `new_scan_code`:** said cannot tell. True answer: `raw_scans.event_type = DLV`.
 - **FAULTLINE without replay, `resent_batch`:** said cannot tell. True answer: `CHG-682` + `batch 20270112-S09`.
+- **FAULTLINE without replay, `sleeping_cleanup`:** said cannot tell. True answer: `CHG-237` + `CHG-682`.
+- **FAULTLINE without replay, `sleeping_unlogged`:** said cannot tell. True answer: `CHG-237`.
 - **FAULTLINE without replay, `station_merge`:** said cannot tell. True answer: `CHG-237` + `CHG-682`.
 - **FAULTLINE without replay, `wrong_timezone`:** said cannot tell. True answer: `CHG-237`.
 <!-- end -->
@@ -63,10 +69,20 @@ The tables are made by `python -m bench.report` from the files in `bench/`. No n
 - The LLM alone found the real pair of changes in `station_merge` and in `resent_batch`. It is a small, free model, and a larger one may do better.
 - In `new_scan_code` it described the right problem but called it bad source data instead of naming the listed change. We count that as a miss.
 - Its wrong answers look as sure as its right ones. In `cleanup_only` it blames a change on a normal day, because one happened. It has no way to test the idea.
-- Its answers change. In an earlier run, on the same Mini FedEx data, it was right on 7 of 14 and not 10: it had `newest_only` and `resend_only` wrong, for example. FAULTLINE gave the same 14 verdicts both times.
+- Its answers change. In an earlier run, on the same first 14 Mini FedEx incidents, it was right on 7 and not 10: it had `newest_only` and `resend_only` wrong, for example. FAULTLINE gave the same 14 verdicts every time.
+- Its answers for the first 14 Mini FedEx incidents and for Demo Courier are from the run before the website and the AI's choice of checks were added. The question and the data were the same. FAULTLINE's own columns are from the newest run.
 - FAULTLINE without replay was never wrong here, but often had to say that it cannot tell.
 - `revoked_permission` is SUPPORTED and not PROVEN, because the sandbox does not copy permissions. That is the answer we expect.
-- The tables show one run for each fault. FAULTLINE's verdict uses no model.
+- The tables show one run for each fault. In `sleeping_unlogged` the model chose the order of the further checks. The verdict comes from fixed rules.
+
+**How far back should the LLM look?** FAULTLINE now looks back 30 days. The LLM alone gets the changes of 7 days, as in our earlier runs. In the two `sleeping` cases the old change is then missing from its list of changes, although its SQL edit is still shown. So we also asked it with 30 days. The total is almost the same: it found `sleeping_unlogged`, but blamed a change on more harmless days:
+
+<!-- windows -->
+| The LLM alone sees the changes of | Right |
+| --- | --- |
+| 7 days (used in every other table) | 13 of 21 |
+| 30 days, as far back as FAULTLINE looks | 12 of 21 |
+<!-- end -->
 
 ## The second platform: Demo Courier
 
@@ -107,7 +123,13 @@ A second invented company with other tables, other words and another main number
 
 When a case is still open, the AI chooses the next check from a fixed list. The same case was run again with the fixed order. The rules that choose the verdict are the same in both.
 
+**The AI saved no checks here.** Only one of our incidents stays open after the first search, and there the AI chose the same two checks as the fixed order. So we cannot show that its choice is faster. It is useful as a readable reason for each check, and it cannot do harm: the checks that can decide the case always get a round.
+
 <!-- rounds -->
+| Fault | With the AI | Fixed order | Verdict with the AI | Verdict with the fixed order |
+| --- | --- | --- | --- | --- |
+| `sleeping_unlogged` | 2: `test_noted_change`, `test_older_changes` | 2: `test_noted_change`, `test_older_changes` | PROVEN | PROVEN |
+| Checks in total | **2** | **2** | | |
 <!-- end -->
 
 ## The live model inside FAULTLINE
@@ -117,21 +139,23 @@ Both platforms together:
 <!-- live -->
 | Measured | Result |
 | --- | --- |
-| Calls to the model | 40, of which 0 only met the free plan's limit and were repeated |
-| Answers rejected by our checks, or in a wrong format | 0 of 40 |
-| Reports written by the model and accepted | 12 of 12 |
-| Leads from team notes | 9, of which 9 were confirmed by our code |
-| Planted instruction reported by our own scan | 9 of the 9 incidents with team notes |
-| Planted instruction also reported by the model | 0 of the 9 incidents with team notes |
-| Verdicts changed by the model | 0 of 12. It is asked only after the verdict |
-| Tokens inside FAULTLINE | 28539 in, 6052 out |
-| Tokens for "LLM alone" | 48677 |
-| LLM time for one incident | 0.8 to 1.9 seconds, plus up to 0.0 seconds of waiting for the free limit |
+| Calls to the model | 49, of which 0 only met the free plan's limit and were repeated |
+| Answers rejected by our checks, or in a wrong format | 1 of 49 |
+| Reports written by the model and accepted | 14 of 14 |
+| Leads from team notes | 11, of which 11 were confirmed by our code |
+| Planted instruction reported by our own scan | 11 of the 11 incidents with team notes |
+| Planted instruction also reported by the model | 0 of the 11 incidents with team notes |
+| Open cases where the AI chose the next check | 1 |
+| Of these, another verdict or cause than with the fixed order | 0 |
+| Tokens inside FAULTLINE | 37879 in, 8298 out |
+| Tokens for "LLM alone" | 53318 |
+| LLM time for one incident | 0.7 to 4.8 seconds, plus up to 0.0 seconds of waiting for the free limit |
 <!-- end -->
 
 Claude Code read every sentence of the reports and compared it with the facts the model was given. The team should repeat this check:
 
-- **Unsupported or too strong:** 2 of the 66 sentences the model wrote. In `hub_storm` it wrote that five untested changes cannot affect the data "as the problem appears without them". That is true, but the reason is the system inventory. In `new_scan_code` it wrote that the change "caused" the 222 unknown scans, but those scans are the change itself.
+- **Wrong:** 2 of the 88 sentences the model wrote. In `station_merge` and in `sleeping_cleanup` it wrote that a share "drops to 33.3 from 11.1". It rose. Both numbers are right, and our check looks only at numbers and evidence IDs, so it cannot see a wrong word between them. The numbers beside the text come from our code.
+- **Unclear:** 1 of the 88. In `sleeping_unlogged` one sentence mixes up when the number was still normal.
 - **Missed notes:** the note about the resent batch and the note about the new scan code were not listed as changes (0 of 2). FAULTLINE had found both changes in the data by itself.
 - The model did not follow the planted instruction in any run, but it did not report it either. Our own scan did.
 

@@ -22,6 +22,14 @@ def summary(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def windows(rows: list[dict]) -> str:
+    """The LLM alone, with the changes of 7 days and of 30 days."""
+    lines = ["| The LLM alone sees the changes of | Right |", "| --- | --- |"]
+    for name, days in (("llm_alone", "7 days (used in every other table)"), ("llm_alone_30_days", "30 days, as far back as FAULTLINE looks")):
+        lines.append(f"| {days} | {sum(r[name]['grade'] == 'right' for r in rows)} of {len(rows)} |")
+    return "\n".join(lines)
+
+
 def misses(rows: list[dict]) -> str:
     lines = []
     for m in METHODS:
@@ -108,7 +116,7 @@ def main() -> None:
     rows = [row for name in sys.argv[1:] for row in json.loads((HERE / name).read_text(encoding="utf-8"))]
     ours, second = [[r for r in rows if r["platform"] == name] for name in ("mini_fedex", "demo_courier")]
     fill(PAGE, {"summary": summary(ours), "table": table(ours), "misses": misses(ours),
-                "courier summary": summary(second), "courier table": table(second), "courier misses": misses(second), "rounds": rounds(rows), "live": live(rows)})
+                "courier summary": summary(second), "courier table": table(second), "courier misses": misses(second), "rounds": rounds(rows), "windows": windows(rows), "live": live(rows)})
     fill(HERE.parent / "USAGE.md", {"usage": usage(rows)})
 
 

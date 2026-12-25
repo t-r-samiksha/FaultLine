@@ -106,15 +106,15 @@ It drafts only SQL fixes, there is no login for the approval, and [section 11.7]
 
 ## Results
 
-We ran 19 incidents that **we wrote ourselves**: 14 on Mini FedEx and 5 on a second invented company. "Right" means the exact set of changes and no other, or "nothing is wrong" for a harmless day.
+We ran 21 incidents that **we wrote ourselves**: 16 on Mini FedEx and 5 on a second invented company. "Right" means the exact set of changes and no other, or "nothing is wrong" for a harmless day.
 
 | | Right |
 | --- | --- |
-| A language model alone, reading the same evidence | 13 of 19 |
-| FAULTLINE without replay | 9 of 19, and "cannot tell" for the other 10 |
-| FAULTLINE | 19 of 19 |
+| A language model alone, reading the same evidence | 13 of 21 |
+| FAULTLINE without replay | 9 of 21, and "cannot tell" for the other 12 |
+| FAULTLINE | 21 of 21 |
 
-The language model is a small, free one, and its answers change: an earlier run on the 14 Mini FedEx incidents gave 7 right, this one 10. Every miss, and what the live model did well and badly, is in [docs/RESULTS.md](docs/RESULTS.md).
+The language model is a small, free one, and its answers change: an earlier run on the first 14 Mini FedEx incidents gave 7 right, this one 10. Every miss, and what the live model did well and badly, is in [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Connect another system
 

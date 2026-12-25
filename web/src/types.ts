@@ -18,6 +18,7 @@ export interface Suspect {
   target: string;
   effective_at: string;
   replayable: boolean;
+  older?: boolean; // made more than a week before the number went wrong
   could_alter_reason?: string | null;
   would_settle?: string | null;
   status: "open" | "dropped" | "cleared" | "cause";
