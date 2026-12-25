@@ -49,6 +49,8 @@ def save(conn) -> None:
     for table in list(TODAYS) + SMALL + publish.PUBLISHED:
         conn.execute(sql.SQL("CREATE TABLE {} AS TABLE {} WITH NO DATA").format(sql.Identifier(PRIVATE, table), sql.Identifier(table)))
         copy(conn, sql.Identifier(PRIVATE, table), sql.Identifier(table), table)
+    conn.execute(f"""CREATE TABLE {PRIVATE}.problems (          -- what the Demo controls page caused since the last reset
+        number int GENERATED ALWAYS AS IDENTITY, name text NOT NULL, secret boolean NOT NULL, answer jsonb NOT NULL)""")
 
 
 def copy(conn, to, source, table: str) -> None:
@@ -58,7 +60,7 @@ def copy(conn, to, source, table: str) -> None:
 
 
 def exists(conn) -> bool:
-    return conn.execute("SELECT to_regclass(%s)", (f"{PRIVATE}.job_runs",)).fetchone()[0] is not None
+    return conn.execute("SELECT to_regclass(%s)", (f"{PRIVATE}.problems",)).fetchone()[0] is not None
 
 
 def restore(conn) -> None:
@@ -72,4 +74,5 @@ def restore(conn) -> None:
         copy(conn, sql.Identifier(table), sql.Identifier(PRIVATE, table), table)
     for table, column in (("job_runs", "run_id"), ("ops_notes", "note_id")):       # go on counting after the copied rows
         conn.execute(f"SELECT setval(pg_get_serial_sequence('{table}', '{column}'), (SELECT max({column}) FROM {table}))")
+    conn.execute(f"TRUNCATE {PRIVATE}.problems")
     pipeline.grant_job_access(conn, generate.TABLES)

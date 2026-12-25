@@ -70,5 +70,9 @@ form button { margin-top: 1rem; } label { font-weight: 600; }
 .work { border: 1px solid var(--rule); border-left: 10px solid var(--good); background: var(--sheet); padding: 1rem 1.4rem; } .work.busy { border-left-color: var(--brand); }
 .work ol { margin: 0; padding: 0; list-style: none; } .work time { display: inline-block; min-width: 3rem; color: var(--soft); }
 .notice { background: repeating-linear-gradient(135deg, #f4dfa0 0 14px, #f8e9bd 14px 28px); padding: 1.1rem 1.4rem; }
+.teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; } .teams > div { background: var(--sheet); border: 2px solid var(--ink); padding: 1rem 1.3rem; }
+.problems { list-style: none; margin: 0; padding: 0; } .problems li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .3rem 2rem; border-top: 1px solid var(--rule); padding: .6rem 0; }
+.problems button { margin: 0; min-width: 14rem; } .done-mark { color: var(--good); font: 700 1.3rem var(--label); margin-top: 1rem; }
+.answer { background: var(--sheet); border-left: 10px solid var(--ink); padding: 1rem 1.4rem; margin-top: 1rem; }
 @media (max-width: 44rem) { .today { grid-template-columns: 1fr; } .today dl div { grid-template-columns: 8.5rem 1fr; } nav .demo { margin-left: 0; }
   .trend text { font-size: 30px; } .trend .now { font-size: 44px; } .trend polyline { stroke-width: 7; } .scale { min-width: 40rem; } .ticket { overflow-x: auto; } }

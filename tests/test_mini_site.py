@@ -210,8 +210,8 @@ def test_the_story_of_one_parcel_with_one_alert_and_one_investigation(tmp_path, 
         ready()
         assert "96.4%" in words("/") and "clearly lower" not in words("/") and work.alert is None
         assert "On time" in words(f"/track?parcel={story}")
-        api.ask(f"{path}/applied", {})
-        assert api.get(f"{path}/verification")["status"] == "resolved"
+        wait_for(lambda: api.get(path)["fix"] == "resolved", 60)          # FAULTLINE saw it by itself. Nobody pressed anything there
+        assert all(check["passed"] for check in api.get(f"{path}/verification")["checks"].values())
         assert "Applied an approved patch" in words("/pipeline")
     reset()
 

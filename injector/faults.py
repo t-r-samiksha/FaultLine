@@ -16,19 +16,23 @@ ANSWERS = Path(__file__).parent / "answers"
 HARMLESS = healthy.ORDINARY
 
 
-def _log(conn, change_id, layer, target, summary, at, before=None, after=None) -> None:
-    conn.execute("INSERT INTO change_log VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                 (change_id, layer, target, summary, before, after, at))
+def _log(conn, change_id, layer, target, summary, at, before=None, after=None, made=None) -> None:
+    """at: from when the change applies. made: when somebody made it, if that was later."""
+    conn.execute("INSERT INTO change_log VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                 (change_id, layer, target, summary, before, after, at, made))
 
 
 # Each fault gets the connection, an ID for its change-log entry and a random picker.
 # It returns the name of the change to blame (None if there is none) and the place it chose.
 # Bad source data that nobody logged is named after the data itself.
+#
+# now is given when a person makes the change with a button, after today's first run. New SQL, a permission or a new column
+# name then counts from that moment. Today's data and settings are changed from the start of the day, and the log says both.
 
 MERGED = ("S07", "S08")
 
 
-def merge_stations(conn, change_id: str, pick: random.Random) -> tuple:
+def merge_stations(conn, change_id: str, pick: random.Random, now=None) -> tuple:
     """S07 and S08 become S70. Harmless while the pipeline still looks up old codes."""
     at = settings.day_start(settings.TODAY)
     conn.execute("INSERT INTO stations VALUES ('S70', 'station', 'America/Chicago')")
@@ -36,13 +40,13 @@ def merge_stations(conn, change_id: str, pick: random.Random) -> tuple:
     conn.execute("UPDATE raw_scans SET station_code = 'S70' "
                  "WHERE station_code IN ('S07', 'S08') AND event_at >= %s", (at,))
     _log(conn, change_id, "network", "raw_scans.station_code",
-         "Stations S07 and S08 merged; scans now use S70", at, "S07,S08", "S70")
+         "Stations S07 and S08 merged; scans now use S70", at, "S07,S08", "S70", made=now)
     return change_id, "S70"
 
 
-def clean_up_sql(conn, change_id: str, pick: random.Random) -> tuple:
+def clean_up_sql(conn, change_id: str, pick: random.Random, now=None) -> tuple:
     """Remove the old-code lookup. Harmless while no station has a new code."""
-    at = settings.day_start(settings.TODAY) + timedelta(minutes=70)
+    at = now or settings.day_start(settings.TODAY) + timedelta(minutes=70)
     good = (settings.MODELS_DIR / "fct_on_time.sql").read_text(encoding="utf-8")
     bad = good.replace("LEFT JOIN station_alias a    ON a.new_code = j.station_code\n", "")
     bad = bad.replace("COALESCE(a.old_code, j.station_code)", "j.station_code")
@@ -54,7 +58,19 @@ def clean_up_sql(conn, change_id: str, pick: random.Random) -> tuple:
     return change_id, None
 
 
-def hub_storm(conn, change_id: str, pick: random.Random) -> tuple:
+def clean_up_sql_long_ago(conn, change_id: str, pick: random.Random, now=None) -> tuple:
+    """The same clean-up, 12 days ago. It did no harm until the stations merged."""
+    return clean_up_sql(conn, change_id, pick, settings.day_start(settings.TODAY) - timedelta(days=12))
+
+
+def merge_without_a_log(conn, change_id: str, pick: random.Random, now=None) -> tuple:
+    """The same merge, but nobody wrote it down. No record names it, so nobody can be expected to."""
+    _, place = merge_stations(conn, change_id, pick, now)
+    conn.execute("DELETE FROM change_log WHERE change_id = %s", (change_id,))
+    return None, place
+
+
+def hub_storm(conn, change_id: str, pick: random.Random, now=None) -> tuple:
     """A real delay: every parcel from one hub runs 90 minutes late today."""
     hub = pick.choice(["MEM", "IND"])
     conn.execute("UPDATE raw_scans r SET event_at = event_at + interval '90 minutes', "
@@ -64,7 +80,7 @@ def hub_storm(conn, change_id: str, pick: random.Random) -> tuple:
     return None, hub
 
 
-def fast_clock(conn, change_id: str, pick: random.Random) -> tuple:
+def fast_clock(conn, change_id: str, pick: random.Random, now=None) -> tuple:
     """One station's scanner clock is 90 minutes fast. The server time is right, and nobody logs it."""
     station = pick.choice(generate.STATIONS)
     conn.execute("UPDATE raw_scans r SET event_at = event_at + interval '90 minutes' FROM shipments s "
@@ -73,42 +89,44 @@ def fast_clock(conn, change_id: str, pick: random.Random) -> tuple:
     return None, station
 
 
-def revoke_permission(conn, change_id: str, pick: random.Random) -> tuple:
+def revoke_permission(conn, change_id: str, pick: random.Random, now=None) -> tuple:
     """The job account may no longer read one table, so today's run fails."""
-    run_yesterday(conn)
+    if now is None:
+        run_yesterday(conn)
     table = pick.choice(["delivery_promise", "station_alias", "stations", "shipments"])
     account = pipeline.JOB_ACCOUNT
     conn.execute(sql.SQL("REVOKE SELECT ON {} FROM {}").format(sql.Identifier(table), sql.Identifier(account)))
     _log(conn, change_id, "permission", table, f"Read access to {table} removed from {account}",
-         settings.day_start(settings.TODAY) + timedelta(minutes=pick.randint(840, 1320)),
+         now or settings.day_start(settings.TODAY) + timedelta(minutes=pick.randint(840, 1320)),
          f"{account}: read", f"{account}: none")
     return change_id, table
 
 
-def wrong_timezone(conn, change_id: str, pick: random.Random) -> tuple:
+def wrong_timezone(conn, change_id: str, pick: random.Random, now=None) -> tuple:
     """One station gets the wrong timezone from today on, so its deliveries look later than they were."""
     station, zone = pick.choice(generate.STATIONS), pick.choice(["America/New_York", "UTC"])
     at = settings.day_start(settings.TODAY) + timedelta(hours=5)
     pipeline.change_setting(conn, "stations", station, "timezone", zone, at)
     _log(conn, change_id, "config", f"stations.{station}.timezone", f"Timezone of station {station} updated",
-         at, "America/Chicago", zone)
+         at, "America/Chicago", zone, made=now)
     return change_id, station
 
 
-def rename_column(conn, change_id: str, pick: random.Random) -> tuple:
+def rename_column(conn, change_id: str, pick: random.Random, now=None) -> tuple:
     """A source column gets a new name. The SQL still uses the old one, so today's run fails."""
-    run_yesterday(conn)
+    if now is None:
+        run_yesterday(conn)
     table, old, new = pick.choice([
         ("raw_scans", "event_at", "scanned_at"), ("raw_scans", "event_type", "scan_type"),
         ("raw_scans", "received_at", "ingested_at"), ("shipments", "service", "service_type"),
         ("shipments", "promise_date", "due_date")])
     conn.execute(sql.SQL("ALTER TABLE {} RENAME COLUMN {} TO {}").format(*map(sql.Identifier, (table, old, new))))
     _log(conn, change_id, "schema", table, f"Column renamed in {table}",
-         settings.day_start(settings.TODAY) + timedelta(minutes=pick.randint(840, 1320)), old, new)
+         now or settings.day_start(settings.TODAY) + timedelta(minutes=pick.randint(840, 1320)), old, new)
     return change_id, f"{table}.{old}"
 
 
-def resend_batch(conn, change_id: str, pick: random.Random) -> tuple:
+def resend_batch(conn, change_id: str, pick: random.Random, now=None) -> tuple:
     """One station's batch arrives again in the evening, with times 90 minutes late. Nobody logs it.
 
     Harmless while the pipeline keeps the first copy of each scan."""
@@ -117,13 +135,13 @@ def resend_batch(conn, change_id: str, pick: random.Random) -> tuple:
     conn.execute("INSERT INTO raw_scans SELECT (SELECT max(scan_id) FROM raw_scans) + row_number() OVER (), "
                  "tracking_no, station_code, event_type, event_at + interval '90 minutes', %s, batch_id "
                  "FROM raw_scans WHERE batch_id = %s",
-                 (settings.day_start(settings.TODAY) + timedelta(hours=21), batch))
+                 (now or settings.day_start(settings.TODAY) + timedelta(hours=21), batch))
     return f"batch {batch}", station
 
 
-def keep_newest_copy(conn, change_id: str, pick: random.Random) -> tuple:
+def keep_newest_copy(conn, change_id: str, pick: random.Random, now=None) -> tuple:
     """The SQL keeps the newest copy of each scan, not the first. Harmless while there is only one copy."""
-    at = settings.day_start(settings.TODAY) + timedelta(hours=2)
+    at = now or settings.day_start(settings.TODAY) + timedelta(hours=2)
     good = (settings.MODELS_DIR / "stg_scans.sql").read_text(encoding="utf-8")
     order = "ORDER BY tracking_no, event_type, received_at"
     if order not in good:
@@ -134,7 +152,7 @@ def keep_newest_copy(conn, change_id: str, pick: random.Random) -> tuple:
     return change_id, None
 
 
-def new_scan_code(conn, change_id: str, pick: random.Random) -> tuple:
+def new_scan_code(conn, change_id: str, pick: random.Random, now=None) -> tuple:
     """One station sends a new code instead of DELIVERED. Its parcels disappear from the number."""
     station, code = pick.choice(generate.STATIONS), pick.choice(["DLV", "POD", "DELIVERED_OK"])
     conn.execute("UPDATE raw_scans r SET event_type = %s FROM shipments s WHERE s.tracking_no = r.tracking_no "
@@ -143,9 +161,9 @@ def new_scan_code(conn, change_id: str, pick: random.Random) -> tuple:
     return f"raw_scans.event_type = {code}", station
 
 
-def tighten_promise(conn, change_id: str, pick: random.Random) -> tuple:
+def tighten_promise(conn, change_id: str, pick: random.Random, now=None) -> tuple:
     """New SQL wants every parcel 30 minutes before its promise. Past days are rebuilt too, so every day drops."""
-    at = settings.day_start(settings.TODAY) + timedelta(hours=1)
+    at = now or settings.day_start(settings.TODAY) + timedelta(hours=1)
     good = (settings.MODELS_DIR / "fct_on_time.sql").read_text(encoding="utf-8")
     rule = "COALESCE(p.promised_time, TIME '10:30') AS on_time"
     if good.count(rule) != 1:
@@ -156,9 +174,9 @@ def tighten_promise(conn, change_id: str, pick: random.Random) -> tuple:
     return change_id, None
 
 
-def rewrite_daily_sql(conn, change_id: str, pick: random.Random) -> tuple:
+def rewrite_daily_sql(conn, change_id: str, pick: random.Random, now=None) -> tuple:
     """The same percentage, written another way. No day changes."""
-    at = settings.day_start(settings.TODAY) + timedelta(hours=1)
+    at = now or settings.day_start(settings.TODAY) + timedelta(hours=1)
     good = (settings.MODELS_DIR / "on_time_daily.sql").read_text(encoding="utf-8")
     old, new = "100.0 * avg(on_time::int)", "100.0 * count(*) FILTER (WHERE on_time) / count(*)"
     if good.count(old) != 1:
@@ -175,6 +193,8 @@ FAULTS = {
     "station_merge": [merge_stations, clean_up_sql],   # the real incident: both changes
     "merge_only": [merge_stations],                    # harmless alone
     "cleanup_only": [clean_up_sql],                    # harmless alone
+    "sleeping_cleanup": [clean_up_sql_long_ago, merge_stations],        # harmful 12 days after it was made
+    "sleeping_unlogged": [clean_up_sql_long_ago, merge_without_a_log],  # the same, but only the old change is in the log
     "hub_storm": [hub_storm],                          # a real delay, not a data fault
     "fast_clock": [fast_clock],                        # bad data that nobody logged
     "revoked_permission": [revoke_permission],         # a job fails, so today has no number
@@ -191,6 +211,8 @@ FAULTS = {
 # What a good investigator should say. A fault that is not listed here is harmless.
 EXPECTED = {
     "station_merge": ("PROVEN", None),
+    "sleeping_cleanup": ("PROVEN", None),
+    "sleeping_unlogged": ("PROVEN", None),
     "hub_storm": ("NOT_CAUSED_BY_KNOWN_CHANGE", "real delay"),
     "fast_clock": ("NOT_CAUSED_BY_KNOWN_CHANGE", "bad source data"),
     "revoked_permission": ("SUPPORTED", None),
@@ -210,6 +232,12 @@ NOTES = {
 }
 
 
+def write_note(conn, name: str, causes: list[str], places: list[str]) -> None:
+    if name in NOTES:
+        code = causes[0].split(" = ")[-1]
+        notes.add(conn, 0, 22, "station desk", NOTES[name].format(place=places[0], code=code))
+
+
 def inject(conn, name: str, seed: int = 1, known: dict = FAULTS, expected: dict = EXPECTED) -> None:
     """Apply a fault, hide it among harmless changes and save the answer."""
     rng = random.Random(seed)
@@ -226,9 +254,7 @@ def inject(conn, name: str, seed: int = 1, known: dict = FAULTS, expected: dict 
             at = settings.day_start(settings.TODAY) + timedelta(minutes=rng.randint(-600, 300))
             _log(conn, change_id, *step, at)
 
-    if name in NOTES:
-        code = causes[0].split(" = ")[-1]
-        notes.add(conn, 0, 22, "station desk", NOTES[name].format(place=places[0], code=code))
+    write_note(conn, name, causes, places)
 
     is_incident = name in expected
     verdict, finding = expected.get(name, (None, None))

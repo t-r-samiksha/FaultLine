@@ -64,6 +64,7 @@ def run_pipeline(tell, before=None) -> None:
     with settings.connect() as conn:
         if before:
             before(conn)
+            tell("The change is made")
         tell("Starting the pipeline. If FAULTLINE is reading the tables, this waits until it has finished")
         pipeline.run(conn, tell=tell)
     check_number(tell)
@@ -72,7 +73,7 @@ def run_pipeline(tell, before=None) -> None:
 def deploy_patch(patch: str):
     def job(tell) -> None:
         def apply(conn) -> None:
-            tell(f"Deployed a new version of {apply_patch.apply_patch(conn, patch)}")
+            tell(f"Deploying a new version of {apply_patch.apply_patch(conn, patch)}")
         run_pipeline(tell, apply)
     return job
 

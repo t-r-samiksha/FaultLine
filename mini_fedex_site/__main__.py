@@ -13,7 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import data, pages
+from . import controls as demo, data, pages
 from .work import back_to_healthy, deploy_patch, run_pipeline, work
 
 HERE = Path(__file__).parent
@@ -119,13 +119,33 @@ async def patch(request: Request):
 
 
 @app.get("/controls", response_class=HTMLResponse)
-def controls():
-    return pages.controls()
+def controls(answer: str = ""):
+    try:
+        done = demo.state()
+    except data.Updating:
+        if not work.busy:
+            raise
+        done = [{"name": "", "secret": False, "answer": None}]      # the tables are locked, so only the progress is known
+    return pages.controls(done, answer == "yes")
 
 
 @app.post("/controls/healthy")
 def healthy():
     return begin("Back to healthy", back_to_healthy, "/controls")
+
+
+@app.post("/controls/surprise")
+def surprise():
+    if not demo.possible("surprise", demo.state()):
+        raise data.Refused("Another problem is in place. Go back to healthy first")
+    name, seed = demo.surprise()
+    return begin("A surprise problem", lambda tell: run_pipeline(tell, demo.cause(name, seed, secret=True)), "/controls")
+
+
+@app.post("/controls/{name}")
+def problem(name: str):
+    chosen = demo.check(name)
+    return begin(chosen.title, lambda tell: run_pipeline(tell, demo.cause(name)), "/controls")
 
 
 @app.get("/health")

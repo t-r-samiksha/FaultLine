@@ -3,8 +3,9 @@ from datetime import datetime, time
 from html import escape
 
 from mini_fedex.generate import STATIONS
-from mini_fedex.settings import PARCELS_PER_DAY, TODAY
+from mini_fedex.settings import PARCELS_PER_DAY
 
+from .controls import PROBLEMS, SINGLE, TEAM_A, TEAM_B, possible
 from .data import BOOKING_LIMIT, CLEARLY_LOWER, HUBS, SCANS, local
 from .work import FAULTLINE_PAGE, work
 
@@ -223,8 +224,37 @@ def change(c: dict) -> str:
 
 # --- Demo controls ---
 
-def controls() -> str:
-    busy = " disabled" if work.busy else ""
-    return page("Demo controls", "/controls", f"""<section class="notice"><h1>Demo controls</h1><p>This page is not part of the company's product. It causes real problems in the demo company's own database.</p></section>
-<section><h2>Start again</h2><form method="post" action="/controls/healthy"><button{busy}>Back to healthy</button></form>
-<p>Puts the day back to its healthy start for {day_text(TODAY)}, without booked parcels, and runs the pipeline.</p></section>""")
+def controls(done: list[dict], answer: bool = False) -> str:
+    names, secret = [d["name"] for d in done], any(d["secret"] for d in done)
+    pair = "".join(f"""<div><h3>Team {letter}</h3><p>{e(PROBLEMS[name].story)}</p>{button(name, PROBLEMS[name].title, done)}</div>"""
+                   for letter, name in (("A", TEAM_A), ("B", TEAM_B)))
+    singles = "".join(f"<li><p>{e(PROBLEMS[name].story)}</p>{button(name, PROBLEMS[name].title, done)}</li>" for name in SINGLE)
+    if any(names) and not secret:
+        now = " and ".join(PROBLEMS[n].title.lower() for n in names)
+        now = f"<p>In place now: <b>{e(now)}</b>.</p>"
+    else:
+        now = "<p>A surprise problem is in place.</p>" if secret else "<p>Nothing was changed from this page since the last reset.</p>"
+    return page("Demo controls", "/controls", f"""<section class="notice"><h1>Demo controls</h1><p>This page is not part of the company's product. Each button makes a real change in the demo company's own database and runs its pipeline.</p></section>
+<section><h2>Two teams, one problem</h2><p>Each change is harmless alone. Together, in either order, they break the number.</p><div class="teams">{pair}</div></section>
+<section><h2>One problem</h2><ul class="problems">{singles}</ul></section>
+<section><h2>Surprise me</h2><p>One random problem. This page keeps the answer, and FAULTLINE cannot read it.</p>
+{button("surprise", "Surprise me", done)}{the_answer(done, answer) if secret else ""}</section>
+<section><h2>Start again</h2>{now}<form method="post" action="/controls/healthy"><button{" disabled" if work.busy else ""}>Back to healthy</button></form>
+<p>Puts the day back to its healthy start, without booked parcels, and runs the pipeline.</p></section>
+<p><a href="{FAULTLINE_PAGE}/live">Watch FAULTLINE</a></p>""")
+
+
+def button(name: str, title: str, done: list[dict]) -> str:
+    if name in [d["name"] for d in done if not d["secret"]]:
+        return '<p class="done-mark">Done</p>'
+    off = " disabled" if work.busy or not possible(name, done) else ""
+    return f'<form method="post" action="/controls/{name}"><button{off}>{e(title)}</button></form>'
+
+
+def the_answer(done: list[dict], show: bool) -> str:
+    if not show:
+        return '<p><a href="/controls?answer=yes">Show the answer</a></p>'
+    a = done[-1]["answer"]
+    verdict = a["verdict"].replace("_", " ").lower() + (f", {a['finding']}" if a["finding"] else "")
+    return f"""<div class="answer"><h3>{e(a["title"])}</h3><p>{e(a["story"])}{f" It hit {e(a['place'])}." if a["place"] else ""}</p>
+<p>{f"Changes to blame: <b>{e(' and '.join(a['causes']))}</b>. " if a["causes"] else "No change is to blame. "}FAULTLINE should say: <b>{e(verdict)}</b>.</p></div>"""
