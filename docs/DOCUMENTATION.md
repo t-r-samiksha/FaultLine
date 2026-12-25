@@ -1988,7 +1988,7 @@ The page and the API are on `http://127.0.0.1:8000`: `/live`, `/api/v1` and `/do
 | --- | --- |
 | `platform-db` | Mini FedEx's data. Port 5434 |
 | `platform` | Creates the data once and stops. Also runs the fault commands. The only image with the injector |
-| `sandbox-db` | Replay runs. Its data lives in memory, and its network has no route to the platform. Port 5435 |
+| `sandbox-db` | Replay runs. Its data lives in memory, and its network has no route to the platform. Each investigation removes its own copy. If FAULTLINE is killed halfway, that copy stays until `docker compose restart sandbox-db`. Port 5435 |
 | `faultline` | API, watcher and page, with the read-only login. Port 8000. Reports are kept in the volume `runs` |
 
 Every port is bound to `127.0.0.1`. No container can use the Docker socket.

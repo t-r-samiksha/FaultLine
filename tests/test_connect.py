@@ -86,9 +86,14 @@ def test_the_sandbox_must_be_another_server_with_a_weak_login():
 
 
 def test_nothing_is_left_behind_in_the_sandbox():
+    """Compared with before, because a FAULTLINE that was killed (tests/test_api.py does that) cannot remove its own copy."""
+    def everything():
+        with psycopg.connect(SANDBOX_URL) as conn:
+            return conn.execute("SELECT nspname, relname FROM pg_namespace n LEFT JOIN pg_class c ON c.relnamespace = n.oid "
+                                "WHERE nspname !~ '^pg_' ORDER BY 1, 2").fetchall()
+    before = everything()
     check_connection(MiniFedexConnector)
-    with psycopg.connect(SANDBOX_URL) as conn:
-        assert conn.execute("SELECT count(*) FROM pg_namespace WHERE nspname LIKE 'inputs_%' OR nspname LIKE 'run_%'").fetchone()[0] == 0
+    assert everything() == before
 
 
 def test_no_proof_is_promised_without_the_parts_for_it():
