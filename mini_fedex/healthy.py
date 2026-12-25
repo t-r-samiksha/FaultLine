@@ -11,7 +11,7 @@ from . import generate, pipeline, publish, settings
 
 PRIVATE = "company_private"
 SMALL = ["stations", "station_alias", "delivery_promise", "settings_history", "components", "deployed_models", "change_log",
-         "ops_notes", "job_runs"]
+         "ops_notes", "job_runs", "services"]
 TODAYS = {"shipments": "promise_date = %s", "raw_scans": "tracking_no LIKE %s"}
 
 # What every company changes on a normal day. None of it touches the parcels or the number.
@@ -60,7 +60,8 @@ def copy(conn, to, source, table: str) -> None:
 
 
 def exists(conn) -> bool:
-    return conn.execute("SELECT to_regclass(%s)", (f"{PRIVATE}.problems",)).fetchone()[0] is not None
+    """A copy from an older version of this project has no services, so it is made again."""
+    return None not in conn.execute("SELECT to_regclass(%s), to_regclass(%s)", (f"{PRIVATE}.problems", f"{PRIVATE}.services")).fetchone()
 
 
 def restore(conn) -> None:

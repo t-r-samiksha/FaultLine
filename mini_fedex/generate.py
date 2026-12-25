@@ -3,7 +3,7 @@ import random
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from . import notes, pipeline, publish, settings
+from . import notes, pipeline, publish, services, settings
 
 STATIONS = [f"S{n:02d}" for n in range(1, 10)]   # S01 to S09
 CHICAGO = ZoneInfo("America/Chicago")
@@ -20,6 +20,7 @@ def generate(conn, seed: int = 1) -> None:
         cur.execute(f"TRUNCATE {TABLES} RESTART IDENTITY")
         publish.start_again(conn)
         notes.start_again(conn)
+        services.start_again(conn)
         pipeline.grant_job_access(conn, TABLES)
         cur.executemany(
             "INSERT INTO stations VALUES (%s, %s, 'America/Chicago')",

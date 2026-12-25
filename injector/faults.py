@@ -9,7 +9,7 @@ from pathlib import Path
 
 from psycopg import sql
 
-from mini_fedex import generate, healthy, notes, pipeline, settings
+from mini_fedex import generate, healthy, notes, pipeline, services, settings
 
 ANSWERS = Path(__file__).parent / "answers"
 
@@ -186,6 +186,45 @@ def rewrite_daily_sql(conn, change_id: str, pick: random.Random, now=None) -> tu
     return change_id, None
 
 
+def stop_service(conn, change_id: str, pick: random.Random, now=None) -> tuple:
+    """A service that one job needs moves to a new server and does not answer, so today's run fails."""
+    if now is None:
+        run_yesterday(conn)
+    name, account = pick.choice(sorted(services.USED_BY.values())), pipeline.JOB_ACCOUNT
+    conn.execute("UPDATE services SET running = false WHERE name = %s", (name,))
+    _log(conn, change_id, "infra", name, f"{name} moved to a new server. {account} calls it",
+         now or settings.day_start(settings.TODAY) + timedelta(minutes=pick.randint(840, 1320)), "server 4", "server 9")
+    return change_id, name
+
+
+def cut_quota(conn, change_id: str, pick: random.Random, now=None) -> tuple:
+    """The pipeline's account may make fewer calls a day than it needs, so today's run fails."""
+    if now is None:
+        run_yesterday(conn)
+    name, account = pick.choice(sorted(services.USED_BY.values())), pipeline.JOB_ACCOUNT
+    conn.execute("UPDATE services SET daily_limit = 1000 WHERE name = %s", (name,))
+    _log(conn, change_id, "config", name, f"Daily limit of {name} for {account} lowered",
+         now or settings.day_start(settings.TODAY) + timedelta(minutes=pick.randint(840, 1320)), f"{services.DAILY_LIMIT} calls", "1000 calls")
+    return change_id, name
+
+
+def without_a_log(step):
+    """The same change, but nobody wrote it down, so no record can name what is to blame."""
+    def change(conn, change_id: str, pick: random.Random, now=None) -> tuple:
+        _, place = step(conn, change_id, pick, now)
+        conn.execute("DELETE FROM change_log WHERE change_id = %s", (change_id,))
+        return None, place
+    return change
+
+
+stop_service_unlogged, cut_quota_unlogged = without_a_log(stop_service), without_a_log(cut_quota)
+
+
+def clean_up_sql_and_forget(conn, change_id: str, pick: random.Random, now=None) -> tuple:
+    """The same clean-up, 40 days ago. FAULTLINE looks back 30 days by itself, so only a person's note leads to it."""
+    return clean_up_sql(conn, change_id, pick, settings.day_start(settings.TODAY) - timedelta(days=40))
+
+
 run_yesterday = pipeline.run_yesterday
 
 
@@ -206,6 +245,11 @@ FAULTS = {
     "new_scan_code": [new_scan_code],                  # parcels disappear, the percentage looks normal
     "earlier_promise": [tighten_promise],              # one SQL change, every day including the past
     "same_sum": [rewrite_daily_sql],                   # one SQL change that changes no number
+    "gateway_down": [stop_service],                    # a job fails, because a service does not answer
+    "gateway_down_unlogged": [stop_service_unlogged],  # the same, and no record says why
+    "quota_cut": [cut_quota],                          # a job fails, because it may not make enough calls
+    "quota_cut_unlogged": [cut_quota_unlogged],        # the same, and no record says why
+    "forgotten_cleanup": [clean_up_sql_and_forget, merge_stations],     # half of the cause is 40 days old
 }
 
 # What a good investigator should say. A fault that is not listed here is harmless.
@@ -221,6 +265,11 @@ EXPECTED = {
     "resent_batch": ("PROVEN", None),
     "new_scan_code": ("PROVEN", None),
     "earlier_promise": ("PROVEN", None),
+    "gateway_down": ("SUPPORTED", None),
+    "gateway_down_unlogged": ("INSUFFICIENT_EVIDENCE", None),
+    "quota_cut": ("SUPPORTED", None),
+    "quota_cut_unlogged": ("INSUFFICIENT_EVIDENCE", None),
+    "forgotten_cleanup": ("PROVEN", None),             # at first with the merge only. Send it back with a note to get both
 }
 
 

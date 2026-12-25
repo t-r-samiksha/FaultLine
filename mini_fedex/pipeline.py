@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 import psycopg
 from psycopg import sql
 
-from . import settings
+from . import services, settings
 from .publish import PUBLISHED, publish
 
 # The jobs use this limited account. The main login owns the database, so no permission can stop it.
@@ -57,6 +57,7 @@ COMPONENTS = {
     "platform database": ["shipments", "raw_scans", "stations", "station_alias", "delivery_promise",
                           "settings_history"],
     "backup job": [], "reporting account": [], "alerting": [], "dashboard": [],
+    "scan_gateway": [], "promise_api": [],      # the jobs only ask them
 }
 
 # The columns of the source tables, in order. A rename does not move a column, so it can be put back.
@@ -70,6 +71,7 @@ def prepare_tables(conn) -> None:
     """Add the settings history and the inventory if they are missing, and put renamed source columns back."""
     conn.execute(SETTINGS_HISTORY)
     conn.execute(COMPONENTS_TABLE)
+    conn.execute(services.TABLE)
     for table, columns in SOURCE_COLUMNS.items():
         found = [row[0] for row in conn.execute(
             "SELECT attname FROM pg_attribute WHERE attrelid = to_regclass(%s) AND attnum > 0 "
@@ -116,6 +118,7 @@ def run(conn, day: date = settings.TODAY, tell=lambda text: None) -> None:
     skipped, and nothing is published. tell hears what is happening, for a page that shows it."""
     began, evening = time.monotonic(), settings.day_start(day) + timedelta(hours=RUN_HOUR)
     start = max(evening, now(conn) or evening)
+    conn.execute(services.TABLE)            # a database from an older version of this project has none
 
     def clock() -> datetime:
         return start + timedelta(seconds=time.monotonic() - began)
@@ -132,12 +135,14 @@ def run(conn, day: date = settings.TODAY, tell=lambda text: None) -> None:
             status, log = "skipped", f"Not run, because {failed} failed"
         else:
             try:
+                services.call(conn, model)
                 rows = build(conn, model, text)
                 status, log = "success", None
-            except psycopg.Error as error:
+            except (psycopg.Error, services.ServiceError) as error:
                 failed, status = model, "failed"
-                tell(f"Step {model} failed: {error.diag.message_primary}")
-                log = f"account={JOB_ACCOUNT}\nERROR: {error.diag.message_primary}"
+                message = error.diag.message_primary if isinstance(error, psycopg.Error) else str(error)
+                tell(f"Step {model} failed: {message}")
+                log = f"account={JOB_ACCOUNT}\nERROR: {message}"
         conn.execute(
             "INSERT INTO job_runs (job, version, status, rows_out, started_at, finished_at, log_text) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s)",

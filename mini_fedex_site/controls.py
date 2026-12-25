@@ -36,6 +36,12 @@ PROBLEMS = {
                         [faults.clean_up_sql_long_ago, faults.merge_stations], "sleeping_cleanup"),
     "unlogged": Problem("Merge that nobody logged", "The same sleeping change. But today nobody writes down that the stations merged.",
                         [faults.clean_up_sql_long_ago, faults.merge_without_a_log], "sleeping_unlogged"),
+    "service": Problem("Service does not answer", "A service that the pipeline calls moves to a new server and does not answer.", [faults.stop_service], "gateway_down"),
+    "service_unlogged": Problem("Service does not answer, not logged", "The same, but nobody writes down that the service moved.",
+                                [faults.stop_service_unlogged], "gateway_down_unlogged"),
+    "quota": Problem("Limit used up", "The pipeline may make fewer calls to a service than it needs, so a job fails.", [faults.cut_quota], "quota_cut"),
+    "quota_unlogged": Problem("Limit used up, not logged", "The same, but nobody writes down that the limit was lowered.",
+                              [faults.cut_quota_unlogged], "quota_cut_unlogged"),
 }
 # Three that have no button of their own, so a surprise is not always one of the list above.
 HIDDEN = {
