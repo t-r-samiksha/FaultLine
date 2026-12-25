@@ -15,6 +15,7 @@ TABLES = ("stations, station_alias, delivery_promise, settings_history, shipment
 def generate(conn, seed: int = 1) -> None:
     rng = random.Random(seed)
     pipeline.prepare_tables(conn)
+    conn.execute("DROP SCHEMA IF EXISTS company_private CASCADE")      # its healthy copy belongs to the old data
     with conn.cursor() as cur:
         cur.execute(f"TRUNCATE {TABLES} RESTART IDENTITY")
         publish.start_again(conn)

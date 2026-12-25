@@ -19,6 +19,7 @@ FROM python AS platform
 COPY manage.py ./
 COPY mini_fedex/ mini_fedex/
 COPY injector/ injector/
+COPY mini_fedex_site/ mini_fedex_site/
 RUN mkdir -p injector/answers && chown -R app injector/answers
 USER app
 ENTRYPOINT ["python", "manage.py"]

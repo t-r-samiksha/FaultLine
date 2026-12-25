@@ -9,18 +9,11 @@ from pathlib import Path
 
 from psycopg import sql
 
-from mini_fedex import generate, notes, pipeline, settings
+from mini_fedex import generate, healthy, notes, pipeline, settings
 
 ANSWERS = Path(__file__).parent / "answers"
 
-HARMLESS = [
-    ("infra", "pipeline runner", "Worker memory raised from 2 GB to 4 GB"),
-    ("code", "dashboard", "On-time chart label renamed"),
-    ("config", "pipeline runner", "Retry limit changed from 2 to 3"),
-    ("permission", "reporting account", "Service account key rotated"),
-    ("infra", "backup job", "Nightly backup moved to 03:00"),
-    ("config", "alerting", "Alert email address updated"),
-]
+HARMLESS = healthy.ORDINARY
 
 
 def _log(conn, change_id, layer, target, summary, at, before=None, after=None) -> None:
@@ -31,6 +24,9 @@ def _log(conn, change_id, layer, target, summary, at, before=None, after=None) -
 # Each fault gets the connection, an ID for its change-log entry and a random picker.
 # It returns the name of the change to blame (None if there is none) and the place it chose.
 # Bad source data that nobody logged is named after the data itself.
+
+MERGED = ("S07", "S08")
+
 
 def merge_stations(conn, change_id: str, pick: random.Random) -> tuple:
     """S07 and S08 become S70. Harmless while the pipeline still looks up old codes."""

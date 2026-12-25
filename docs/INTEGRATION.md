@@ -1,6 +1,6 @@
 # Connecting a new system
 
-We tested this with **Demo Courier**, a second invented company. It was built apart from FAULTLINE, with other table names, other words, SQL builds named by a hash instead of a number, and another main number: the share of parcels delivered on the first visit.
+We tested this with **Demo Courier**, a second invented company. It was built apart from FAULTLINE, with other table names, other words, SQL builds named by a hash instead of a number, and another main number: the share of parcels delivered on the first visit. It is only here to prove that the engine is not tied to one company; the demo does not use it.
 
 ## How it went
 

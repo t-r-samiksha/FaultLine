@@ -29,7 +29,7 @@ def apply_patch(conn, patch: str) -> str:
     if not row:
         raise ValueError("This file is not a patch for a step of this pipeline, so nothing was changed")
     step, (before, version) = found[1], row
-    after, at = patched(before, patch), conn.execute("SELECT max(started_at) FROM job_runs").fetchone()[0]
+    after, at = patched(before, patch), pipeline.now(conn)
     new = pipeline.deploy(conn, step, after, at)
-    conn.execute("INSERT INTO change_log VALUES (%s, 'code', %s, 'Applied an approved patch', %s, %s, %s)", (f"FIX-{new}", step, f"v{version}", f"v{new}", at))
+    conn.execute("INSERT INTO change_log VALUES (%s, 'code', %s, 'Applied an approved patch', %s, %s, %s, %s)", (f"FIX-{step}-{new}", step, f"v{version}", f"v{new}", at, at))
     return step

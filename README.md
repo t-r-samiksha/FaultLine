@@ -39,7 +39,12 @@ cd FaultLine
 docker compose up --build
 ```
 
-Open <http://127.0.0.1:8000/live>. Then break the platform from a second terminal in the same folder:
+Open two pages:
+
+- <http://127.0.0.1:8010>: the company, **Demo Parcel Network**. Book, scan and track parcels, run its pipeline, and see its on-time number.
+- <http://127.0.0.1:8000/live>: FAULTLINE, which watches that company.
+
+Then break the platform from a second terminal in the same folder:
 
 ```
 docker compose run --rm platform break station_merge
@@ -121,13 +126,7 @@ python manage_demo_courier.py break double_tap
 python -m faultline.investigate --platform demo_courier
 ```
 
-This needs the [development setup](#develop). Demo Courier also has its own small website, which shows the drop as its customers and staff would see it:
-
-```
-python -m demo_courier_site
-```
-
-Then open <http://127.0.0.1:8020/ops> and <http://127.0.0.1:8020/track>.
+This needs the [development setup](#develop). Demo Courier is only here to prove that the engine is not tied to one company. The demo does not use it.
 
 It must be a platform whose steps are SQL that PostgreSQL can run, and which keeps the earlier versions of its SQL and settings. Without those, nothing can be undone.
 
@@ -176,6 +175,7 @@ python -m venv .venv
 pip install -r requirements.txt
 docker compose up -d --wait platform-db sandbox-db
 python manage.py setup
+python -m mini_fedex_site                           (the company's website, port 8010)
 python -m faultline.api                             (API and watcher, port 8000)
 npm --prefix web install && npm --prefix web run dev      (page, port 5173)
 ```

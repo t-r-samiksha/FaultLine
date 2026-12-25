@@ -27,7 +27,8 @@ END $$;
 GRANT USAGE, CREATE ON SCHEMA platform TO {JOB_ACCOUNT};
 GRANT SELECT ON {tables} TO {JOB_ACCOUNT};
 ALTER DEFAULT PRIVILEGES FOR ROLE {JOB_ACCOUNT} IN SCHEMA platform GRANT SELECT ON TABLES TO faultline_reader;
-ALTER TABLE job_runs ADD COLUMN IF NOT EXISTS log_text text;""")
+ALTER TABLE job_runs ADD COLUMN IF NOT EXISTS log_text text;
+ALTER TABLE change_log ADD COLUMN IF NOT EXISTS recorded_at timestamptz;""")
 
 
 # Every value a setting has had, and from when. The pipeline uses the value valid at delivery time.
@@ -102,14 +103,22 @@ def deploy_all(conn) -> None:
         deploy(conn, model, text, settings.day_start(settings.first_day()))
 
 
-def run(conn, day: date = settings.TODAY) -> None:
+def now(conn) -> datetime:
+    """The company's own time. The demo day never ends, so it is one minute after the newest thing that was written down."""
+    return conn.execute("SELECT greatest((SELECT max(finished_at) FROM job_runs), (SELECT max(recorded_at) FROM change_log)) "
+                        "+ interval '1 minute'").fetchone()[0]
+
+
+def run(conn, day: date = settings.TODAY, tell=lambda text: None) -> None:
     """Rebuild every table from the newest deployed models, as if at the end of `day`, then publish.
 
-    If a job fails, its old table stays, the jobs after it are skipped, and nothing is published."""
-    began = time.monotonic()
+    A second run on the same day starts after the first one. If a job fails, its old table stays, the jobs after it are
+    skipped, and nothing is published. tell hears what is happening, for a page that shows it."""
+    began, evening = time.monotonic(), settings.day_start(day) + timedelta(hours=RUN_HOUR)
+    start = max(evening, now(conn) or evening)
 
     def clock() -> datetime:
-        return settings.day_start(day) + timedelta(hours=RUN_HOUR, seconds=time.monotonic() - began)
+        return start + timedelta(seconds=time.monotonic() - began)
 
     failed = None
     for model in settings.MODEL_ORDER:
@@ -118,6 +127,7 @@ def run(conn, day: date = settings.TODAY) -> None:
             (model,),
         ).fetchone()
         started, rows = clock(), None
+        tell(f"Step {model}: {'skipped' if failed else 'running version ' + str(version)}")
         if failed:
             status, log = "skipped", f"Not run, because {failed} failed"
         else:
@@ -126,6 +136,7 @@ def run(conn, day: date = settings.TODAY) -> None:
                 status, log = "success", None
             except psycopg.Error as error:
                 failed, status = model, "failed"
+                tell(f"Step {model} failed: {error.diag.message_primary}")
                 log = f"account={JOB_ACCOUNT}\nERROR: {error.diag.message_primary}"
         conn.execute(
             "INSERT INTO job_runs (job, version, status, rows_out, started_at, finished_at, log_text) "
@@ -133,6 +144,7 @@ def run(conn, day: date = settings.TODAY) -> None:
             (model, version, status, rows, started, clock(), log),
         )
     if not failed:
+        tell("Publishing the numbers")
         publish(conn, day, clock())
 
 

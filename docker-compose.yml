@@ -1,4 +1,4 @@
-# Everything:            docker compose up --build            then open http://127.0.0.1:8000/live
+# Everything:            docker compose up --build            then open http://127.0.0.1:8010 (the company) and http://127.0.0.1:8000/live (FAULTLINE)
 # Break the platform:    docker compose run --rm platform break station_merge
 # Only the databases:    docker compose up -d --wait platform-db sandbox-db
 #
@@ -6,6 +6,8 @@
 services:
   platform-db:
     image: postgres:16
+    # Less waiting for the disk. This is safe here, because all data is synthetic and one command makes it again.
+    command: postgres -c wal_level=minimal -c max_wal_senders=0 -c synchronous_commit=off -c shared_buffers=384MB -c max_wal_size=2GB
     environment:
       POSTGRES_USER: pipeline
       POSTGRES_PASSWORD: pipeline
@@ -52,6 +54,25 @@ services:
     depends_on:
       platform-db: {condition: service_healthy}
 
+  # The demo company's website. It has the company's own login, and tells FAULTLINE about a bad number like any monitoring tool.
+  company:
+    build: {context: ., target: platform}
+    entrypoint: ["python", "-m", "mini_fedex_site", "--host", "0.0.0.0"]
+    environment:
+      PIPELINE_DB_URL: postgresql://pipeline:pipeline@platform-db:5432/platform
+      FAULTLINE_URL: http://faultline:8000
+      MONITOR_TOKEN: ${MONITOR_TOKEN:-local-demo-only}      # see the same line below
+    ports:
+      - "127.0.0.1:8010:8010"
+    depends_on:
+      platform: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8010/health', timeout=4)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    init: true
+
   # The API, the watcher and the web page. It has only the read-only login. Without LLM_API_KEY the LLM is off.
   faultline:
     build: {context: ., target: faultline}
@@ -62,7 +83,9 @@ services:
       LLM_PROVIDER: ${LLM_PROVIDER:-}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
-      MONITOR_TOKEN: ${MONITOR_TOKEN:-}
+      # This default is ONLY for the local demo, where every port is open to this computer alone. For anything else, put your
+      # own secret MONITOR_TOKEN in .env. It replaces the default here and for the company above.
+      MONITOR_TOKEN: ${MONITOR_TOKEN:-local-demo-only}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:

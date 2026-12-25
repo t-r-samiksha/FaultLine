@@ -424,13 +424,14 @@ FaultLine/
 ├── manage.py                   # set up, break and check Mini FedEx
 ├── mini_fedex/                 # the platform: no FAULTLINE code here
 │   ├── generate.py, pipeline.py, publish.py, notes.py, settings.py
+│   ├── healthy.py              # the healthy start of the day, and the quick way back to it
 │   ├── models/                 # stg_scans.sql ... on_time_daily.sql
 │   └── db/
+├── mini_fedex_site/            # the company's website, shown as Demo Parcel Network. Not part of FAULTLINE
 ├── injector/                   # not in FAULTLINE's container
 │   ├── faults.py
 │   └── answers/                # true causes, used only for scoring. Not in Git
 ├── demo_courier/               # a second invented company, on its own database
-├── demo_courier_site/          # its website: /track and /ops, with its own read-only login
 ├── faultline/
 │   ├── investigate.py          # one investigation from start to end
 │   ├── assistant.py            # what the LLM may do, after the verdict
@@ -1960,7 +1961,7 @@ All are optional. FAULTLINE's commands read `LLM_*` and `MONITOR_TOKEN` from a f
 | `LLM_TIMEOUT_SECONDS` | For one call, from 1 to 120 | `30` |
 | `PLATFORM` | The platform the API watches: `mini_fedex` or `demo_courier` | `mini_fedex` |
 | `COURIER_DB_URL` | Read-only login of Demo Courier | The local database |
-| `MONITOR_TOKEN` | Token for `POST /signals`. Without it, alerts are refused and the watcher still works | None |
+| `MONITOR_TOKEN` | Token for `POST /signals`. Without it, alerts are refused and the watcher still works | None. `docker-compose.yml` sets `local-demo-only`, for the demo on this computer only |
 
 Never commit `.env`.
 

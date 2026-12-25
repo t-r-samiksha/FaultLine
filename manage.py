@@ -12,7 +12,7 @@ from pathlib import Path
 import psycopg
 
 from injector import faults
-from mini_fedex import apply_patch, generate, pipeline, settings
+from mini_fedex import apply_patch, healthy, pipeline, settings
 
 try:                    # kept out of Git, so a fresh copy of the project may not have it
     from injector import secret_faults
@@ -55,12 +55,9 @@ def main() -> None:
         if args.command == "setup" and args.if_empty and ready:
             print("There is data already, so nothing was changed.")
         elif args.command in ("setup", "break"):
-            print("Creating healthy data...")
-            generate.generate(conn)
-            pipeline.deploy_all(conn)
-            print("Running and publishing yesterday's pipeline...")
-            pipeline.run_yesterday(conn)
+            healthy.build(conn, tell=print)
             if args.command == "break":
+                conn.execute("DELETE FROM change_log")          # the fault brings its own ordinary changes
                 print(f"Injecting: {args.fault}")
                 faults.inject(conn, args.fault, args.seed, FAULTS, EXPECTED)
             pipeline.run(conn)

@@ -56,7 +56,8 @@ CREATE TABLE change_log (
     summary      text NOT NULL,
     before_ref   text,
     after_ref    text,
-    effective_at timestamptz NOT NULL
+    effective_at timestamptz NOT NULL,  -- from when it applies
+    recorded_at  timestamptz            -- when somebody made it, if that was later
 );
 
 CREATE TABLE job_runs (
