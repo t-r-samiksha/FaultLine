@@ -7,6 +7,7 @@ import { MetricChart } from "../components/MetricChart";
 import { Progress } from "../components/Progress";
 import { Proof } from "../components/Proof";
 import { Rounds } from "../components/Rounds";
+import { SendBackForm, SentBack } from "../components/SentBack";
 import { Suspects } from "../components/Suspects";
 import { Top } from "../components/Top";
 import { Trace } from "../components/Trace";
@@ -125,6 +126,9 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
               <Suspects report={report} />
               <div className="stack"><Proof report={report} />{!isSaved && !running && report.verdict?.verdict === "PROVEN" && <p className="panel"><a href={`/incidents/${report.incident_id}/approval`}>{report.fix ? "Open the fix" : "Draft and review a fix"}</a>{report.fix && <>. {FIX_WORDS[report.fix] ?? report.fix}</>}</p>}<Impact impact={report.impact} running={running} /></div>
             </div>
+            {!!report.next_steps?.length && <section className="panel"><h2>What a person can do now</h2><ol className="plain">{report.next_steps.map((s) => <li key={s}>{s}</li>)}</ol></section>}
+            <SentBack report={report} />
+            {!isSaved && !running && report.verdict && [null, undefined, "no_fix", "sent_back", "rejected"].includes(report.fix) && <SendBackForm key={report.sent_back?.round ?? 0} report={report} />}
             <Rounds report={report} />
             <div className="columns"><Why report={report} /><OtherNumbers report={report} /></div>
             <div className="columns"><Written report={report} /><Assistant report={report} /></div>

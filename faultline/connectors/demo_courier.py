@@ -6,8 +6,8 @@ from typing import Iterator
 
 from psycopg import sql
 
-from .base import Check, DomainCheck, Fact, NotAvailable, Undo
-from .postgres import PostgresConnector, describe_error
+from .base import Check, DomainCheck, Fact, NotAvailable, SettingFix, Undo
+from .postgres import PostgresConnector, describe_error, in_utc
 
 COURIER_URL = os.getenv("COURIER_DB_URL", "postgresql://faultline_reader:reader@127.0.0.1:5436/courier")
 
@@ -93,6 +93,8 @@ class DemoCourierConnector(PostgresConnector):
     title = "Demo Courier"
     newest_run_sql = "SELECT DISTINCT ON (step) step, run_no, build, state AS status, began, ended, xmin::text FROM run_log ORDER BY step, run_no DESC"
     ended = set(STATES)
+    run_every, run_grace = timedelta(days=1), timedelta(hours=2)
+    time_now_sql = "SELECT greatest((SELECT max(ended) FROM run_log), (SELECT max(went_live) FROM releases))"      # its date stands still
     priority_limit = PRIORITY_LIMIT
     record_words = {"records": "parcels", "good": "delivered first time", "bad": "not delivered first time"}
     main_metric, metrics = "first_visit_pct", list(METRICS)
@@ -226,7 +228,8 @@ WHERE b.visit_on = ANY(%s) AND g.value IS NOT NULL GROUP BY 1, 2, 3 ORDER BY 1, 
         if change.get("rule"):
             rule, starts_at = change["rule"]
             return Undo(f"Use {before} instead of {after} for {rule}", "rule_history",
-                        "UPDATE rule_history SET value = %s WHERE rule = %s AND starts_at = %s", params=(before, rule, starts_at)), "", None
+                        "UPDATE rule_history SET value = %s WHERE rule = %s AND starts_at = %s", params=(before, rule, starts_at),
+                        setting=SettingFix(f"settings/rules/{rule}", after, before, in_utc(starts_at))), "", None
         if change["layer"] != "code":
             return None, "This kind of change cannot be undone in the sandbox", None
         step, code = change["target"], dict(self.conn.execute(
@@ -237,6 +240,10 @@ WHERE b.visit_on = ANY(%s) AND g.value IS NOT NULL GROUP BY 1, 2, 3 ORDER BY 1, 
             if self.uses_current_time(body):
                 return None, f"Not reliably replayable: build {build} of {step} uses the current time", None
         return Undo(f"Run build {before} of {step} instead of {after}", step, code[before], change["build_number"]), "", None
+
+    def setting_now(self, file: str) -> str | None:
+        row = self.conn.execute("SELECT value FROM rule_history WHERE rule = %s ORDER BY starts_at DESC LIMIT 1", (file.rpartition("/")[2],)).fetchone()
+        return row and row[0]
 
     def code_that_ran(self) -> dict[str, str]:
         return dict(self.conn.execute("""SELECT DISTINCT ON (s.step) s.step, s.body FROM sql_library s

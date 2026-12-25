@@ -3,7 +3,7 @@ import hashlib
 import re
 import secrets
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 import psycopg
@@ -59,6 +59,11 @@ def tables_read(text: str) -> list[str]:
     return re.findall(r'\b(?:FROM|JOIN)\s+(?:"?\w+"?\.)?"?(\w+)', without_comments(text), re.IGNORECASE)
 
 
+def in_utc(when) -> str:
+    """The same moment always as the same text, whatever time zone the database answers in."""
+    return (datetime.fromisoformat(when) if isinstance(when, str) else when).astimezone(timezone.utc).isoformat()
+
+
 def describe_error(line: str, account: str | None) -> dict:
     error = {"kind": "other", "object": None, "account": account, "text": line[:300]}
     for kind, pattern in ERRORS:
@@ -85,6 +90,9 @@ class PostgresConnector:
     raw_table: str              # a source table that this login must not be able to change
     newest_run_sql: str         # one row for each step of the newest run, with its state in the column `status`
     ended: set[str]             # the states of a step that is over
+    run_every: timedelta | None = None      # for example timedelta(days=1). Then a run that does not come is reported
+    run_grace = timedelta(hours=1)
+    time_now_sql: str | None = None         # only for a demo whose date stands still. Otherwise this computer's clock is used
 
     def __init__(self, url: str | None = None, hold: bool = False):
         """hold makes a reset wait until we have finished reading. A snapshot alone does not stop one."""
@@ -130,11 +138,20 @@ class PostgresConnector:
     @classmethod
     def _read_last_run(cls, conn) -> LastRun | None:
         cursor = conn.execute(cls.newest_run_sql)
-        state, rows = [column.name for column in cursor.description].index("status"), cursor.fetchall()
+        names, rows = [column.name for column in cursor.description], cursor.fetchall()
+        state = names.index("status")
         if not rows:
             return None
+        started = [value for row in rows for name, value in zip(names, row) if name in ("started_at", "began")]
         return LastRun(key=hashlib.sha256(repr([[str(value) for value in row] for row in rows]).encode()).hexdigest(),
-                       finished=all(row[state] in cls.ended for row in rows))
+                       finished=all(row[state] in cls.ended for row in rows), at=max(started, default=None))
+
+    @classmethod
+    def time_now(cls, url: str | None = None) -> datetime:
+        if cls.time_now_sql is None:
+            return datetime.now(timezone.utc)
+        with platform_errors(), cls._connect(url or cls.default_url, LOCK_WAIT, tries=1) as conn:
+            return conn.execute(cls.time_now_sql).fetchone()[0]
 
     def release(self) -> None:
         """End the snapshot and its locks, so the pipeline can run. Later reads each see the newest data."""

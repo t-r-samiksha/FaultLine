@@ -11,3 +11,4 @@ runs/*.json
 runs/packages/
 bench/runs/
 video/work/
+runs/earlier/

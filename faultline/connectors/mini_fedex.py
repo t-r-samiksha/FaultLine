@@ -7,8 +7,8 @@ from typing import Iterator
 
 from psycopg import sql
 
-from .base import Check, DomainCheck, Fact, NotAvailable, PlatformError, Undo
-from .postgres import PostgresConnector, describe_error
+from .base import Check, DomainCheck, Fact, NotAvailable, PlatformError, SettingFix, Undo
+from .postgres import PostgresConnector, describe_error, in_utc
 
 READER_URL = os.getenv("PLATFORM_DB_URL",
                        "postgresql://faultline_reader:reader@127.0.0.1:5434/platform")
@@ -194,6 +194,9 @@ SELECT DISTINCT ON (job) job, version FROM job_runs ORDER BY job, run_id DESC"""
 NEWEST_RUN = """
 SELECT DISTINCT ON (job) job, run_id, version, status, started_at, finished_at, xmin::text AS written_by
 FROM job_runs ORDER BY job, run_id DESC"""
+# The demo's date stands still, so its time is that of the newest thing that was written down.
+TIME_NOW = """
+SELECT greatest((SELECT max(finished_at) FROM job_runs), (SELECT max(coalesce(recorded_at, effective_at)) FROM change_log))"""
 LOGGED = """
 SELECT c.change_id AS ref, c.layer, c.target, c.summary, c.before_ref, c.after_ref, c.effective_at,
        true AS logged
@@ -208,13 +211,14 @@ WHERE m.deployed_at >= %s AND m.deployed_at < %s AND m.version > 1
                   AND split_part(c.target, '.', 1) = m.model)
 ORDER BY effective_at, ref"""
 
-# Every new value of a setting in the period, with the value before it.
+# Every new value of a setting in the period, with the value before it. What was there when the history began is no change.
 NEW_SETTINGS = """
 SELECT * FROM (
     SELECT table_name, key, setting, value, valid_from,
-           lag(value) OVER (PARTITION BY table_name, key, setting ORDER BY valid_from) AS before
+           lag(value) OVER (PARTITION BY table_name, key, setting ORDER BY valid_from) AS before,
+           min(valid_from) OVER () AS began
     FROM settings_history) h
-WHERE valid_from >= %s AND valid_from < %s AND value IS DISTINCT FROM before ORDER BY valid_from, table_name, key"""
+WHERE valid_from >= %s AND valid_from < %s AND value IS DISTINCT FROM before AND (before IS NOT NULL OR valid_from > began) ORDER BY valid_from, table_name, key"""
 
 # The data rules. Only a repeated scan or an unknown value breaks one. A late parcel never does.
 SCAN_TYPES = ["HUB_DEPARTED", "OUT_FOR_DELIVERY", "DELIVERED"]
@@ -289,6 +293,7 @@ class MiniFedexConnector(PostgresConnector):
     name, schema, default_url, raw_table = "mini_fedex", "platform", READER_URL, "shipments"
     title = "Demo Parcel Network"
     newest_run_sql, ended = NEWEST_RUN, {"success", "failed", "skipped"}
+    run_every, run_grace, time_now_sql = timedelta(days=1), timedelta(hours=1), TIME_NOW
     priority_limit = PRIORITY_LIMIT
     record_words = {"records": "parcels", "good": "on time", "bad": "late"}
     main_metric, metrics = "on_time_pct", list(METRICS)
@@ -557,7 +562,15 @@ WHERE s.promise_date = %s AND {chosen.bad} {group}""", (day, value) if field els
         table, key, setting, valid_from = change["setting"]
         return Undo(f"Use {change['before_ref']} instead of {change['after_ref']}", "settings_history",
                     "UPDATE settings_history SET value = %s WHERE table_name = %s AND key = %s AND setting = %s "
-                    "AND valid_from = %s", params=(change["before_ref"], table, key, setting, valid_from)), "", None
+                    "AND valid_from = %s", params=(change["before_ref"], table, key, setting, valid_from),
+                    setting=SettingFix(f"settings/{table}/{key}/{setting}", change["after_ref"], change["before_ref"], in_utc(valid_from))), "", None
+
+    def setting_now(self, file: str) -> str | None:
+        table, _, rest = file.removeprefix("settings/").partition("/")
+        key, _, setting = rest.rpartition("/")
+        row = self.conn.execute("SELECT value FROM settings_history WHERE table_name = %s AND key = %s AND setting = %s "
+                                "ORDER BY valid_from DESC LIMIT 1", (table, key, setting)).fetchone()
+        return row and row[0]
 
     def _undo_schema(self, change: dict) -> tuple[Undo | None, str, None]:
         """Give a column its old name or its old type back."""

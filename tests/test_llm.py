@@ -82,7 +82,7 @@ def test_good_changes_and_the_call_record():
     assert (result.output.changes[0].layer, result.output.changes[0].evidence_ids) == ("code", ["EV-0001"])
     call = result.calls[0]
     assert (call.provider, call.model, call.model_answered, call.library) == ("fake", "fake-model", "fake-model-1", "fake 1.0")
-    assert (call.prompt_version, call.tokens_in, call.tokens_out, call.request_id) == ("p1", 100, 20, "req_1")
+    assert (call.prompt_version, call.tokens_in, call.tokens_out, call.request_id) == ("p3", 100, 20, "req_1")
     assert (call.settings["effort"], call.settings["timeout_seconds"], call.settings["seed"]) == ("medium", 30, "not supported")
     assert (call.outcome, call.attempt, len(call.prompt_sha256)) == ("ok", 1, 64)
     assert call.duration_ms >= 0 and KEY not in result.model_dump_json()

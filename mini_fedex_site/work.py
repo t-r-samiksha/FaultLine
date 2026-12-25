@@ -73,7 +73,7 @@ def run_pipeline(tell, before=None) -> None:
 def deploy_patch(patch: str):
     def job(tell) -> None:
         def apply(conn) -> None:
-            tell(f"Deploying a new version of {apply_patch.apply_patch(conn, patch)}")
+            tell(f"Applied to {apply_patch.apply_patch(conn, patch)}")
         run_pipeline(tell, apply)
     return job
 

@@ -11,6 +11,7 @@ from faultline.assistant import assist
 from faultline.connectors import CONNECTORS
 from faultline.connectors.base import Fact, NotAvailable, PlatformError
 from faultline.engine.checks import read_jobs, run_checks
+from faultline.engine.advice import next_steps
 from faultline.engine.detect import detect, same_weekdays, severity
 from faultline.engine.evidence import EvidenceLog, UnknownEvidence, reject_unknown_ids
 from faultline.engine.impact import measure_impact
@@ -20,7 +21,7 @@ from faultline.engine.suspects import list_suspects
 from faultline.engine.trace import TracedConnector
 from faultline.engine.verdict import conclude, decide_verdict
 from faultline.env import load_env
-from faultline.formats import DetectionStatus, Investigation, ReplayOutcome, VerdictType
+from faultline.formats import DetectionStatus, Investigation, ReplayOutcome, SuspectStatus, VerdictType
 from faultline.llm.client import LLMClient
 from faultline.next_checks import look_further
 from faultline.sandbox import SANDBOX_URL, Sandbox, SandboxError, pipeline_with
@@ -37,6 +38,8 @@ def investigate(connector, metric: str, folder: Path = RUNS, sandbox_url: str = 
     Without an LLM client the LLM is off. Use a new client for each investigation, because it holds the limits."""
     log = log or EvidenceLog(folder)
     log.run.platform, log.run.platform_title = connector.name, connector.title
+    newest = getattr(connector, "last_run", lambda: None)()
+    log.run.run_key = newest and newest.key
     log.trace.state("detecting")
     try:
         run_steps(TracedConnector(connector, log.trace), log, metric, sandbox_url, llm or LLMClient.off())
@@ -72,6 +75,10 @@ def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> 
         log.trace.state("investigating", step="verdict")
         began = time.monotonic()
         conclude(run)
+        if run.verdict.verdict != VerdictType.PROVEN and hasattr(connector, "not_given"):
+            missing, settle_it = connector.not_given()
+            run.verdict.missing += missing
+            run.verdict.would_settle += settle_it
         log.trace.add("rule", "decide_verdict", {
             "result": run.verdict.verdict, "finding": run.verdict.finding, "cause_ids": run.verdict.cause_ids}
             | (run.replay.model_dump(include=VERDICT_INPUTS) if run.replay else {}), began)
@@ -85,10 +92,21 @@ def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> 
             "not_compared": run.impact.not_compared, "past_days": run.impact.past_summary}, began)
         counted.saved_as += [e.evidence_id for e in run.evidence[saved:] if e.source == "sandbox"]
         assist(connector, log, llm)         # after the verdict. The AI can choose what to check next. It never decides the verdict
+        report_on_note(run)
+        run.next_steps = next_steps(run)
         log.trace.state("verdict_ready")
     reject_unknown_ids(run)
     run.complete = True
     log.save()
+
+
+def report_on_note(run: Investigation) -> None:
+    """For each change that the engineer pointed to: what testing it showed. Read from the suspects, never from the note."""
+    found = {s.change_ref: s for s in run.suspects}
+    for change in run.sent_back.points_to if run.sent_back else ():
+        suspect = found.get(change.change_ref)
+        change.result = (f"{suspect.suspect_id}, {'part of the cause' if suspect.status == SuspectStatus.CAUSE else suspect.status.value}. {suspect.reason}"
+                         if suspect else "Not found again in the platform's records")
 
 
 def count_priority(connector, log, wrong: list[str]) -> None:
@@ -114,13 +132,17 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
     lineage_id = log.record(lineage)
     order = steps_in_order(lineage.result, connector.metric_step(metric))
     inputs = {source for source, step in lineage.result if step in order}
-    run.suspects, undos = list_suspects(connector, log, metric, day, run.location, lineage.result, order)
+    noted = tuple(change.change_ref for change in run.sent_back.points_to) if run.sent_back else ()
+    run.suspects, undos = list_suspects(connector, log, metric, day, run.location, lineage.result, order, noted)
     code, metric_sql = connector.code_that_ran(), {
         d.metric: connector.metric_sql(d.metric) for d in [run.detection] + others}
 
     clock_steps = [step for step in order if step in code and connector.uses_current_time(code[step])]
     if run.detection.actual is None and run.detection.failed_error is None:
         run.replay = no_replay(run, "There is no live number to reproduce", lineage_id)
+        return results, by_run, settle(connector, log, metric, jobs, llm)
+    if why := getattr(connector, "why_no_replay", lambda: None)():
+        run.replay = no_replay(run, why, lineage_id)
         return results, by_run, settle(connector, log, metric, jobs, llm)
     if clock_steps:
         run.replay = no_replay(run, f"Not reliably replayable, because the current time is used by: "

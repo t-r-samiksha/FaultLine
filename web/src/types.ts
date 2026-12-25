@@ -191,6 +191,9 @@ export interface IncidentRow {
 }
 
 export interface Report {
+  progress?: { again_problem?: string } | null; // only from the API
+  next_steps?: string[]; // for a job that a permission, a limit or a service stopped
+  sent_back?: SentBack | null; earlier?: EarlierResult[]; // only after an engineer sent it back
   incident_id: string;
   platform?: string | null; // absent in older saved runs
   platform_title?: string | null;
@@ -214,6 +217,12 @@ export interface Report {
 }
 
 // What FAULTLINE can read of a platform, from GET /connection.
+/** Why an incident was investigated again, and what each change that the note points to turned out to be. */
+export interface SentBack { round: number; note: string; name: string; at: string; points_to: { change_ref: string; summary: string; result: string }[] }
+export interface EarlierResult { round: number; verdict: VerdictType | null; causes: string[]; file: string }
+export interface MissingRun { last_run: string; expected: string; text: string }
+export interface AgainAnswer { again?: { started: boolean; why?: string; round?: number } | null }
+
 export interface Connection {
   platform: string; platform_title: string; can_start: boolean; best: string[];
   items: { name: string; state: "ready" | "missing" | "not possible"; text: string }[];
@@ -222,12 +231,13 @@ export interface Connection {
 // Level 2: a tested fix that waits for a person.
 export interface FixTest { passed: boolean; text: string; records: number | null }
 export interface Fix {
-  fix_id: string; title: string; drafted_by: "faultline" | "person"; file: string; patch: string; patch_sha256: string;
+  fix_id: string; title: string; drafted_by: "faultline" | "ai" | "person"; kind?: "sql" | "setting"; changed_lines?: number; file: string; patch: string; patch_sha256: string;
   risks: string[]; value: number | null; tests: Record<string, FixTest>; result: "pass" | "reject"; evidence_id: string | null;
 }
 export interface Recovery { result?: string; status?: string; text: string; checks: Record<string, FixTest> }
 export interface Package {
   incident_id: string; version: number; status: string; summary: string; causes: string[]; fixes: Fix[]; recommended: string | null;
   not_drafted: string[]; rollback: string[]; past_data: string; unknowns: string[]; recovery: Recovery | null;
-  decisions: { decision: string; note: string | null; at: string; package_version: number }[];
+  ai?: { status: "ok" | "off" | "unavailable"; reason: string | null; drafts: number; asked_again: boolean } | null;
+  decisions: { decision: string; name?: string | null; note: string | null; at: string; package_version: number }[];
 }

@@ -7,6 +7,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from faultline.again import put_back
 from faultline.engine.evidence import FILE_LOCK
 from faultline.engine.trace import Tracer
 from faultline.formats import Investigation, Trace
@@ -95,6 +96,10 @@ class Store:
 
     def close_unfinished(self) -> None:
         """At the start: whatever this API left unfinished cannot be continued. Its run may be tried again."""
+        for kept in (self.folder / "earlier").glob("INC-*.json"):       # a round that a person asked for: the earlier result counts again
+            report = self.read(kept.stem.rpartition("-")[0])
+            if report and status_of(report) not in FINAL:
+                put_back(self.folder, report)
         for incident_id in set(self.state["runs"].values()) | set(self.state["signals"].values()):
             if not (self.folder / f"{incident_id}.json").exists():      # someone deleted the report
                 self.forget("signals", incident_id)

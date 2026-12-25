@@ -117,6 +117,15 @@ class ChangedDay(BaseModel):
     undone: float | None = None     # what the sandbox gives with every cause undone. Only for the days it re-ran
 
 
+class JobError(BaseModel):
+    """Why a job stopped, read from its log."""
+    job: str
+    kind: str                   # denial, quota, outage, schema or other
+    object: str | None          # what it could not use
+    account: str | None
+    text: str
+
+
 class Detection(BaseModel):
     """Is the latest number a real incident?"""
     status: DetectionStatus
@@ -130,6 +139,7 @@ class Detection(BaseModel):
     jobs: str | None = None     # how the pipeline's last run went
     failed_step: str | None = None      # set when the number is missing and the sandbox could repeat the failure
     failed_error: str | None = None
+    job_error: JobError | None = None   # the first job that stopped, whatever the reason
     past: dict[date, float] = {}        # past values as first published. Empty when the platform keeps no record
     changed_days: list[ChangedDay] = []
     past_check: str | None = None       # what comparing the past days with their first numbers showed
@@ -339,12 +349,40 @@ class Trace(BaseModel):
     totals: TraceTotals = Field(default_factory=TraceTotals)
 
 
+class NotedChange(BaseModel):
+    """A change that an engineer's note points to, found in the company's own records, and what testing it showed."""
+    change_ref: str
+    summary: str
+    result: str = "Not tested yet"
+
+
+class EarlierResult(BaseModel):
+    """What an investigation of the same incident said before a person sent it back. The full report is in `file`."""
+    round: int
+    verdict: str | None
+    causes: list[str]
+    file: str
+
+
+class SentBack(BaseModel):
+    """Why this incident was investigated again. The note only chooses what is tested. It is never evidence."""
+    round: int
+    note: str
+    name: str                   # typed by the person, and not verified
+    at: datetime
+    points_to: list[NotedChange]
+
+
 class Investigation(BaseModel):
     """One saved run."""
     incident_id: str
     platform: str | None = None         # the name of its connector
     platform_title: str | None = None   # the company's name, as people see it
     complete: bool = False
+    run_key: str | None = None          # the pipeline run it is about
+    earlier: list[EarlierResult] = []   # oldest first, when a person sent the incident back
+    sent_back: SentBack | None = None   # the newest note
+    next_steps: list[str] = []          # for a job that stopped outside the sandbox's reach. Each says that it was not tested
     detection: Detection | None = None
     watched: list[Detection] = []       # the other numbers we checked
     location: Location | None = None

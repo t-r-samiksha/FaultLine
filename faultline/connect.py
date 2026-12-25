@@ -134,7 +134,9 @@ def pipeline_runs(platform, facts: dict) -> str:
     if not fact.result:
         raise Missing("No record of the runs, so a failed job cannot be explained")
     jobs = {row["job"] for row in fact.result}
-    return f"{count(len(fact.result), 'run')} of {count(len(jobs), 'step')} in the last 30 days. The watcher sees a new run by itself"
+    every = getattr(platform, "run_every", None)
+    late = f". It warns when none has started for {count(round((every + platform.run_grace).total_seconds() / 3600), 'hour')}" if every else ""
+    return f"{count(len(fact.result), 'run')} of {count(len(jobs), 'step')} in the last 30 days. The watcher sees a new run by itself{late}"
 
 
 def steps_and_inputs(platform) -> str:

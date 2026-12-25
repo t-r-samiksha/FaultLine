@@ -78,7 +78,7 @@ def pipeline_text(step: str) -> str:
 def test_a_decision_is_tied_to_the_patch_that_was_read_and_only_a_person_applies_it(merged):
     folder, _, package = merged
     incident, fix = package.incident_id, package.chosen()
-    yes = {"decision": "approve", "package_version": 1, "patch_sha256": fix.patch_sha256}
+    yes = {"decision": "approve", "name": "Test Engineer", "package_version": 1, "patch_sha256": fix.patch_sha256}
     with Api(folder) as api:
         path, before = f"/incidents/{incident}", platform_contents()
         assert api.get(f"{path}/package")["recommended"] == "FIX-A" and len(api.get(f"{path}/fixes")["items"]) == len(package.fixes)
@@ -97,11 +97,15 @@ def test_a_decision_is_tied_to_the_patch_that_was_read_and_only_a_person_applies
             assert status == 409 and answer["error"]["code"] == "stale_package"
         for decision in ("reject", "send_back"):
             assert api.ask(f"{path}/decision", yes | {"decision": decision, "note": "  "})[0] == 422
+        for nobody in ({"name": ""}, {"name": "   "}, {"name": None}):
+            assert api.ask(f"{path}/decision", yes | nobody)[0] == 422
+        assert api.ask(f"{path}/decision", {k: v for k, v in yes.items() if k != "name"})[0] == 422
 
         # Send back, then approve the next version. The approval of version 1 does not fit it.
         assert api.ask(f"{path}/decision", yes | {"decision": "send_back", "note": "Ask me again. password=hunter2secret"})[1]["status"] == "sent_back"
         status, second = api.ask(f"{path}/package", {})
         assert status == 201 and second["version"] == 2 and second["decisions"][0]["decision"] == "send_back"
+        assert second["decisions"][0]["name"] == "Test Engineer" and second["decisions"][0]["at"]
         assert "hunter2secret" not in str(second)
         assert api.ask(f"{path}/decision", yes)[0] == 409
         assert api.ask(f"{path}/decision", yes | {"package_version": 2})[1]["status"] == "approved"
@@ -153,7 +157,7 @@ def test_no_fix_without_proof_or_for_a_failed_job(tmp_path, fault, words):
 
 
 def test_a_cause_that_is_no_sql_gets_no_patch(tmp_path):
-    load("wrong_timezone")
+    load("forgotten_cleanup")       # only a merge of stations is found, which is neither SQL nor a setting
     package = draft(investigate_and_check(tmp_path))
     assert package.status == "no_fix" and package.recommended is None and package.rollback == []
     assert "company's decision" in package.not_drafted[0]

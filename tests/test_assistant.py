@@ -355,6 +355,9 @@ def test_the_benchmark_grades_the_exact_causes(given, wanted):
     assert grade(given, {"incident": True, "causes": ["A", "B"], "finding": None}) == wanted
     assert grade({"said": "real_delay", "causes": []}, {"incident": True, "causes": [], "finding": "real delay"}) == "right"
     assert grade({"said": "nothing_wrong", "causes": []}, {"incident": False, "causes": [], "finding": None}) == "right"
+    nobody_knows = {"incident": True, "causes": [], "finding": None}        # nobody recorded why a service stopped
+    assert grade({"said": "cannot_tell", "causes": []}, nobody_knows) == "right"
+    assert grade({"said": "changes", "causes": ["A"]}, nobody_knows) == grade({"said": "real_delay", "causes": []}, nobody_knows) == "wrong"
 
 
 def test_the_benchmark_gives_the_llm_the_evidence_but_no_secret(merged, tmp_path):

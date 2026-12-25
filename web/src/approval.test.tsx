@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { decide } from "./decide";
-import { Approval } from "./pages/Approval";
+import { againText, aiText, Approval } from "./pages/Approval";
 import type { Fix, Package } from "./types";
 
 const ok = { passed: true, text: "fine", records: 0 };
@@ -14,7 +14,8 @@ const pack = (more: Partial<Package> = {}): Package => ({
   incident_id: "INC-0002", version: 3, status: "awaiting_approval", summary: "The number is wrong", causes: [], fixes: [fix("FIX-A", "pass"), fix("FIX-B", "reject")],
   recommended: "FIX-A", not_drafted: [], rollback: [], past_data: "Run it again", unknowns: [], recovery: null, decisions: [], ...more,
 });
-const html = (shown: Package | null, note = "") => renderToStaticMarkup(<Approval id="INC-0002" pack={shown} problem="" busy={false} note={note} setNote={() => {}} act={() => {}} />);
+const html = (shown: Package | null, note = "", name = "Test Engineer") => renderToStaticMarkup(
+  <Approval id="INC-0002" pack={shown} problem="" busy={false} note={note} setNote={() => {}} name={name} setName={() => {}} answer="" act={() => {}} />);
 afterEach(() => vi.unstubAllGlobals());
 
 it("shows why a fix was rejected, and which one is recommended", () => {
@@ -32,6 +33,20 @@ it("needs a note to reject or send back, but not to approve", () => {
   expect(html(pack(), "   ")).toMatch(/<button disabled="">Reject/);
 });
 
+it("needs a name for every decision, and says that it is not verified", () => {
+  for (const name of ["", "  "]) expect(html(pack(), "Not now", name)).not.toContain("<button>");
+  expect(html(pack())).toContain("does not verify it");
+  const decided = html(pack({ decisions: [{ decision: "send_back", name: "Asha", note: "Look again", at: "2027-01-12T10:20:30Z", package_version: 1 }] }));
+  expect(decided).toContain("send back by Asha, 2027-01-12 10:20 UTC");
+});
+
+it("lets a person send back an incident without a fix, and says when nothing new was tested", () => {
+  expect(html(pack({ status: "no_fix", recommended: null }), "See CHG-1")).toMatch(/<button>Send back/);
+  expect(html(pack({ status: "no_fix", recommended: null }))).not.toContain("Approve this patch");
+  expect(againText({ again: { started: false, why: "It points to nothing" } })).toContain("no new investigation started. It points to nothing");
+  expect(againText({ again: { started: true, round: 2 } })).toContain("Round 2");
+});
+
 it("offers 'I have applied this' only after an approval", () => {
   expect(html(pack())).not.toContain("I have applied this");
   expect(html(pack({ status: "approved" }))).toContain("I have applied this");
@@ -44,7 +59,15 @@ it("offers to draft when there is no package", () => expect(html(null)).toContai
 it("sends the exact version and patch that was shown", async () => {
   const fetched = vi.fn(async (_url: string, _options?: RequestInit) => new Response("{}"));
   vi.stubGlobal("fetch", fetched);
-  await decide("INC-0002", pack(), "approve", "");
+  await decide("INC-0002", pack(), "approve", "", "Test Engineer");
   expect(fetched.mock.calls[0][0]).toMatch(/\/incidents\/INC-0002\/decision$/);
-  expect(JSON.parse(fetched.mock.calls[0][1]!.body as string)).toEqual({ decision: "approve", package_version: 3, patch_sha256: "hash-FIX-A", note: null });
+  expect(JSON.parse(fetched.mock.calls[0][1]!.body as string)).toEqual({ decision: "approve", name: "Test Engineer", package_version: 3, patch_sha256: "hash-FIX-A", note: null });
+});
+
+it("shows who wrote each fix, and what the AI did", () => {
+  const shown = pack(), fixes = shown.fixes.map((f, n) => ({ ...f, drafted_by: (["ai", "person", "faultline"] as const)[n % 3], changed_lines: 2 }));
+  expect(html({ ...shown, fixes })).toMatch(/<td>AI<span[^>]*><br\/>2 changed lines/);
+  expect(aiText(shown)).toContain("turned off");
+  expect(aiText(pack({ ai: { status: "unavailable", reason: "it is busy", drafts: 0, asked_again: false } }))).toContain("no draft: it is busy");
+  expect(aiText(pack({ ai: { status: "ok", reason: null, drafts: 2, asked_again: true } }))).toMatch(/2 drafts.*went back to it once/);
 });

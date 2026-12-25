@@ -191,3 +191,6 @@ button:disabled { opacity: .55; cursor: default; }
 .who { font-weight: 400; font-size: .85em; background: var(--ground); border-radius: 4px; padding: .1rem .5rem; white-space: nowrap; }
 .rounds dl { display: grid; grid-template-columns: 9rem 1fr; gap: .2rem 1rem; margin: 0; } .rounds dt { color: var(--quiet, #55656f); } .rounds dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 40rem) { .rounds dl { grid-template-columns: 1fr; } }
+.late-run { margin: 0; padding: .7rem 1.2rem; background: var(--weak-soft); border-bottom: 3px solid var(--weak); }
+label input:not([type]) { display: block; width: 100%; max-width: 20rem; font: inherit; padding: .3rem; margin: .3rem 0; }
+summary { cursor: pointer; font-weight: 600; }

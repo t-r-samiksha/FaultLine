@@ -5,7 +5,7 @@ Copy this file, rename the class, and change every query. Each place marked CHAN
 What each function must return is written in base.py. The login comes from the environment (.env), never from this file.
 """
 import os
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Iterator
 
 from psycopg import sql
@@ -26,6 +26,7 @@ class StarterConnector(PostgresConnector):
     # CHANGE: one row for each step of the newest run. Anything that changes with a new run makes the watcher look again.
     newest_run_sql = "SELECT DISTINCT ON (step) step, run_no, version, status, started_at, finished_at FROM runs ORDER BY step, run_no DESC"
     ended = {"success", "failed", "skipped"}
+    run_every, run_grace = timedelta(days=1), timedelta(hours=1)     # CHANGE: when no run has started for longer, the page says so
     record_words = {"records": "orders", "good": "shipped the same day", "bad": "shipped later"}     # CHANGE
     priority_limit = 10             # this many bad priority records make an incident the most severe
     main_metric, metrics = "same_day_pct", ["same_day_pct"]                                          # CHANGE

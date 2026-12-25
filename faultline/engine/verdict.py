@@ -5,6 +5,8 @@ from faultline.formats import (ChangedDay, CheckOutcome, CheckResult, Claim, Det
                                Suspect, SuspectStatus, Verdict, VerdictType)
 
 MIN_CHECKS = 2
+# How to say what a job could not use.
+STOPPED_BY = {"outage": "{} was unavailable", "quota": "the limit for {} was used up", "denial": "access to {} was refused"}
 
 
 def decide_verdict(replay: ReplayOutcome, checks: list[CheckResult]) -> tuple[VerdictType, list[str]]:
@@ -86,6 +88,8 @@ def conclude(run: Investigation) -> None:
         tied = best_supported(run.replay, run.checks)
         missing.append(f"The checks point equally to {', '.join(tied)}" if len(tied) > 1
                        else f"No change is supported by {MIN_CHECKS} independent checks")
+        if stopped := what_stopped_it(run):
+            missing.append(f"No recorded change explains why {stopped}")
     run.verdict = Verdict(verdict=verdict, finding=finding, cause_ids=cause_ids, causal_chain=chain, missing=missing,
                           would_settle=what_would_settle(run) if verdict == VerdictType.INSUFFICIENT_EVIDENCE else [])
 
@@ -101,7 +105,7 @@ def about_older(run: Investigation, causes: list[Suspect]) -> tuple[list[Claim],
         chain.append(Claim(text=f"No cause was made close to {day}, so something that is not in the change log may also have changed",
                            evidence_ids=ids_of(slept)[:1] + run.replay.evidence_ids[:1] + [r.evidence_id for r in run.replay.runs[:1]]))
         missing.append(f"What else changed shortly before {day}. The change log does not say")
-    waiting = [s for s in run.suspects if s.suspect_id in run.replay.older_not_tested]
+    waiting = [s for s in run.suspects if s.suspect_id in run.replay.older_not_tested and s.feeds_metric is not False]
     if waiting:
         chain.append(Claim(text=f"{names(waiting)}: older, touches the same steps, and was not tested. It may play a part too",
                            evidence_ids=ids_of(waiting)))
@@ -167,7 +171,10 @@ def what_would_settle(run: Investigation) -> list[str]:
             what = suspect.would_settle or f"What {suspect.target} was before the change"
             old = f" ({suspect.before_ref})" if suspect.before_ref and suspect.suspect_id in replay.lost_old_version else ""
             needed.append(f"{suspect.suspect_id} {suspect.change_ref}: {what}{old}")
-    if not replay.ran:
+    if stopped := what_stopped_it(run):
+        error = run.detection.job_error
+        needed.append(f"What happened to {error.object} before {error.job} started, from its owner or its own log")
+    elif not replay.ran:
         needed.append("A finished pipeline run, so there is a number to compare with" if run.detection.actual is None
                       else "A replay that can run. " + "; ".join(replay.missing[:1]))
     elif not replay.reproduced_live:
@@ -181,6 +188,12 @@ def what_would_settle(run: Investigation) -> list[str]:
     if len(tied) > 1:
         needed.append(f"Evidence that separates {' and '.join(tied)}")
     return needed or ["A replay that finishes and confirms one set of changes both ways"]
+
+
+def what_stopped_it(run: Investigation) -> str | None:
+    """The thing outside the pipeline that a job could not use. A sandbox cannot repeat this, so replay never proves it."""
+    error = run.detection.job_error
+    return STOPPED_BY[error.kind].format(error.object) if error and error.object and error.kind in STOPPED_BY else None
 
 
 def count(changes: list[Suspect], one: str, many: str) -> str:
@@ -207,8 +220,12 @@ def what_happened(run: Investigation) -> list[Claim]:
     """The part of the story that is true whatever the cause is."""
     found, where = run.detection, run.location
     number = "has no number" if found.actual is None else f"was {found.actual}"
-    chain = [Claim(text=f"{found.metric} {number} on {found.day}; normal is {found.expected}. Jobs: {found.jobs}",
+    chain = [Claim(text=f"{found.metric} {number} on {found.day}; {f'normal is {found.expected}' if found.expected is not None else 'what is normal is not known'}. Jobs: {found.jobs}",
                    evidence_ids=found.evidence_ids)]
+    if stopped := what_stopped_it(run):
+        error = found.job_error
+        chain.append(Claim(text=f"The job {error.job} stopped because {stopped}" + (f" for {error.account}" if error.account else "")
+                                + f". Its log says: {error.text}", evidence_ids=found.evidence_ids[-1:]))
     for other in run.watched:
         if other.status == DetectionStatus.INCIDENT and other.actual is not None:
             chain.append(Claim(text=f"{other.metric} was also wrong: {other.actual}, normally {other.expected}",

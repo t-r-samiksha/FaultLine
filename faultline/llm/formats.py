@@ -85,6 +85,44 @@ class ReportText(Answer):
     suspicious_instructions: list[SuspiciousInstruction]
 
 
+class FixDraft(Answer):
+    """One SELECT for one step. Our code tests it like every other fix."""
+    title: str
+    sql: str
+
+
+class FixDrafts(Answer):
+    drafts: list[FixDraft]
+
+
+class ColumnPair(Answer):
+    ours: str
+    theirs: str
+
+
+class FileGuess(Answer):
+    """What a file may be. A person confirms it, and our code checks that the columns exist."""
+    file: str
+    role: str
+    columns: list[ColumnPair]
+
+
+class FileGuesses(Answer):
+    files: list[FileGuess]
+
+
+class LogChange(Answer):
+    """A change that a log describes. It counts only when our code finds the exact quote in the file."""
+    file: str
+    quote: str
+    layer: str
+    target: str
+
+
+class LogChanges(Answer):
+    changes: list[LogChange]
+
+
 # What the rest of FAULTLINE gets
 
 class Report(BaseModel):
@@ -129,6 +167,6 @@ class LLMResult(BaseModel):
     status: Literal["ok", "unavailable"]
     message: str                        # "ok" or "LLM unavailable"
     reason: str | None = None           # why it is unavailable
-    output: ExtractedChanges | NextCheck | Report | None = None
+    output: ExtractedChanges | NextCheck | Report | FixDrafts | FileGuesses | LogChanges | None = None
     instructions_found: list[FoundInstruction] = []
     calls: list[CallRecord] = []

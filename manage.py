@@ -3,10 +3,13 @@
 python manage.py setup                 create healthy data and run the pipeline
 python manage.py break station_merge   reset, then break it
 python manage.py status                show the dashboard number
+python manage.py missing_run           let the next evening pass without a pipeline run, so the page warns
 python manage.py apply fix.patch       deploy a patch that a person approved, and run the pipeline again
 """
 import argparse
+import secrets
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 import psycopg
@@ -39,6 +42,7 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("setup").add_argument("--if-empty", action="store_true", help="do nothing if there is data")
     commands.add_parser("status")
+    commands.add_parser("missing_run")
     commands.add_parser("apply").add_argument("patch", type=Path)
     breaker = commands.add_parser("break")
     breaker.add_argument("fault", choices=sorted(FAULTS))
@@ -63,12 +67,17 @@ def main() -> None:
             pipeline.run(conn)
         elif not ready:
             sys.exit("No data yet. Run: python manage.py setup")
+        elif args.command == "missing_run":
+            later = pipeline.now(conn) + timedelta(hours=26)
+            conn.execute("INSERT INTO change_log VALUES (%s, 'infra', 'backup job', 'Nightly backup finished', NULL, NULL, %s, %s)",
+                         (f"CHG-{secrets.randbelow(900) + 100}", later, later))
+            print("26 hours later, and no pipeline run has started. The page says so within a few seconds.")
         elif args.command == "apply":
             try:
                 step = apply_patch.apply_patch(conn, args.patch.read_bytes().decode("utf-8"))
             except ValueError as problem:
                 sys.exit(str(problem))
-            print(f"Deployed a new version of {step}. Running the pipeline...")
+            print(f"Applied to {step}. Running the pipeline...")
             pipeline.run(conn)
         show(conn)
 

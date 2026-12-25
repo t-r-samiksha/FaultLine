@@ -1,6 +1,6 @@
 """What the engine needs from any platform. A new platform means a new connector."""
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any, Iterator, Protocol
 
 
@@ -33,6 +33,7 @@ class LastRun:
     """The newest pipeline run. The key is different for every run, even when the platform reuses its run IDs."""
     key: str
     finished: bool
+    at: datetime | None = None      # when it started, for the warning about a missing run
 
 
 @dataclass
@@ -46,6 +47,15 @@ class Check:
 
 
 @dataclass
+class SettingFix:
+    """The earlier value of a setting, as a small file that a person can apply. A connector that has none gets no such fix."""
+    file: str                   # such as settings/stations/S01/timezone
+    now: str
+    earlier: str
+    since: str                  # from when the wrong value applies, and so also the correction
+
+
+@dataclass
 class Undo:
     """How the sandbox removes one change. The SQL is never saved in the evidence."""
     label: str
@@ -54,6 +64,7 @@ class Undo:
     version: int | None = None  # set for steps, so several edits are undone newest first
     params: tuple = ()
     changes_shape: bool = False     # undone first, because the other repairs expect the old shape
+    setting: SettingFix | None = None
 
 
 @dataclass
@@ -75,6 +86,13 @@ class Connector(Protocol):
 
     main_metric: str                # the one to check when a pipeline run ends
     metrics: list[str]              # every metric that can be investigated
+
+    run_every: timedelta | None     # how often the pipeline should run. None: no warning about a missing run
+    run_grace: timedelta            # how late a run may start before we warn
+
+    @classmethod
+    def time_now(cls, url: str | None = None) -> datetime:
+        """The platform's own time. A real platform uses the clock of this computer. A demo whose date stands still must not."""
 
     def last_run(self) -> LastRun | None:
         """The newest pipeline run, or None if there is none."""
@@ -150,6 +168,9 @@ class Connector(Protocol):
     def code_that_ran(self) -> dict[str, str]:
         """The SELECT each step used in its last run."""
 
+    def setting_now(self, file: str) -> str | None:
+        """Only with SettingFix: the value that is in force, for the check after a person applied the fix."""
+
     def uses_current_time(self, code: str) -> bool:
         """Would this code give another answer when it is run on another day?"""
 
@@ -162,6 +183,12 @@ class Connector(Protocol):
 
     def records_due(self, day: date) -> Fact:
         """Rows of {priority, records}: how many records the metric should cover that day."""
+
+    def why_no_replay(self) -> str | None:
+        """Why the sandbox has nothing to run, or None. Leave this out if the platform keeps its SQL."""
+
+    def not_given(self) -> tuple[list[str], list[str]]:
+        """What this source leaves open, and what would settle it. Leave this out if it can be asked anything."""
 
     def copy_table(self, table: str, days: list[date]) -> tuple[list[tuple[str, str]], Iterator[bytes]]:
         """Column names and types, and the rows of those days with record IDs replaced.

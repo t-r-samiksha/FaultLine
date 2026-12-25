@@ -3,13 +3,17 @@ import asyncio
 import sys
 import threading
 from dataclasses import dataclass, field
+from datetime import timedelta, timezone
 
+from faultline.again import put_back, start as start_again
 from faultline.api.store import Store, signal_key, status_of
-from faultline.connectors.base import PlatformBusy, PlatformUnavailable
+from faultline.connectors.base import LastRun, PlatformBusy, PlatformUnavailable
 from faultline.connectors import MiniFedexConnector
 from faultline.engine.evidence import EvidenceLog
+from faultline.formats import Investigation, SentBack
 from faultline.investigate import investigate
 from faultline.llm.client import LLMClient
+from faultline.security.masking import mask
 
 
 class Live:
@@ -84,6 +88,20 @@ class Job:
     metric: str
     log: EvidenceLog
     live: Live = field(default_factory=Live)
+    again: bool = False         # a person sent it back. If this round fails, the earlier report counts again
+
+
+def overdue(run: LastRun | None, every: timedelta | None, grace: timedelta, time_now) -> dict | None:
+    """What to say when the next run is late. None when it is not, or when the connector has no schedule."""
+    if run is None or run.at is None or every is None:
+        return None
+    last, now = run.at.astimezone(timezone.utc), time_now()
+    expected = last + every
+    if now is None or now <= expected + grace:
+        return None
+    return {"last_run": last.isoformat(), "expected": expected.isoformat(), "platform_time": now.isoformat(),
+            "text": f"No pipeline run has arrived. The last one started on {last:%d %b %Y at %H:%M} UTC, and the next was expected on "
+                    f"{expected:%d %b %Y at %H:%M} UTC. The newest number may be out of date"}
 
 
 def fail(job: Job, reason: str) -> None:
@@ -99,6 +117,8 @@ class Worker:
         self.jobs: list[Job] = []           # the first one is being investigated
         self.news, self.new_llm, self.connector = News(), new_llm, connector
         self.platform = "unknown"           # what the watcher saw last: ok, busy or down
+        self.missing_run: dict | None = None    # set while an expected pipeline run has not arrived
+        self.again_problem: dict[str, str] = {}     # why a round that a person asked for could not finish
         self.changed = threading.Condition()
         self.stopping = threading.Event()
         self.after_run = lambda: None       # called when a pipeline run has been looked at, to check approved fixes
@@ -139,6 +159,22 @@ class Worker:
         self.news.changed()
         return incident_id
 
+    def request_again(self, report: Investigation, asked: SentBack) -> None:
+        """Queue another round for an incident that a person sent back."""
+        with self.changed:
+            live = Live(self.news)
+            log = start_again(self.store.folder, report, asked, live.add)
+            self.jobs.append(Job(report.incident_id, report.run_key or "", report.detection.metric, log, live, again=True))
+            self.again_problem.pop(report.incident_id, None)
+            self.changed.notify_all()
+        self.news.changed()
+
+    def give_up(self, job: Job, reason: str) -> None:
+        if not job.again:
+            return fail(job, reason)
+        self.again_problem[job.incident_id] = mask(f"The new round could not finish, so the earlier result counts again. {reason}")
+        put_back(self.store.folder, job.log.run.model_dump(mode="json"))
+
     def has_failed(self, incident_id: str) -> bool:
         report = self.store.read(incident_id)
         return report is None or status_of(report) == "failed"
@@ -161,8 +197,8 @@ class Worker:
                     continue
             except Exception as error:      # one bad investigation must not stop the next
                 print(f"{job.incident_id} failed: {type(error).__name__}", file=sys.stderr)
-                if not self.store.has_ended(job.incident_id):       # investigate() saves its own failures
-                    fail(job, f"{type(error).__name__}: {error}")
+                if job.again or not self.store.has_ended(job.incident_id):      # investigate() saves its own failures
+                    self.give_up(job, f"{type(error).__name__}: {error}")
             with self.changed:
                 self.jobs.remove(job)
             job.live.finish()
@@ -182,8 +218,8 @@ class Worker:
         with connector:
             # The same snapshot answers this question and is then investigated, so nothing can change in between.
             newest = connector.last_run()
-            if newest is None or newest.key != job.run_key:
-                fail(job, "A newer pipeline run replaced this one before it could be investigated")
+            if newest is None or (job.run_key and newest.key != job.run_key):
+                self.give_up(job, "A newer pipeline run replaced this one before it could be investigated")
             else:
                 llm = self.new_llm()
                 # Someone waiting for the next verdict matters more than the wording of this report.
@@ -192,6 +228,16 @@ class Worker:
         return True
 
     # --- The watcher ---
+
+    def look_for_missing_run(self, run: LastRun | None) -> None:
+        """A pipeline that does not start writes no error, so nothing else would notice it."""
+        try:
+            found = overdue(run, self.connector.run_every, self.connector.run_grace, lambda: self.connector.time_now(self.platform_url))
+        except PlatformUnavailable:         # the run itself could be read, so this only means that we cannot tell
+            return
+        if (found and found["expected"]) != (self.missing_run and self.missing_run["expected"]):
+            self.news.changed()
+        self.missing_run = found
 
     def watch(self) -> None:
         """Look at the newest pipeline run every few seconds. The computer's own date is never used."""
@@ -204,6 +250,7 @@ class Worker:
                     if run.key not in self.store.state["runs"]:
                         self.request(run.key, self.connector.main_metric)
                 previous = run.key if run else None
+                self.look_for_missing_run(run)
             except PlatformBusy:
                 self.platform = "busy"
             except PlatformUnavailable:

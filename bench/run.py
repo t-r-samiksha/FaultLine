@@ -164,6 +164,8 @@ def grade(given: dict, truth: dict) -> str:
     """right, wrong or cannot tell. Naming one change too few or too many is wrong."""
     if "said" not in given:
         return "no answer"
+    if truth["incident"] and not truth["causes"] and not truth["finding"]:      # nobody recorded what happened, so this is the honest answer
+        return "right" if given["said"] == "cannot_tell" else "wrong"
     if given["said"] == "cannot_tell":
         return "cannot tell"
     wanted = "nothing_wrong" if not truth["incident"] else "changes" if truth["causes"] else truth["finding"].replace(" ", "_")

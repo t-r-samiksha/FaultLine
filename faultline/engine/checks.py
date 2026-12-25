@@ -5,7 +5,7 @@ from datetime import datetime, time, timedelta, timezone
 
 from faultline.engine.detect import same_weekdays
 from faultline.engine.suspects import CLOCK_MARGIN, DATA_LAYERS
-from faultline.formats import CheckOutcome, CheckResult, Detection, Layer, Suspect, SuspectStatus
+from faultline.formats import CheckOutcome, CheckResult, Detection, JobError, Layer, Suspect, SuspectStatus
 
 CLOSE = timedelta(hours=24)
 NOT_IN_SANDBOX = {"denial", "quota", "outage"}      # the sandbox has other permissions, limits and services
@@ -24,6 +24,8 @@ def read_jobs(connector, log, detection: Detection) -> dict[str, dict]:
               for job, row in jobs.items() if row["status"] == "failed"]
     detection.jobs = "; ".join(failed) or ("no job failed" if jobs else "no job has run")
     first = next(((job, row["error"]) for job, row in jobs.items() if row["status"] == "failed" and row["error"]), None)
+    if detection.actual is None and first:
+        detection.job_error = JobError(job=first[0], **first[1])
     if detection.actual is None and first and first[1]["kind"] not in NOT_IN_SANDBOX:
         detection.failed_step, detection.failed_error = first[0], first[1]["text"]
     if detection.actual is None:

@@ -20,6 +20,7 @@ from starlette.exceptions import HTTPException
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from faultline.again import CannotLookAgain, prepare as prepare_again
 from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown, usage_of
 from faultline.api.worker import Live, Worker
 from faultline.connect import Connection, check_connection
@@ -56,9 +57,16 @@ class Signal(BaseModel):
 class Choice(BaseModel):
     """What the engineer decides. The version and the hash say exactly which patch they have read."""
     decision: Literal["approve", "reject", "send_back"]
+    name: str = Field(min_length=1, max_length=100)     # who decides. Saved, and not verified
     package_version: int
     patch_sha256: str | None = Field(None, max_length=64)
     note: str | None = Field(None, max_length=2000)
+
+
+class Note(BaseModel):
+    """What an engineer knows about an incident. It only chooses which recorded changes are tested."""
+    note: str = Field(min_length=1, max_length=2000)
+    name: str = Field(min_length=1, max_length=100)
 
 
 def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str | None = None,
@@ -94,7 +102,7 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
         sandbox, queued = sandbox_state(sandbox_url), [job.incident_id for job in list(worker.jobs)]
         good = worker.platform == sandbox == "ok"
         return {"status": "ok" if good else "degraded", "platform": worker.platform, "platform_name": connector.name, "platform_access": "read_only",
-                "sandbox": sandbox, "watcher": "ok" if worker.threads[1].is_alive() else "down", "storage": "files",
+                "missing_run": worker.missing_run, "sandbox": sandbox, "watcher": "ok" if worker.threads[1].is_alive() else "down", "storage": "files",
                 "llm": llm_state(worker.new_llm(), store), "investigating": queued[0] if queued else None, "queued": max(len(queued) - 1, 0)}
 
     @api.get("/connection")
@@ -163,6 +171,8 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
         status = status_of({"trace": {"items": steps}})
         if live is None or status in FINAL:         # it has only ended when the file says so
             status = status_of(report)
+        if incident_id in worker.again_problem:
+            progress["again_problem"] = worker.again_problem[incident_id]
         return report | {"status": status, "created_at": store.created_at(report), "progress": progress, "fix": packages.status(incident_id)}
 
     @api.get("/incidents/{incident_id}/trace")
@@ -185,7 +195,7 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
         return StreamingResponse(stream(live, after, lambda: status_of(find(incident_id))),
                                  media_type="text/event-stream", headers={"Cache-Control": "no-store"})
 
-    worker.after_run = add_fixes(api, find, packages, lambda: connector(platform_url), sandbox_url)
+    worker.after_run = add_fixes(api, find, packages, lambda: connector(platform_url), sandbox_url, worker)
     app.include_router(api)
     if page and (page / "index.html").exists():
         add_page(app, page)
@@ -198,7 +208,7 @@ def from_our_page(content_type: str = Header("")) -> None:
         raise ApiError(415, "bad_request", "Send this as application/json")
 
 
-def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: str):
+def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: str, worker: Worker):
     """Level 2 (sections 14.14 to 14.19). These routes write only to FAULTLINE's own folder. None can apply a patch.
 
     Returns the check that the watcher makes after every pipeline run: has a person applied an approved patch?"""
@@ -218,19 +228,41 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
                 if report.platform != platform.name:
                     raise ApiError(409, "wrong_state", "This incident is about another platform")
                 return work(platform, report)
-        except CannotFix as problem:
+        except (CannotFix, CannotLookAgain) as problem:
             raise ApiError(409, "wrong_state", str(problem)) from None
         except (PlatformError, SandboxError):
             raise ApiError(503, "platform_unavailable", "The platform or the sandbox cannot be used right now. Try again") from None
+
+    def not_while_running(incident_id: str) -> None:
+        if worker.live(incident_id):
+            raise ApiError(409, "wrong_state", "This incident is being investigated right now. Wait for the result")
+
+    def investigate_again(incident_id: str, note: str, name: str) -> dict:
+        """Look for the changes the note points to, and queue a new round. Raises ApiError when there is nothing to test."""
+        not_while_running(incident_id)
+        asked = ask_platform(lambda platform, report: prepare_again(platform, report, note, name)[0], incident_id)
+        worker.request_again(Investigation.model_validate(find(incident_id)), asked)
+        return {"round": asked.round, "points_to": [change.model_dump() for change in asked.points_to]}
+
+    @api.post("/incidents/{incident_id}/again", status_code=202, dependencies=[Depends(from_our_page)])
+    def again(incident_id: str, asked: Note) -> dict:
+        """Send back an incident without a fix. With a fix, the decision "send back" does this."""
+        named(asked.name)
+        with one_at_a_time:
+            find(incident_id)
+            if packages.status(incident_id) not in (None, "no_fix", "sent_back", "rejected"):
+                raise ApiError(409, "wrong_state", "There is a fix for this incident. Send that back instead")
+            return {"incident_id": incident_id} | investigate_again(incident_id, asked.note, asked.name)
 
     @api.post("/incidents/{incident_id}/package", status_code=201, dependencies=[Depends(from_our_page)])
     def make_package(incident_id: str) -> Package:
         """Draft and test fixes. After "send back" this makes the next version."""
         with one_at_a_time:
+            not_while_running(incident_id)
             earlier = packages.read(incident_id)
             if earlier and earlier.status not in ("sent_back", "no_fix", "not_recovered"):
                 raise ApiError(409, "wrong_state", "There is a package already. Send it back to get a new one")
-            package = ask_platform(lambda platform, report: propose(platform, report, sandbox_url, earlier=earlier), incident_id)
+            package = ask_platform(lambda platform, report: propose(platform, report, sandbox_url, earlier=earlier, llm=worker.new_llm()), incident_id)
             packages.save(package)
             return package
 
@@ -258,16 +290,23 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
     def decide(incident_id: str, choice: Choice) -> dict:
         with one_at_a_time:
             package = package_of(incident_id)
-            if package.status != "awaiting_approval":
+            named(choice.name)
+            if package.status != "awaiting_approval" and (package.status, choice.decision) != ("no_fix", "send_back"):
                 raise ApiError(409, "wrong_state", f"This package is not waiting for a decision. It is: {package.status}")
-            if choice.package_version != package.version or choice.patch_sha256 != package.chosen().patch_sha256:
+            if choice.package_version != package.version or choice.patch_sha256 != (package.chosen() and package.chosen().patch_sha256):
                 raise ApiError(409, "stale_package", "The package has changed since you opened it. Read the new version first")
             if choice.decision != "approve" and not (choice.note or "").strip():
                 raise ApiError(422, "invalid_input", "Missing or wrong: note")
-            package.decisions.append(Decision(**choice.model_dump() | {"note": mask(choice.note)}, at=datetime.now(timezone.utc)))
+            package.decisions.append(Decision(**choice.model_dump() | {"note": mask(choice.note), "name": mask(choice.name.strip())}, at=datetime.now(timezone.utc)))
             package.status = {"approve": "approved", "reject": "rejected", "send_back": "sent_back"}[choice.decision]
             packages.save(package)
-        return {"incident_id": incident_id, "status": package.status, "next": {
+            again = None
+            if choice.decision == "send_back":
+                try:
+                    again = {"started": True} | investigate_again(incident_id, choice.note, choice.name)
+                except ApiError as problem:         # the decision is saved either way
+                    again = {"started": False, "why": problem.message}
+        return {"incident_id": incident_id, "status": package.status, "again": again, "next": {
             "approved": "Apply the patch yourself, then report it as applied", "rejected": "Nothing. The reason is saved",
             "sent_back": "Draft again to get a new version"}[package.status]}
 
@@ -322,6 +361,11 @@ def add_page(app: FastAPI, folder: Path) -> None:
         return FileResponse(folder / "index.html", headers=only_here)
     for path in ("/", "/live", "/connect", "/saved", "/incidents/{incident_id}", "/incidents/{incident_id}/approval", "/saved/incidents/{incident_id}"):
         app.get(path, include_in_schema=False)(show)
+
+
+def named(name: str) -> None:
+    if not name.strip():
+        raise ApiError(422, "invalid_input", "Missing or wrong: name")
 
 
 async def stream(live: Live, after: int, final_status):

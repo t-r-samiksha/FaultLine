@@ -50,6 +50,15 @@ class EvidenceLog:
         self.trace = Tracer(self.run.trace, on_step)
         self.save()
 
+    @classmethod
+    def again(cls, path: Path, run: Investigation, on_step=None) -> "EvidenceLog":
+        """A new investigation under the ID of an earlier one. The caller has kept the earlier report."""
+        log = cls.__new__(cls)
+        log.path, log.run = path, run
+        log.trace = Tracer(run.trace, on_step)
+        log.save()
+        return log
+
     def record(self, fact) -> str:
         """Mask and save one fact, then return its ID. Callers go on to use the masked result."""
         fact.request, fact.result = mask(fact.request), mask(fact.result)
