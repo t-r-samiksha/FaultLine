@@ -1,6 +1,5 @@
 """When may we say that no known change caused it? These reset the Mini FedEx data and need the sandbox."""
 import random
-from datetime import timedelta
 
 import pytest
 

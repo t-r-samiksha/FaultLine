@@ -2,7 +2,7 @@
 
 Read from the installed packages and lock files on 2026-12-25. Versions are the ones we tested with. **We found no conflict.** Three things to know are marked with "Note".
 
-The project itself has no licence file yet. That is the team's decision.
+Our own code, documents and video are under the MIT licence, in [LICENSE](LICENSE). The parts below keep their own licences.
 
 ## Used when FAULTLINE runs
 
@@ -36,7 +36,7 @@ These are not in this repository and FAULTLINE does not need them.
 | Part | Version | Licence |
 | --- | --- | --- |
 | Piper (speech, runs on this computer) | 1.9.2 | GPL-3.0-or-later. **Note:** we only ran it as a tool. No Piper code is in this project |
-| Voice `en_US-ljspeech-medium` | | Trained on the LJ Speech dataset, which is in the public domain |
+| Voice `en_US-ljspeech-medium` | | From the `piper-voices` collection, which is marked MIT. Its [model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD) says it was trained from scratch, only on the LJ Speech dataset, which is in the public domain |
 | ffmpeg | 9.1, full build | GPL-3.0. Only run as a tool |
 
 ## Language models and services

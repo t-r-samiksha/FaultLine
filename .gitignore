@@ -2,6 +2,8 @@
 __pycache__/
 .pytest_cache/
 .env
+.claude/
+CLAUDE.md
 injector/answers/*.json
 injector/answers/secret.md
 injector/secret_faults.py

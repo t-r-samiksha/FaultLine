@@ -1,7 +1,7 @@
 """What a person does with an approved patch. FAULTLINE has no login that could do this."""
 import re
 
-from mini_fedex import pipeline, settings
+from mini_fedex import pipeline
 
 
 def patched(before: str, patch: str) -> str:

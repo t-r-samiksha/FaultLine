@@ -197,6 +197,7 @@ npm --prefix web install && npm --prefix web run dev      (page, port 5173)
 | [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) | The whole design |
 | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | A five-minute live demo |
 | [USAGE.md](USAGE.md) | Models, prompts, tokens, cost and outside services |
+| [LICENSE](LICENSE) | Our code is under the MIT licence |
 | [LICENSES.md](LICENSES.md) | Every library and tool, with its licence |
 
 ## Team and credits

@@ -15,7 +15,7 @@ from faultline.llm.client import GroqModel, LLMClient, ModelError, Reply, Settin
 from faultline.llm.formats import ExtractedChanges
 from injector import faults
 from mini_fedex import settings
-from test_llm import CHANGE, KEY, LOG, FakeModel, assert_unavailable, changes, extract_changes
+from test_llm import CHANGE, KEY, LOG, assert_unavailable, changes, extract_changes
 from test_step2 import check_evidence
 from test_step3 import change, saved_copy
 from test_step4 import load

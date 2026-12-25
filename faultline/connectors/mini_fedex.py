@@ -8,7 +8,7 @@ from typing import Iterator
 from psycopg import sql
 
 from .base import Check, DomainCheck, Fact, NotAvailable, PlatformError, Undo
-from .postgres import PostgresConnector, describe_error, plain
+from .postgres import PostgresConnector, describe_error
 
 READER_URL = os.getenv("PLATFORM_DB_URL",
                        "postgresql://faultline_reader:reader@127.0.0.1:5434/platform")

@@ -8,7 +8,7 @@ import pytest
 
 from faultline.formats import Claim, Verdict
 from faultline.llm import client as client_module
-from faultline.llm.client import ClaudeModel, LLMClient, ModelError, Reply, Settings
+from faultline.llm.client import LLMClient, ModelError, Reply, Settings
 from faultline.llm.formats import AllowedCheck, ExtractedChanges, NextCheck, ReportText, SourceText
 from faultline.llm.safety import mask_text
 from faultline.llm.tasks import extract_changes, suggest_next_check, write_report
