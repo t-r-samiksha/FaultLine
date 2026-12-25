@@ -58,7 +58,7 @@ class Api:
 
     def open(self, path, body=None, base="/api/v1", method=None, **headers):
         data = None if body is None else json.dumps(body).encode()
-        headers = {name.replace("_", "-"): value for name, value in headers.items()} | {"Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json"} | {name.replace("_", "-"): value for name, value in headers.items()}
         return WEB.open(urllib.request.Request(f"http://127.0.0.1:{self.port}{base}{path}", data, headers, method=method), timeout=60)
 
     def ask(self, path, body=None, **options):

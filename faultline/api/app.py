@@ -183,6 +183,12 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
     return app
 
 
+def from_our_page(content_type: str = Header("")) -> None:
+    """A browser lets another website send a plain POST, but asks us first before it sends JSON, and we say no."""
+    if content_type.split(";")[0].strip().lower() != "application/json":
+        raise ApiError(415, "bad_request", "Send this as application/json")
+
+
 def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: str) -> None:
     """Level 2 (sections 14.14 to 14.19). These routes write only to FAULTLINE's own folder. None can apply a patch."""
     one_at_a_time = threading.Lock()        # for the sandbox, and so that two decisions never cross
@@ -206,7 +212,7 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
         except (PlatformError, SandboxError):
             raise ApiError(503, "platform_unavailable", "The platform or the sandbox cannot be used right now. Try again") from None
 
-    @api.post("/incidents/{incident_id}/package", status_code=201)
+    @api.post("/incidents/{incident_id}/package", status_code=201, dependencies=[Depends(from_our_page)])
     def make_package(incident_id: str) -> Package:
         """Draft and test fixes. After "send back" this makes the next version."""
         with one_at_a_time:
@@ -237,7 +243,7 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
             "X-Patch-SHA256": chosen.patch_sha256, "X-Content-Type-Options": "nosniff",
             "Content-Disposition": f'attachment; filename="{incident_id}.patch"'})
 
-    @api.post("/incidents/{incident_id}/decision")
+    @api.post("/incidents/{incident_id}/decision", dependencies=[Depends(from_our_page)])
     def decide(incident_id: str, choice: Choice) -> dict:
         with one_at_a_time:
             package = package_of(incident_id)
@@ -254,7 +260,7 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
             "approved": "Apply the patch yourself, then report it as applied", "rejected": "Nothing. The reason is saved",
             "sent_back": "Draft again to get a new version"}[package.status]}
 
-    @api.post("/incidents/{incident_id}/applied", status_code=202)
+    @api.post("/incidents/{incident_id}/applied", status_code=202, dependencies=[Depends(from_our_page)])
     def applied(incident_id: str) -> dict:
         """A person says that they applied the patch. This only starts a read-only check."""
         with one_at_a_time:

@@ -1,4 +1,6 @@
 """Level 2: drafting, testing, approving and checking a fix. These reset the Mini FedEx data and never use your runs/ folder."""
+import urllib.error
+
 import pytest
 
 from faultline.connectors.mini_fedex import MiniFedexConnector
@@ -84,6 +86,12 @@ def test_a_decision_is_tied_to_the_patch_that_was_read_and_only_a_person_applies
         assert api.ask(f"{path}/applied", {})[0] == 409                                    # not approved yet
         assert api.ask(f"{path}/verification")[0] == 409
         assert api.ask(f"{path}/package", {})[0] == 409                                    # there is one already
+        for route in ("package", "decision", "applied"):                                   # what another website could send
+            assert api.ask(f"{path}/{route}", yes, Content_Type="text/plain")[0] == 415
+            with pytest.raises(urllib.error.HTTPError) as refused:
+                api.open(f"{path}/{route}", method="OPTIONS", Origin="http://evil.example", Access_Control_Request_Method="POST",
+                         Access_Control_Request_Headers="content-type")
+            assert refused.value.code == 400
         for changed in ({"patch_sha256": "0" * 64}, {"package_version": 2}):
             status, answer = api.ask(f"{path}/decision", yes | changed)
             assert status == 409 and answer["error"]["code"] == "stale_package"
