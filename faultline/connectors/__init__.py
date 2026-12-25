@@ -1,5 +1,6 @@
 """The platforms FAULTLINE can read. A new one is added here."""
+from .dbt import DbtConnector
 from .demo_courier import DemoCourierConnector
 from .mini_fedex import MiniFedexConnector
 
-CONNECTORS = {connector.name: connector for connector in (MiniFedexConnector, DemoCourierConnector)}
+CONNECTORS = {connector.name: connector for connector in (MiniFedexConnector, DemoCourierConnector, DbtConnector)}

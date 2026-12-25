@@ -1,0 +1,11 @@
+version: 2
+sources:
+  - name: platform
+    schema: platform
+    tables:
+      - name: raw_scans
+      - name: shipments
+      - name: stations
+      - name: station_alias
+      - name: delivery_promise
+      - name: settings_history

@@ -1,0 +1,13 @@
+demo_parcel_network:
+  target: company
+  outputs:
+    company:
+      type: postgres
+      host: "{{ env_var('DBT_HOST', 'host.docker.internal') }}"
+      port: "{{ env_var('DBT_PORT', '5434') | int }}"
+      user: pipeline
+      password: pipeline
+      dbname: platform
+      schema: platform
+      role: pipeline_job        # the same limited account as the usual pipeline
+      threads: 1

@@ -1,6 +1,6 @@
 # Only for the extra connectors. The normal demo needs none of these.
 pymongo==4.15.4        # MongoDB
 PyMySQL==1.1.2         # MySQL
-cryptography           # the login of MySQL 8 needs it
-duckdb                 # DuckDB
-boto3                  # S3-compatible storage
+cryptography==51.0.1           # the login of MySQL 8 needs it
+duckdb==2.0.1                 # DuckDB
+boto3==1.45.8                  # S3-compatible storage

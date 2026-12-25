@@ -1,0 +1,9 @@
+# The four steps of the company's pipeline as a dbt project. python manage_dbt.py runs it.
+name: demo_parcel_network
+version: "1.0.0"
+profile: demo_parcel_network
+model-paths: [models]
+flags:
+  send_anonymous_usage_stats: false
+models:
+  +materialized: table
