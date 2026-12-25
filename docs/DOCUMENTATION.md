@@ -6,12 +6,11 @@
 | --- | --- |
 | Team | CodeX (Samiksha and Sanjith) |
 | Event | IITM FedEx SMART Center Hackathon: Self-Healing Platform |
-| Status | Level 1 is built. Level 2 (fixes, approval and recovery) is built in a smaller form: section 11.7 lists the differences |
-| Last updated | 25 December 2026 |
+| Last updated | 26 December 2026 |
 
 > The LLM suggests, our code proves, and a human decides.
 
-**What is built:** detect, locate, suspects, replay, evidence checks, verdict, impact, the LLM layer, the API, the live page, and the smaller Level 2 of section 11.7. **What is not:** the database tables of section 13, the roles of section 14.1, fixes drafted by the LLM, and the report page. Our measured results are in `docs/RESULTS.md`. Numbers marked "early test", and the station-merge numbers in section 5, come from small experiments before the build.
+This file describes what the code does today. [Section 22](#22-not-built) lists what is not built. Measured results are in [RESULTS.md](RESULTS.md).
 
 ---
 
@@ -29,7 +28,7 @@
 10. [The FAULTLINE engine](#10-the-faultline-engine)
 11. [Fixing, approval and verification](#11-fixing-approval-and-verification)
 12. [The LLM layer](#12-the-llm-layer)
-13. [Database design](#13-database-design)
+13. [Storage](#13-storage)
 14. [API documentation](#14-api-documentation)
 15. [Pages](#15-pages)
 16. [Security and safety](#16-security-and-safety)
@@ -38,11 +37,10 @@
 19. [Testing and evaluation](#19-testing-and-evaluation)
 20. [Coverage and limits](#20-coverage-and-limits)
 21. [Hackathon rules and deliverables](#21-hackathon-rules-and-deliverables)
-22. [Build plan](#22-build-plan)
-23. [Demo script](#23-demo-script)
-24. [Open questions](#24-open-questions)
-25. [Prior work and sources](#25-prior-work-and-sources)
-26. [Glossary](#26-glossary)
+22. [Not built](#22-not-built)
+23. [Demo](#23-demo)
+24. [Prior work and sources](#24-prior-work-and-sources)
+25. [Glossary](#25-glossary)
 
 ---
 
@@ -54,9 +52,11 @@ FAULTLINE is a read-only AI agent for data platforms. When a number suddenly loo
 2. finds where the data goes wrong
 3. lists everything that changed
 4. undoes those changes in a sandbox and re-runs the pipeline until it finds the cause
-5. drafts and tests a fix (Level 2)
-6. hands an engineer a package to approve (Level 2)
-7. checks that the applied fix worked (Level 2)
+5. drafts and tests fixes, when a person asks for them
+6. hands an engineer a package to approve
+7. checks that the applied fix worked
+
+An engineer who knows more can send an incident back with a note, and FAULTLINE investigates it again.
 
 **What makes it different**
 
@@ -99,28 +99,24 @@ A crashed job leaves an error message. A wrong number leaves nothing. An enginee
 
 ## 3. Scope
 
-### Level 1: detect and diagnose
+**Level 1: detect and diagnose**
 
 - Decide whether a signal is an incident or a false alarm
-- Set the failure domain and severity
-- Trace the affected records
-- List suspects, replay them and check evidence
+- Set the severity
+- Find the first wrong step and what the affected records share
+- List suspects, replay them and check other evidence
 - Give a verdict with a causal chain and evidence
+- Count what happened to the affected records
 - Save a reasoning trace
 
-### Level 2: recommend and approve
+**Level 2: recommend and approve**
 
-- Draft and test fixes
+- Draft and test fixes for a proven cause
 - Build the approval package in JSON and readable form
 - Approve, reject or send back
 - Check recovery after a human applies the fix
 
-### Not building
-
-- Automatic changes to any live system
-- Live GCP deployment, Kafka or Dataflow streaming
-- A chatbot
-- Route optimisation or delivery prediction
+**Outside the project:** automatic changes to any live system, a chatbot, route optimisation and delivery prediction.
 
 ---
 
@@ -130,62 +126,62 @@ A crashed job leaves an error message. A wrong number leaves nothing. An enginee
 
 ```mermaid
 flowchart TD
-    A["Alert arrives"] --> B{"1. Detect:<br/>is it abnormal?"}
-    B -- No --> B1["Log false alarm and stop"]
+    A["A pipeline run ends,<br/>or an alert arrives"] --> B{"1. Detect:<br/>is it abnormal?"}
+    B -- No --> B1["Close as a false alarm"]
     B -- Yes --> C["2. Locate:<br/>which step, which records"]
     C --> D["3. List suspects:<br/>everything that changed"]
     D --> E{"4. Can the suspects<br/>be replayed?"}
     E -- Yes --> F["Replay in the sandbox"]
     E -- No --> G["Evidence checks"]
     F -- "Cause confirmed" --> H["5. Verdict by fixed rules"]
-    F -- "No change explains it" --> G
-    G --> H
-    H --> I{"Fixable cause?"}
-    I -- No --> I1["Report only"]
-    I -- Yes --> J["6. Draft two or three fixes"]
-    J --> K{"7. Does a fix pass<br/>all sandbox tests?"}
-    K -- "No, under 3 tries" --> J
-    K -- "No, after 3 tries" --> I1
-    K -- Yes --> L["8. Build approval package"]
-    L --> M{"9. Engineer decides"}
-    M -- Reject --> M1["Save reason and close"]
-    M -- "Send back with note" --> D
-    M -- Approve --> N["10. Engineer applies the patch"]
-    N --> O["Engineer or schedule re-runs pipeline"]
-    O --> P{"11. Verify, read-only:<br/>is it fixed?"}
-    P -- Yes --> Q["Close and save the incident"]
-    P -- No --> R["Recommend rollback"]
-    R --> D
+    F -- "Not confirmed" --> G
+    G -- "Still open" --> N["Up to 3 further checks"]
+    G -- "Settled" --> H
+    N --> H
+    H --> I["6. Impact and report"]
+    I --> J{"Proven, and a<br/>person asks for a fix?"}
+    J -- No --> J1["The report stays"]
+    J -- Yes --> K["7. Draft fixes and run<br/>five tests on each"]
+    K --> L["8. Approval package"]
+    L --> M{"9. A person decides"}
+    M -- Reject --> M1["The reason is saved"]
+    M -- "Send back with a note" --> D
+    J1 -- "Send back with a note" --> D
+    M -- Approve --> O["10. A person applies the patch<br/>and the pipeline runs"]
+    O --> P{"11. Verify, read-only:<br/>is it right again?"}
+    P -- Yes --> Q["Resolved"]
+    P -- No --> R["Not recovered:<br/>take the patch back"]
 ```
 
 ### 4.2 Steps in detail
 
 | Step | Input | What happens | Output | Done by |
 | --- | --- | --- | --- | --- |
-| 1. Detect | Alert, metric history | Compare with the same weekday in recent weeks | Incident or false alarm, severity | Our code |
-| 2. Locate | Pipeline tables | Compare each step with the last good run | First bad step, affected records | Our code |
-| 3. List suspects | Git, config, schema, station, permission and batch history | Turn each change into one suspect; drop those that cannot reach the metric | Suspect list | Our code |
-| 4. Replay or check | Suspects, data snapshots | Re-run with changes undone, or check other evidence | Replay runs, evidence | Our code |
+| 1. Detect | Metric history | Compare with the same weekday in recent weeks | Incident or false alarm | Our code |
+| 2. Locate | Pipeline tables | Compare each step with past days | First bad step, affected records, severity | Our code |
+| 3. List suspects | Change log, SQL versions, settings history, source data | Turn each change into one suspect; drop those that cannot reach the number | Suspect list | Our code |
+| 4. Replay or check | Suspects, copies of the inputs | Re-run with changes undone, or check other evidence | Replay runs, evidence | Our code |
 | 5. Verdict | All evidence | Apply fixed rules | Verdict and causal chain | Our code |
-| 5b. Assistant | The open case, the team's notes, and later the finished report | Find changes nobody logged, choose the next check while the case is open, write the summary (section 12) | Leads, a choice and a summary. It never decides the verdict | LLM, checked by our code |
-| 6. Draft fixes | Proven or supported cause | Write two or three patches | Patches | LLM |
-| 7. Test fixes | Patches | Run five tests in the sandbox | Pass or reject, with reasons | Our code |
-| 8. Package | Everything above | Assemble proof, patch, risks and rollback | JSON and readable page | Our code, LLM wording |
-| 9. Decide | Package | Approve, reject or send back | Decision and note | **Human** |
+| 6. Impact and report | Replay runs, verdict | Count records, then explain the verdict in plain words | Counts, summary, and next steps when a job was stopped from outside | Our code. The LLM can write the summary |
+| 7. Fixes | Proven cause | Draft fixes and run five tests on each in the sandbox | Pass or reject, with reasons | Our code. The LLM can add drafts |
+| 8. Package | Everything above | Put together proof, patch, risks and rollback | JSON and Markdown | Our code |
+| 9. Decide | Package | Approve, reject or send back | Decision, name and note | **Human** |
 | 10. Apply | Approved patch | Apply it and re-run the pipeline | Changed platform | **Human** |
-| 11. Verify | New live results | Check the five tests on live data | Resolved or reopened | Our code, read-only |
+| 11. Verify | A new pipeline run | Compare the live result with the sandbox | Resolved or not recovered | Our code, read-only |
+
+While a case is open, the LLM can also read the team's notes and choose the next check (section 12). It never decides the verdict.
 
 ### 4.3 Sequence
 
 ```mermaid
 sequenceDiagram
-    participant P as Mini FedEx
+    participant P as Platform
     participant F as FAULTLINE
     participant S as Sandbox
     participant L as LLM
     participant E as Engineer
-    P->>F: Alert: on-time dropped
-    F->>P: Read metrics, history and logs (read-only)
+    F->>P: Has a pipeline run ended? (every 3 seconds, read-only)
+    F->>P: Read metrics, history and changes (read-only)
     F->>S: Re-run with changes undone
     S-->>F: Results of each run
     opt The case is still open, up to 3 rounds
@@ -197,18 +193,21 @@ sequenceDiagram
     F->>F: Apply verdict rules
     F->>L: The finished verdict and its facts
     L-->>F: A summary, checked by our code
-    Note over F,E: From here on: Level 2, when the engineer asks for it
-    F->>F: Draft patches
-    F->>S: Test each patch
+    Note over F,E: Level 2, when the engineer asks for it
+    F->>L: The SQL of the broken step and the proven cause
+    L-->>F: Up to two drafts
+    F->>S: Test every draft, also those of the fixed rules
     S-->>F: Pass or fail
     F->>E: Approval package
-    E-->>F: Approve
-    E->>P: Apply patch and re-run
-    F->>P: Read new results (read-only)
-    F->>E: Resolved, or reopened with new evidence
+    E-->>F: Approve, with a name
+    E->>P: Apply the patch and re-run
+    F->>P: Read the new results (read-only)
+    F->>E: Resolved, or not recovered
 ```
 
-### 4.4 Incident states
+### 4.4 States
+
+An investigation and its fix each have their own state.
 
 ```mermaid
 stateDiagram-v2
@@ -216,35 +215,63 @@ stateDiagram-v2
     detecting --> closed_false_alarm: normal
     detecting --> investigating: abnormal
     investigating --> verdict_ready
-    investigating --> failed: internal error
-    verdict_ready --> closed_report_only: nothing to fix
-    verdict_ready --> preparing_fix: fixable
-    preparing_fix --> closed_report_only: no fix passed
-    preparing_fix --> awaiting_approval: fix passed
-    awaiting_approval --> investigating: sent back
-    awaiting_approval --> closed_rejected: rejected
-    awaiting_approval --> approved: approved
-    approved --> verifying: engineer applied it
-    verifying --> resolved: all checks pass
-    verifying --> investigating: not fixed
-    resolved --> [*]
-    closed_false_alarm --> [*]
-    closed_report_only --> [*]
-    closed_rejected --> [*]
-    failed --> [*]
+    detecting --> failed: error
+    investigating --> failed: error
+    verdict_ready --> detecting: sent back with a note
 ```
 
-An incident that waits in the queue is `detecting`, with the step `queued`. A finished Level 1 investigation stops at `closed_false_alarm`, `closed_report_only`, `verdict_ready` or `failed`.
+An incident that waits in the queue is `detecting`, with the step `queued`. While the platform cannot be read, the step is `waiting_for_platform`. `closed_report_only` is given only to old reports that were saved without a trace and have no verdict.
 
-An incident can go round this loop at most three times. After that FAULTLINE hands everything it learned to the engineer and closes as `closed_report_only`.
+```mermaid
+stateDiagram-v2
+    [*] --> awaiting_approval: a fix passed
+    [*] --> no_fix: none passed
+    awaiting_approval --> approved
+    awaiting_approval --> rejected
+    awaiting_approval --> sent_back
+    no_fix --> sent_back
+    approved --> verifying: a person says it was applied
+    approved --> resolved: a new run used the patch
+    approved --> not_recovered
+    verifying --> resolved
+    verifying --> not_recovered
+```
+
+From `no_fix`, `sent_back` and `not_recovered` a person can draft again. That makes the next version of the package.
+
+### 4.5 Sending an incident back
+
+An engineer may know something that FAULTLINE did not test, such as a change from two months ago. The code is `faultline/again.py`. There are three ways to send an incident back:
+
+- the decision **Send back** on the approval page
+- **Send it back with a note** on the investigation page, when there is no fix waiting
+- `python -m faultline.again INC-0007 --note "The lookup in fct_on_time was removed about six weeks ago" --name "Asha"`
+
+What happens:
+
+1. Our code looks for the changes that the note points to in the platform's own records, up to 90 days back. It matches a change ID, the exact name of what was changed, or a name together with another shared word. No AI is needed.
+2. The whole investigation runs again under the same incident ID. The changes from the note are tested like all others, however old they are.
+3. The same fixed rules decide.
+
+**A note chooses what is tested. It is never evidence.** The report shows the note, the name, each change it pointed to with what the test showed, and the results before and now.
+
+| Rule | Detail |
+| --- | --- |
+| Limit | 3 rounds for one incident |
+| The note must lead somewhere | A note that points to no recorded change, or to more than 5, is refused and uses no round |
+| Same pipeline run | If the pipeline has run again since, the incident cannot be sent back. The new run has its own investigation |
+| The earlier result is kept | In `runs/earlier/`. If a round fails or the API stops halfway, the earlier report counts again |
+| Decision **Send back** | The decision is saved even when no new round can start. The answer says why |
+
+The name is typed by the person and is not verified. Note and name are masked before they are saved.
 
 ---
 
 ## 5. Worked example: the station merge
 
-The story and data are invented. We do not know FedEx's internal tables.
+The story and data are invented. We do not know FedEx's internal tables. The numbers are from the benchmark run in `bench/results-mini_fedex-seed-1.json` and from [RESULTS.md](RESULTS.md).
 
-**What happens:** on-time delivery falls from 96.7% to 87.2% overnight. Every system is green.
+**What happens:** on-time delivery for 12 January 2027 is 87.7%. Healthy data gives 96.4%, and the usual number for that weekday is 96.8%. No job failed.
 
 **What changed that day**
 
@@ -254,23 +281,23 @@ The story and data are invented. We do not know FedEx's internal tables.
 
 **Why it breaks:** `S70` no longer matches its promised time of 12:00, so the pipeline uses the default of 10:30. A parcel delivered at 11:15 is marked late although it was on time.
 
-**What replay shows** (early test, 10,000 synthetic shipments)
+**What replay shows**
 
 | On-time rate | Old SQL | New SQL |
 | --- | --- | --- |
-| Before the merge | 96.7% | 96.7% |
-| After the merge | 96.7% | **87.2%** |
+| Before the merge | 96.4% | 96.4% |
+| After the merge | 96.4% | **87.7%** |
 
-Replay picked those two changes out of eight suspects in 11 runs. Of 1,284 parcels marked late, 955 were not late.
+The verdict is PROVEN, with both changes as the cause. Of 2,000 parcels due, 173 were wrongly marked late and 73 really were late.
 
-**Look-alike incidents** (early test)
+**Look-alike incidents**
 
 | What happened | On-time rate | Clue in the scans | Finding |
 | --- | --- | --- | --- |
-| Storm at the Memphis hub | 85.8% | 1,122 of 1,422 late parcels also left the hub late | Real delay |
-| Scanner clock 90 minutes fast | 91.7% | 538 of 826 late scans are stamped after the server received them | Bad source data |
+| Storm at the Memphis hub | 82.6% | 297 of 297 late parcels also left the hub late | Real delay |
+| Scanner clock 90 minutes fast | 89.5% | 144 of 144 late parcels were stamped as delivered after the server received the scan | Bad source data |
 
-These three cases and a normal day each gave the right answer on 30 further random runs. The same person designed the faults and the checks, so this shows the idea works. It does not predict accuracy on hidden incidents.
+We wrote the faults and the checks ourselves. So this does not predict accuracy on hidden incidents.
 
 ---
 
@@ -280,123 +307,105 @@ These three cases and a normal day each gave the right answer on 30 further rand
 
 ```mermaid
 flowchart LR
-    subgraph P["Mini FedEx: the platform we break"]
-        GEN["Scan generator"] --> PDB[("Platform DB")]
+    subgraph P["Demo Parcel Network: the platform we break"]
+        GEN["Data generator"] --> PDB[("Platform DB")]
         PDB --> JOB["Pipeline runner"]
         JOB --> PDB
-        HIST["History: Git, config, change log, job logs"]
+        SITE["Company website"] --> PDB
     end
     INJ["Fault injector<br/>hidden from FAULTLINE"] --> P
     subgraph F["FAULTLINE: the investigator"]
-        CON["Connectors<br/>read-only"] --> CORE["Engine: detect, locate,<br/>suspects, replay, verdict"]
-        CORE --> FIX["Fix tester"]
-        FIX --> PKG["Package builder"]
+        CON["Connector<br/>read-only"] --> CORE["Engine: detect, locate,<br/>suspects, replay, verdict"]
+        CORE --> FIX["Fix tester and<br/>approval package"]
         CORE <--> SBX[("Sandbox DB")]
         FIX <--> SBX
-        CORE <--> MASK["Masking"]
-        MASK <--> LLM["LLM layer"]
-        CORE --> FDB[("FAULTLINE DB:<br/>evidence and trace")]
-        PKG --> FDB
-        FDB --> API["API"]
+        CORE <--> LLM["LLM layer,<br/>with masking"]
+        FIX <--> LLM
+        CORE --> FILES["runs/: reports<br/>and packages"]
+        FIX --> FILES
+        FILES --> API["API and watcher"]
     end
     P -- "read-only login" --> CON
-    API --> WEB["Web app"]
+    API --> WEB["Web page"]
     WEB --> ENG["Engineer"]
-    ENG -- "applies patch by hand" --> P
+    ENG -- "applies the patch" --> P
 ```
 
 ### 6.2 Components
 
 | Component | Job | Can write to |
 | --- | --- | --- |
-| Scan generator | Creates synthetic parcel scans | Platform DB |
-| Pipeline runner | Runs versioned SQL models on a schedule | Platform DB |
-| Fault injector | Breaks the platform and stores the true answer privately | Platform only |
-| Connectors | Read data, history and logs from one platform | Nothing |
-| Engine | Detects, locates, lists suspects, replays and gives the verdict | Sandbox DB, FAULTLINE DB |
-| Sandbox DB | Holds a masked copy and all replay runs | Itself |
+| Data generator | Creates synthetic parcels and scans | Platform DB |
+| Pipeline runner | Runs the versioned SQL models | Platform DB |
+| Company website | Books and tracks parcels, runs the pipeline, deploys a patch, and causes problems with buttons | Platform DB |
+| Fault injector | Breaks the platform and stores the true answer privately | Platform DB, `injector/answers/` |
+| Connector | Reads data, history and changes from one platform | Nothing |
+| Engine | Detects, locates, lists suspects, replays and gives the verdict | Sandbox DB, `runs/` |
+| Sandbox DB | Holds copies of the inputs, with record IDs replaced, and all replay runs | Itself |
 | Masking | Removes secrets and personal data | Nothing |
-| LLM layer | Reads messy text, drafts fixes and report wording | Nothing |
-| Fix tester | Runs the five tests on each patch | Sandbox DB |
-| Package builder | Produces the JSON and readable package | FAULTLINE DB |
-| API | Serves the web app and records decisions | FAULTLINE DB |
-| Web app | Shows investigations and collects the human decision | Through the API only |
+| LLM layer | Reads notes, chooses a check, drafts SQL and writes the summary | Nothing |
+| Fix tester | Runs the five tests on each draft and builds the package | Sandbox DB, `runs/packages/` |
+| API and watcher | Starts investigations, serves the page and records decisions | `runs/` |
+| Web page | Shows investigations and collects the human decision | Through the API only |
 
 ### 6.3 Design rules
 
-1. **Two separate systems.** FAULTLINE and Mini FedEx share no code, database or credentials.
-2. **The engine is generic.** Words such as "station" and "parcel" appear only in connectors, checks supplied by a connector, and demo data.
+1. **Two separate systems.** FAULTLINE and the platform share no code, database or write access.
+2. **The engine is generic.** Words such as "station" and "parcel" appear only in connectors and demo data.
 3. **A new platform means a new connector,** not a new engine.
 4. **The only route back to the platform is a person.**
 
 ### 6.4 Connector interface
 
-Every connector provides the same functions. A function that a platform cannot support returns "not available", and the engine records it as missing evidence.
+Every connector provides the same functions. The exact list, with what each one must return, is in `faultline/connectors/base.py`.
 
-```python
-from datetime import date, datetime
-from typing import Any, Protocol
-
-
-class Connector(Protocol):
-    name: str
-
-    def metric_history(self, metric: str, days: int) -> list[dict[str, Any]]: ...
-    def lineage(self) -> list[tuple[str, str]]: ...
-    def job_runs(self, since: datetime, until: datetime) -> Fact: ...
-    def last_run(self) -> LastRun | None: ...       # for the watcher: which pipeline run is the newest
-    def changes(self, since: datetime, until: datetime) -> list[dict[str, Any]]: ...
-    def logs(self, job: str, since: datetime, limit: int) -> list[str]: ...
-    def code_at(self, version: str) -> dict[str, str]: ...
-    def config_at(self, version: str) -> dict[str, Any]: ...
-    def snapshot(self, table: str, as_of: datetime) -> str: ...
-    def domain_checks(self, metric: str, days: list[date], field: str | None, value: str | None) -> tuple[Fact, list[DomainCheck]]: ...
-
-    # Used by Detect (section 10.1): the metric, and others that must stay normal with it
-    def watched_metrics(self, metric: str) -> list[str]: ...
-
-    # Used by the verdict (section 10.6): what each component can write to
-    def components(self) -> Fact: ...
-
-    # Used by Locate (section 10.2)
-    def metric_step(self, metric: str) -> str: ...
-    def step_checks(self, step: str, days: list[date]) -> list[tuple[Fact, list[Check]]]: ...
-    def affected_groups(self, metric: str, days: list[date]) -> Fact: ...
-    def priority_bad(self, metrics: list[str], day: date, field: str | None, value: str | None) -> Fact: ...    # for severity (10.1)
-
-    # Used by suspects and replay (sections 10.3 and 10.4)
-    def first_bad_at(self, metric: str, day: date, field: str | None, value: str | None) -> Fact: ...
-    def undo(self, change: dict, days: list[date]) -> tuple[Undo | None, str, Fact | None]: ...
-    def code_that_ran(self) -> dict[str, str]: ...
-    def uses_current_time(self, code: str) -> bool: ...
-    def metric_sql(self, metric: str) -> str: ...
-    def copy_table(self, table: str, days: list[date]) -> tuple[list, Iterator[bytes]]: ...
-
-    # Used by severity (section 10.1): this many bad priority records make an incident S1
-    priority_limit: int
-
-    # Used by impact (section 10.9)
-    record_words: dict[str, str]        # such as {"records": "parcels", "good": "on time", "bad": "late"}
-    def record_results_sql(self) -> str: ...
-    def records_due(self, day: date) -> Fact: ...
-```
-
-Each function that reads the platform returns a `Fact`: the source, the exact request and the result. This lets the evidence log save precisely what was asked. A `Check` is one number per day for one step, with the smallest change that matters. A check marked as a note, such as a new station code, never makes a step bad. `metric_history` gives an empty value for a day that is due but has no number. `job_runs` keeps only the error from each job log, not the whole log. A `DomainCheck` is a yes-or-no question about the bad records, with what a "yes" means. `logs`, `code_at`, `config_at` and `snapshot` above are not built, because nothing needs them. These are optional, and an engine that does not find one says that the check was not possible:
-
-| Function | Used for |
+| Part | Used for |
 | --- | --- |
-| `published_history(metric, days)` | Each day's number as first published and as it is now (section 10.1) |
-| `history_tables` | Published tables, which replay must not copy or rebuild |
-| `notes(since, until)` | The team's notes, for the LLM layer (section 12) |
-| `release()` | Ends the snapshot and its locks before the LLM is asked, so the pipeline can run |
+| `name`, `title`, `main_metric`, `metrics`, `record_words`, `priority_limit` | The platform's names and words, and the limit for severity (section 10.1) |
+| `metric_history`, `watched_metrics` | Detect (10.1) |
+| `metric_step`, `lineage`, `step_checks`, `affected_groups`, `priority_bad`, `first_bad_at` | Locate (10.2) and severity |
+| `changes`, `components`, `undo` | Suspects (10.3) |
+| `code_that_ran`, `uses_current_time`, `metric_sql`, `record_results_sql`, `copy_table` | Replay (10.4) |
+| `job_runs`, `domain_checks` | Evidence checks (10.5) |
+| `records_due` | Impact (10.9) |
+| `last_run`, `newest_run`, `holding` | The watcher and the queue (14.1) |
+| `run_every`, `run_grace`, `time_now` | The warning about a missing run (14.1) |
 
-The exact list is in `faultline/connectors/base.py`. `postgres.py` holds what connectors to PostgreSQL platforms share, and `docs/INTEGRATION.md` explains how to add a platform. `lineage` can include old versions of the SQL, because an old version may need a table the new one no longer uses. If a query cannot run, for example because a column was renamed, the answer is an empty "not available" fact and the investigation continues. `copy_table` refuses to copy a table when it cannot tell which column holds the tracking numbers.
+These are optional. An engine that does not find one says that the check was not possible, or leaves the part out:
+
+| Part | Used for |
+| --- | --- |
+| `published_history` | Each day's number as first published and as it is now (10.1) |
+| `history_tables` | Append-only tables. Writing to them makes no change suspicious |
+| `notes` | The team's notes, for the LLM layer (section 12) |
+| `release` | Ends the snapshot and its locks before the LLM is asked, so the pipeline can run |
+| `kept_versions` | The connection check |
+| `setting_now`, and a `SettingFix` in `undo` | Fixes of settings (section 11.4) |
+
+Most functions that read the platform return a `Fact`: the source, the exact request and the result. So the evidence log saves precisely what was asked. A `Check` is one number per day for one step, with the smallest change that matters. A check marked as a note, such as a new station code, never makes a step bad. A `DomainCheck` is a yes-or-no question about the bad records, with what a "yes" means.
+
+`metric_history` gives an empty value for a day that is due but has no number. `job_runs` keeps only the error from each job log, not the whole log. `lineage` can include old versions of the SQL, because an old version may need a table that the new one no longer uses. If a query cannot run, for example because a column was renamed, the answer is an empty "not available" fact and the investigation continues. `copy_table` refuses to copy a table when it cannot tell which column holds the record IDs.
+
+There are two connectors to databases, `mini_fedex` and `demo_courier`, one for files (section 6.5), and `starter.py` to copy. `postgres.py` holds what connectors to PostgreSQL platforms share. [INTEGRATION.md](INTEGRATION.md) explains how to add a platform.
+
+`python -m faultline.connect --platform mini_fedex` asks the platform and the sandbox real questions. It prints what is ready, missing or not possible, and the best verdict that is possible. It only reads.
+
+### 6.5 Incidents given as files
+
+Sometimes there is no system to connect to, only a folder or a ZIP with exports and logs. `python -m faultline.open_files <folder or ZIP>` reads it with a connector for files, `faultline/connectors/files.py`. The engine and the verdict rules are the same.
+
+1. Our code reads the files into memory. Unsafe paths and files that are too large are refused. Nothing is extracted or run at this point.
+2. A plan says what each file is. For the standard layout (`metric.csv`, `runs.csv`, `changes.csv`, `records.csv`, `steps.csv`, `settings.csv`, `notes.csv`, `sql/<step>/<version>.sql`, `tables/<table>.csv`, `logs/`, `incident.json`) our rules write the plan and the investigation starts.
+3. For other names, rules and the AI suggest a plan, and nothing is investigated yet. A person checks the plan and starts again with `--plan` and `--name`. The name is not verified.
+4. A change that is described only in a log counts only if our code finds the exact line with its own time.
+
+Replay needs the SQL of the steps, copies of the input tables, and `records` in `incident.json`, which says where the result of each record is. Without them there is no replay, so the verdict is never `PROVEN`. The report then lists what the files leave open and which file would settle it. Every fact names the file and the lines that it was read from.
+
+The page `/files` does the same: choose a ZIP or an example, check the suggestion, and start. A ZIP that is sent to the API stays in memory and is not saved. Such an incident cannot be sent back with a note, and gets no drafted fixes. `python -m mini_fedex.export_files my_incident.zip` lets the demo company hand over its own incident in this form.
 
 ---
 
 ## 7. Tech stack
-
-For now, FAULTLINE has no database of its own. Its storage is one JSON file per incident in `runs/`.
 
 | Layer | Choice | Why |
 | --- | --- | --- |
@@ -405,19 +414,18 @@ For now, FAULTLINE has no database of its own. Its storage is one JSON file per 
 | Backend | Python, FastAPI, Pydantic | One backend language; request checks and API docs are built in |
 | Database access | psycopg | Direct SQL, easy to review |
 | SQL reading, dependency graph, statistics | Python's standard library | The names after FROM and JOIN, a short walk upstream, and medians. No library is needed |
-| Agent loop | Our own state machine | Simple to explain, trace and test |
+| Agent loop | Our own code, in fixed steps | Simple to explain, trace and test |
 | LLM | `openai/gpt-oss-20b` on Groq's free plan, with a fixed answer format | Set in configuration and recorded with each call. Claude can be used instead, but we tested that only with simulated replies |
-| Web app | React, Vite, TypeScript | The team already knows React |
+| Web page | React, Vite, TypeScript | The team already knows React |
 | Charts | Recharts | The number by day |
 | Live updates | Server-Sent Events | One-way progress updates; simpler than WebSockets |
-| Tests | pytest | Unit tests and the incident benchmark |
+| Storage | JSON files in `runs/` | One investigation runs at a time, so files are enough |
+| Tests | pytest | Unit tests, and whole incidents on real databases |
 | Setup | Docker Compose | One command starts everything |
 
-Record exact versions in lock files, and list every library with its licence in `LICENSES.md`.
+`LICENSES.md` lists every library with its licence.
 
 **Left out on purpose:** Kafka, Kubernetes, Neo4j, a vector database, multi-agent frameworks and Prometheus. None is needed to prove the idea.
-
-**After the hackathon:** a read-only BigQuery connector. FedEx data roles ask for [BigQuery, Composer (Airflow) and Dataflow](https://careers.fedex.com/data-engineer-senior-i/job/P25-350984-1).
 
 ---
 
@@ -427,32 +435,41 @@ Record exact versions in lock files, and list every library with its licence in 
 FaultLine/
 ├── README.md, USAGE.md, LICENSES.md
 ├── Dockerfile, docker-compose.yml   # one command starts everything
-├── manage.py                   # set up, break and check Mini FedEx
+├── manage.py                   # set up, break, check and patch Mini FedEx
+├── manage_demo_courier.py      # the same for the second company
 ├── mini_fedex/                 # the platform: no FAULTLINE code here
 │   ├── generate.py, pipeline.py, publish.py, notes.py, settings.py
+│   ├── services.py             # two services that jobs call before they start
+│   ├── export_files.py         # hands over an incident as files
+│   ├── apply_patch.py          # what a person does with an approved patch
 │   ├── healthy.py              # the healthy start of the day, and the quick way back to it
 │   ├── models/                 # stg_scans.sql ... on_time_daily.sql
 │   └── db/
 ├── mini_fedex_site/            # the company's website, shown as Demo Parcel Network. Not part of FAULTLINE
 ├── injector/                   # not in FAULTLINE's container
-│   ├── faults.py
+│   ├── faults.py, demo_courier_faults.py
 │   └── answers/                # true causes, used only for scoring. Not in Git
 ├── demo_courier/               # a second invented company, on its own database
 ├── faultline/
 │   ├── investigate.py          # one investigation from start to end
+│   ├── again.py                # another round, after an engineer sent it back with a note
 │   ├── assistant.py            # reads notes and writes the report with the LLM
 │   ├── next_checks.py          # the rounds for an open case: the AI may choose the next check
+│   ├── fixes.py                # drafts and tests fixes, and checks the recovery
+│   ├── open_files.py           # opens an incident that was given as files
 │   ├── connect.py              # checks a connection, and says which verdicts are possible
 │   ├── formats.py, sandbox.py, env.py
 │   ├── api/                    # endpoints, saved reports, queue and watcher
 │   ├── connectors/             # base.py lists the functions; one file for each platform
-│   ├── engine/                 # detect, locate, suspects, replay, checks, verdict, impact, evidence, trace
-│   ├── llm/                    # client, prompts, answer formats, safety
+│   ├── engine/                 # detect, locate, suspects, replay, checks, verdict, impact, advice, evidence, trace
+│   ├── llm/                    # client, prompts, answer formats, tasks, fix_writer, file_reader, safety
 │   ├── security/masking.py
 │   └── db/sandbox.sql
+├── incident_files/             # examples of incidents given as files
 ├── web/                        # the page, its tests and screenshots
 ├── bench/                      # the benchmark and its saved results
-├── docs/                       # this file, RESULTS.md, DEMO_SCRIPT.md, traces/
+├── docs/                       # this file, RESULTS.md, INTEGRATION.md, DEMO_SCRIPT.md, traces/, packages/
+├── video/                      # the scripts that made the demo video
 ├── tests/
 └── runs/                       # one JSON report per incident. Not in Git
 ```
@@ -460,6 +477,8 @@ FaultLine/
 ---
 
 ## 9. The Mini FedEx platform
+
+`mini_fedex/` is only the folder name. On screen the company is **Demo Parcel Network**. All data is synthetic: 57 days with 2,000 parcels each. The date stands still at 12 January 2027, so every run gives the same result.
 
 ### 9.1 Data flow
 
@@ -479,145 +498,34 @@ flowchart LR
 
 ### 9.2 Tables
 
-```sql
-CREATE SCHEMA platform;
-SET search_path = platform;
+The full definitions are in `mini_fedex/db/init.sql` and `published.sql`, and in `pipeline.py`, `notes.py` and `services.py`.
 
-CREATE TABLE stations (
-    station_code text PRIMARY KEY,
-    kind         text NOT NULL CHECK (kind IN ('hub', 'station')),
-    timezone     text NOT NULL
-);
-
--- One old code per new code. Merged stations must share the same promise.
-CREATE TABLE station_alias (
-    new_code text PRIMARY KEY,
-    old_code text NOT NULL
-);
-
-CREATE TABLE delivery_promise (
-    station_code  text NOT NULL,
-    service       text NOT NULL,
-    promised_time time NOT NULL,
-    PRIMARY KEY (station_code, service)
-);
-
--- Every value a setting has had, and from when. A setting without history uses its current value.
-CREATE TABLE settings_history (
-    table_name text NOT NULL,           -- stations, delivery_promise
-    key        text NOT NULL,           -- S05, or S05/PRIORITY_OVERNIGHT
-    setting    text NOT NULL,           -- timezone, promised_time
-    value      text NOT NULL,
-    valid_from timestamptz NOT NULL,
-    PRIMARY KEY (table_name, key, setting, valid_from)
-);
-
--- The system inventory: what each component, such as the pipeline runner, can write to.
-CREATE TABLE components (
-    name      text PRIMARY KEY,
-    can_alter text[] NOT NULL
-);
-
-CREATE TABLE shipments (
-    tracking_no     text PRIMARY KEY,
-    service         text NOT NULL,
-    priority        text NOT NULL DEFAULT 'standard',
-    origin_hub      text NOT NULL,
-    dest_station    text NOT NULL,
-    promise_date    date NOT NULL
-);
-
-CREATE TABLE raw_scans (
-    scan_id      bigint PRIMARY KEY,
-    tracking_no  text NOT NULL,
-    station_code text NOT NULL,
-    event_type   text NOT NULL,          -- HUB_DEPARTED, OUT_FOR_DELIVERY, DELIVERED
-    event_at     timestamptz NOT NULL,   -- scanner clock
-    received_at  timestamptz NOT NULL,   -- server clock
-    batch_id     text NOT NULL
-);
-
-CREATE TABLE change_log (
-    change_id    text PRIMARY KEY,
-    layer        text NOT NULL,          -- code, config, schema, permission, infra, source, network
-    target       text NOT NULL,
-    summary      text NOT NULL,
-    before_ref   text,
-    after_ref    text,
-    effective_at timestamptz NOT NULL
-);
-
--- Every deployed version of every model, so FAULTLINE can read old and new code.
-CREATE TABLE deployed_models (
-    model       text NOT NULL,
-    version     int NOT NULL,
-    sql_text    text NOT NULL,
-    deployed_at timestamptz NOT NULL,
-    PRIMARY KEY (model, version)
-);
-
--- Messy notes that the team wrote. Free text, so never trusted.
-CREATE TABLE ops_notes (...);           -- mini_fedex/notes.py
-
--- What each successful run told the business. Rows can only be added.
-CREATE TABLE published_results (...);   -- the number of each day, for every run
-CREATE TABLE published_steps (...);     -- one measurement of each step
-CREATE TABLE published_groups (...);    -- late and missing parcels of each group. All three: mini_fedex/db/published.sql
-
-CREATE TABLE job_runs (
-    run_id       text PRIMARY KEY,
-    job          text NOT NULL,
-    code_version text NOT NULL,
-    status       text NOT NULL,
-    started_at   timestamptz NOT NULL,
-    finished_at  timestamptz,
-    rows_out     bigint,
-    log_text     text
-);
-```
+| Table | Holds |
+| --- | --- |
+| `shipments` | One row per parcel: service, priority, hub, station and promise date |
+| `raw_scans` | Every scan, with the scanner's clock, the server's clock and its batch |
+| `stations` | Hubs and stations, with their timezone |
+| `station_alias` | One old code for each new station code |
+| `delivery_promise` | The promised time for each station and service |
+| `settings_history` | Every value a setting has had, and from when |
+| `services` | Two services that jobs call: whether each is running, and its daily limit |
+| `components` | The system inventory: what each component can write to |
+| `deployed_models` | Every deployed version of every SQL model |
+| `change_log` | Who changed what, with a layer, a target, before, after, and from when it applies |
+| `job_runs` | Each job of each run: version, status, times and log |
+| `ops_notes` | Messy notes that the team wrote. Free text, so never trusted |
+| `published_results`, `published_steps`, `published_groups` | What each successful run told the business. Rows can only be added |
 
 ### 9.3 Pipeline models
 
-Each model is a single `SELECT`. The runner turns it into a table, so the same file can run in the live database or the sandbox.
+| Model | Does |
+| --- | --- |
+| `stg_scans` | Keeps the first copy of each scan |
+| `int_journey` | One row per parcel, with its three scans side by side and the local delivery time |
+| `fct_on_time` | Compares each delivery with its promise |
+| `on_time_daily` | The dashboard number |
 
-`stg_scans.sql`
-
-```sql
-SELECT DISTINCT ON (tracking_no, event_type)
-       tracking_no, station_code, event_type, event_at, received_at, batch_id
-FROM raw_scans
-ORDER BY tracking_no, event_type, received_at
-```
-
-`int_journey.sql`
-
-```sql
--- One row per parcel, with its three scans side by side.
-WITH parcel AS (
-    SELECT tracking_no,
-           max(station_code) FILTER (WHERE event_type = 'DELIVERED')        AS station_code,
-           max(event_at)     FILTER (WHERE event_type = 'HUB_DEPARTED')     AS hub_departed_at,
-           max(event_at)     FILTER (WHERE event_type = 'OUT_FOR_DELIVERY') AS out_for_delivery_at,
-           max(event_at)     FILTER (WHERE event_type = 'DELIVERED')        AS delivered_at,
-           max(received_at)  FILTER (WHERE event_type = 'DELIVERED')        AS delivered_received_at
-    FROM stg_scans
-    GROUP BY tracking_no
-)
-SELECT p.*, s.service, s.priority, s.promise_date,
-       p.delivered_at AT TIME ZONE st.timezone AS delivered_local
-FROM parcel p
-JOIN shipments s  ON s.tracking_no = p.tracking_no
-JOIN LATERAL (
-    -- the timezone that was valid when the parcel was delivered
-    SELECT COALESCE((SELECT h.value FROM settings_history h
-                     WHERE h.table_name = 'stations' AND h.key = t.station_code AND h.setting = 'timezone'
-                       AND h.valid_from <= p.delivered_at
-                     ORDER BY h.valid_from DESC LIMIT 1), t.timezone) AS timezone
-    FROM stations t WHERE t.station_code = p.station_code
-) st ON true
-```
-
-`fct_on_time.sql`, the good version
+Each model is a single `SELECT` in `mini_fedex/models/`. The runner turns it into a table, so the same file can run in the live database or the sandbox. This is the healthy `fct_on_time.sql`:
 
 ```sql
 -- Was each parcel delivered by its promised time? The default promise is 10:30.
@@ -642,51 +550,46 @@ LEFT JOIN LATERAL (
 
 The "clean-up" that helps cause the incident removes the `station_alias` join and matches on `j.station_code` directly.
 
-`on_time_daily.sql`
-
-```sql
-SELECT promise_date,
-       count(*)                                          AS parcels,
-       round(100.0 * avg(on_time::int), 1)               AS on_time_pct,
-       count(*) FILTER (WHERE NOT on_time)               AS late_parcels
-FROM fct_on_time
-GROUP BY promise_date
-```
-
-**Early check:** these four models ran on PostgreSQL 16 with 10,000 synthetic shipments. On-time was 96.7% with either change alone, 86.7% with both, and 96.7% again after the patch in section 14.16. The bad figure differs from the 87.2% in section 5 because the random data is different.
-
-**How jobs run:** each job uses `pipeline_job`, a limited account, so a revoked permission really stops it. A run is dated 23:00 UTC on its day, to match the synthetic data. If a job fails, its old table stays, later jobs are marked `skipped`, and the error goes into `log_text`.
+**How jobs run:** each job uses `pipeline_job`, a limited account, so a revoked permission really stops it. `stg_scans` first calls `scan_gateway`, and `fct_on_time` first calls `promise_api`. The table `services` stands in for these two services, and a job stops with the kind of error a real service would give. A run is dated 23:00 UTC on its day. If a job fails, its old table stays, later jobs are marked `skipped`, the error goes into `log_text`, and nothing is published.
 
 ### 9.4 Fault injector
 
-- Runs as a separate tool with its own login.
-- Stores the true answer in `injector/answers/`, which FAULTLINE cannot reach.
-- Randomises station names, times, amounts and the number of harmless changes.
-- Writes realistic entries to `change_log`, but leaves some faults unrecorded on purpose.
+- It is a separate tool, and FAULTLINE never imports it.
+- It stores the true answer in `injector/answers/`, which FAULTLINE's container does not have.
+- `--seed` changes the change IDs, their times and which station, hub, table or service is hit.
+- It writes realistic entries to `change_log`, but leaves some faults unrecorded on purpose.
 
-```bash
-python manage.py break station_merge --seed 17   # a chosen fault
-python manage.py break hub_storm                 # a real delay at one hub
-python manage.py break fast_clock                # one station's scanner clock is 90 minutes fast; not logged
-python manage.py break revoked_permission        # a job loses access to a table and fails
-python manage.py break wrong_timezone            # one station gets the wrong timezone from today
-python manage.py break renamed_column            # a source column is renamed, so a job fails
-python manage.py break resent_batch              # a batch is sent again with wrong times, and new SQL keeps the newest copy
-python manage.py break resend_only               # half of the fault above: harmless
-python manage.py break newest_only               # the other half: harmless
-python manage.py break new_scan_code             # one station sends a new code instead of DELIVERED; not logged
-python manage.py break earlier_promise           # new SQL lowers every day, including the past
-python manage.py break same_sum                  # new SQL that gives the same numbers: harmless
-python manage.py break sleeping_cleanup          # an SQL clean-up from 12 days ago becomes harmful when two stations merge
-python manage.py break sleeping_unlogged         # the same, but the merge is not in the change log
-python manage.py setup                           # back to a healthy platform
-```
+`python manage.py break <fault> --seed 17` resets the data, adds the fault and runs the pipeline. `break` publishes a healthy run first, so the first numbers are on record.
 
-`break` publishes a healthy run, adds the fault and runs the pipeline again, so the first numbers are on record.
+| Fault | What happens | Expected verdict |
+| --- | --- | --- |
+| `station_merge` | A station merge and a SQL clean-up | PROVEN |
+| `merge_only`, `cleanup_only` | Either half alone: harmless | None |
+| `sleeping_cleanup` | A SQL clean-up from 12 days ago becomes harmful when two stations merge | PROVEN |
+| `sleeping_unlogged` | The same, but the merge is not in the change log | PROVEN, for the old change |
+| `forgotten_cleanup` | The clean-up is 40 days old, and FAULTLINE looks back 30 days by itself | PROVEN with the merge only. Send it back with a note to get both |
+| `hub_storm` | A real delay at one hub | NOT_CAUSED_BY_KNOWN_CHANGE, real delay |
+| `fast_clock` | One station's scanner clock is 90 minutes fast; not logged | NOT_CAUSED_BY_KNOWN_CHANGE, bad source data |
+| `revoked_permission` | A job loses access to a table and fails | SUPPORTED |
+| `wrong_timezone` | One station gets the wrong timezone from today | PROVEN |
+| `renamed_column` | A source column is renamed, so a job fails | PROVEN |
+| `resent_batch` | A batch is sent again with wrong times, and new SQL keeps the newest copy | PROVEN |
+| `resend_only`, `newest_only` | Either half alone: harmless | None |
+| `new_scan_code` | One station sends a new code instead of DELIVERED; not logged | PROVEN |
+| `earlier_promise` | New SQL lowers every day, including the past | PROVEN |
+| `same_sum` | New SQL that gives the same numbers: harmless | None |
+| `gateway_down` | A service moves to a new server and does not answer, so a job fails | SUPPORTED |
+| `gateway_down_unlogged` | The same, but nobody logged the move | INSUFFICIENT_EVIDENCE |
+| `quota_cut` | The account may make fewer calls a day than it needs, so a job fails | SUPPORTED |
+| `quota_cut_unlogged` | The same, but nobody logged it | INSUFFICIENT_EVIDENCE |
 
 Bad source data has no change ID, so it is named after the data itself, such as `batch 20270112-S05`.
 
-The secret random fault command comes later.
+`python manage.py missing_run` lets 26 hours pass without a pipeline run, so the page warns (section 14.1).
+
+### 9.5 The company's website
+
+`python -m mini_fedex_site` (port 8010) is the company's own site and uses the company's own login. FAULTLINE does not know it. A visitor can book, scan and track parcels, see the on-time number, run the pipeline and deploy an approved patch. **Demo controls** makes the same real changes as the injector, one problem at a time, and **Surprise me** picks one and hides the answer. After each run the site compares its number with the usual one. If it is clearly lower, or a job failed, it sends FAULTLINE an alert.
 
 ---
 
@@ -721,7 +624,7 @@ The healthcare parcels are the late or missing ones in the group that Locate fou
 ### 10.2 Locate
 
 1. Walk upstream from the metric using the dependency graph.
-2. At each step, compare row counts, missing matches, duplicates, new values and value ranges with the last good run.
+2. At each step, compare each check with the same weekday of the past weeks: how many rows, averages, shares and new values.
 3. The first step that differs is where the problem starts showing.
 4. Compare affected and unaffected records to find what they share, such as one station code. For missing parcels, compare the counted and uncounted shipments.
 
@@ -731,15 +634,15 @@ A lower row count is not always a fault. Each check follows the rules of that st
 
 | Field | Meaning | Example |
 | --- | --- | --- |
-| `suspect_id` | Unique ID | `SUS-02` |
-| `summary` | One change, in plain words | Station alias lookup removed |
+| `suspect_id` | Unique ID | `SUS-07` |
+| `summary` | One change, in plain words | Simplified the on-time model |
 | `layer` | Code, config, schema, permission, infra, source or network | `code` |
-| `target` | What it changed | `fct_on_time.sql` |
-| `effective_at` | When it took effect | 2027-01-12 02:10 UTC |
-| `before_ref`, `after_ref` | The two versions | `v14`, `v15` |
-| `undo` | How the sandbox removes it | Use `v14` |
+| `target` | What it changed | `fct_on_time` |
+| `effective_at` | When it took effect | 2027-01-12 01:10 UTC |
+| `before_ref`, `after_ref` | The two versions | `v1`, `v2` |
+| `undo` | How the sandbox removes it | Run fct_on_time v1 instead of v2 |
 | `replayable` | Can it be undone in the sandbox? | `true` |
-| `evidence_ids` | Where we found it | `EV-0009` |
+| `evidence_ids` | Where we found it | `EV-0023` |
 
 **Which changes are dropped**
 
@@ -751,7 +654,7 @@ Dropped changes stay in the log with the reason.
 
 **Changes that were logged late.** People often write a change down hours after it began. The time in the log is then too late, and the rule above would drop the real cause. So our rule is: *if records from before the logged time already show the new value, the logged time is late and proves nothing.* Such a change is not dropped. Replay tests it like any other, so a harmless change that was logged late is cleared and not blamed. This works for changes to the scans' station codes and scan types, where the records can be asked. If no earlier record shows the new value, the change is dropped as before.
 
-**Changes that slept.** A change can be harmless when it is made and become harmful weeks later, when something else changes. So changes from 7 to 30 days ago are listed too, if they touch something that feeds the number. They are marked `older` and tested in a second step (section 10.4). An older change that cannot be undone is not blamed and not cleared. The report names it and says that it was not tested.
+**Changes that slept.** A change can be harmless when it is made and become harmful weeks later, when something else changes. So changes from 7 to 30 days ago are listed too, if they touch something that feeds the number. They are marked `older` and tested in a second step (section 10.4). An older change that cannot be undone is not blamed and not cleared. The report names it and says that it was not tested. Changes from 30 to 90 days ago are tested only when an engineer's note points to them (section 4.5).
 
 **A change that was not ruled out is never dropped.** If no cause is proven, a dropped change that was not tested and could alter the source data or the calculation (section 10.6) becomes open again. It keeps its reason, followed by "but it was not ruled out".
 
@@ -775,7 +678,7 @@ Dropped changes stay in the log with the reason.
 | Schema | Rename the column back, or restore its earlier type. A dropped column cannot be restored, because its data is gone |
 | Source | Leave out only the repeated copies, or map an unknown scan type back to the one it replaced, or an unknown station back to the shipment's own |
 | Network | Restore old station codes from the shipment's original destination; if that is missing, mark as not replayable |
-| Permission, infra | Not replayable unless the setting can be copied |
+| Permission, infra | Not replayable |
 
 **Method**
 
@@ -821,7 +724,7 @@ def smallest_failing_set(changes, is_bad):
 
 The result cannot be made smaller by removing any single change. It is not guaranteed to be the smallest possible set.
 
-**Built so far:** code, config, schema, source and network changes. Permission and infra changes are marked not replayable.
+Code, config, schema, source and network changes can be replayed. Permission and infra changes are marked not replayable.
 
 **An unknown scan type is never guessed.** It is mapped back only if every parcel that has it lacks exactly one normal scan type, and always the same one.
 
@@ -844,14 +747,14 @@ The result cannot be made smaller by removing any single change. It is not guara
 
 An older change that is part of the cause is reported as "harmless when it was made, and harmful since" the bad day. The number of the same weekday one week earlier was normal, and the change was already there. If *every* cause is older, something else must have woken it, so the report adds that something that is not in the change log may also have changed. If a limit stops the second search, no cause is named, because we then know that the first answer was incomplete.
 
-**How this could fail.** Changes older than 30 days are not tested. If an older version of a step's SQL is inside a newer version that is also being tested, undoing only the older one has no effect.
+**How this could fail.** Changes older than 30 days are not tested unless a note points to them. If an older version of a step's SQL is inside a newer version that is also being tested, undoing only the older one has no effect.
 
 **Keeping replay reliable**
 
-- Do not replay models that use the current time. A fixed "as of" time could replace this later.
+- Do not replay models that use the current time.
 - Give every run its own schema, so runs cannot affect each other.
 - Save results by change set, so no set is run twice.
-- Stop after 60 runs. In early tests, incidents needed 1 to 31.
+- Stop after 60 runs. The incidents of Demo Parcel Network in the benchmark needed 0 to 7.
 - `is_bad` uses the same rule as detection, fixed before the first run.
 
 ### 10.5 Evidence checks
@@ -867,7 +770,7 @@ Used when replay cannot run or finds nothing.
 | Journey: order | Was it delivered before it went out for delivery? | More than half of the late scans |
 | Journey: hub | Did late parcels also leave the hub late? | More than half of the late parcels |
 
-The journey checks come from the Mini FedEx connector, not the engine. They look at the late parcels in the group that Locate found, or at all late parcels if it found none. A future or out-of-order scan means "bad source data"; a late hub departure means "real delay". Bad source data wins if both appear, because a wrong clock cannot prove a delay.
+The journey checks come from the connector, not the engine. They look at the late parcels in the group that Locate found, or at all late parcels if it found none. A future or out-of-order scan means "bad source data"; a late hub departure means "real delay". Bad source data wins if both appear, because a wrong clock cannot prove a delay.
 
 Each check answers `supports`, `contradicts` or `unknown`:
 
@@ -925,15 +828,16 @@ Every fact the agent retrieves is saved before it is used. Each entry holds an I
 
 ### 10.8 Limits per investigation
 
-| Limit | Starting value |
+| Limit | Value |
 | --- | --- |
 | Replay runs | 60 |
-| Time for replay | 10 minutes |
+| Time for replay | 10 minutes. Waiting for the LLM is not counted |
+| Further checks for an open case | 3 |
 | LLM calls | 20, and 2 minutes of LLM time. Waiting for a free limit is counted apart, up to 150 seconds |
 | One database query | 30 seconds |
-| Drafted fixes | One for each changed SQL step, and at most 2 for each fixed value in it |
+| Rounds after an engineer sent it back | 3 |
 
-When a limit is reached, the verdict is `INSUFFICIENT_EVIDENCE` unless the proof was already complete.
+When replay reaches a limit, the verdict is `INSUFFICIENT_EVIDENCE` unless the proof was already complete.
 
 ### 10.9 Impact
 
@@ -951,7 +855,7 @@ Parcels that are on time in both runs, missing in both, or counted only in the b
 **Two or more causes.** Undoing all of them can be wrong, because one change may be intended. So the bad run is also compared with each run where only one change was undone. Replay already made these runs.
 
 - If every count is the same, there is one result, and the report says so.
-- If they differ, the report gives a range, such as "Between 180 and 200 parcels wrongly marked late, depending on which change was intended", and then each result with the change that was undone. It does not guess which is right.
+- If they differ, the report gives a range, with the words "depending on which change was intended", and then each result with the change that was undone. It does not guess which is right.
 - If replay has no run for a comparison, the report says so.
 - Separate causes each break the number alone. While one change is tested, the other separate causes stay undone.
 
@@ -961,106 +865,103 @@ Parcels that are on time in both runs, missing in both, or counted only in the b
 - **No proven cause:** impact is not available, because there is no run without the problem to compare with.
 - The groups cover only the day of the incident. For past days, the report says how many have another number than first published, and by how much. Only counts are saved, never tracking numbers.
 
+### 10.10 Next steps for a job that was stopped from outside
+
+A sandbox has other permissions, limits and services than the live platform. So when a job stopped because of a refused permission, a used-up limit or a service that does not answer, nothing can be replayed. **The verdict is then never PROVEN.**
+
+- `Detection.job_error` keeps what the first failed job said: the job, the kind of error, what it could not use, and the account.
+- If a recorded change names the same thing and the same account, the evidence checks can make it `SUPPORTED`.
+- If no recorded change explains it, the verdict is `INSUFFICIENT_EVIDENCE`. The report still names what stopped the job, and `would_settle` says whom to ask.
+- `next_steps` lists what a person can do, such as asking the owner of the service whether it is running. Each line starts with "Not tested". The code is `faultline/engine/advice.py`.
+
 ---
 
 ## 11. Fixing, approval and verification
 
-**Built in a smaller form.** Sections 11.1 to 11.6 are the design. Section 11.7 says what the code does and where it differs.
+The code is `faultline/fixes.py`, the endpoints are in `faultline/api/app.py`, and the page is `web/src/pages/Approval.tsx`. Nothing happens until a person clicks **Draft and test fixes** or runs `python -m faultline.fixes INC-0007`. Only a `PROVEN` cause gets a fix, because otherwise we would be guessing.
 
 ### 11.1 Five tests for a fix
 
 | Test | Question | Station-merge example |
 | --- | --- | --- |
-| Recovered | Is the number back to normal? | On-time returns to about 96.7% |
-| Repaired | Are the broken records right? | The 955 parcels are no longer marked late |
-| Honest | Do real problems still show? | The other 329 late parcels are still marked late |
-| Contained | Did anything else change? | Other stations give the same results as before |
-| Reversible | Does undoing the fix bring back the old behaviour? | The number returns to 87.2% |
+| Recovered | Are the number and the other watched numbers back to normal? | On-time returns to 96.4% |
+| Repaired | Are the broken records right? | The 173 parcels are no longer marked late |
+| Honest | Do real problems still show? | The 73 parcels that really were late are still marked late |
+| Contained | Did anything else change? | No other parcel and no past day in the sandbox changes |
+| Reversible | Does undoing the fix bring back the old behaviour? | The number returns to 87.7% |
 
-The comparison point is the last good version run on the same data. Any record that changes unexpectedly is listed. The tests are set before the first attempt and are never loosened.
+The comparison is the same data with every cause undone. All five tests must pass. They are the same for every fix, whoever wrote it, and are never loosened.
 
-### 11.2 Why a better number is not enough
+**A better number is not enough.** In the station merge, 12:00 as the default promise gives a better number than the right fix. It also hides parcels that really were late, so it fails Honest and Contained and is rejected.
 
-Early test on a separate set of 9,000 synthetic shipments:
+### 11.2 Where the drafts come from
 
-| Fix | On-time rate | Wrongly marked late | Truly late but hidden | Result |
-| --- | --- | --- | --- | --- |
-| None | 88.3% | 788 | 0 | Broken |
-| A. Restore the code lookup | 97.1% | 0 | 0 | Pass |
-| B. Add `S70` to the promise table | 97.1% | 0 | 0 | Pass |
-| C. Change the default promise to 12:00 | 97.4% | 0 | **31** | Reject |
+| `drafted_by` | Draft |
+| --- | --- |
+| `faultline` | For each cause that is a change of SQL: put the earlier SQL back |
+| `faultline` | For each cause that is a setting: put the earlier value back (11.4) |
+| `faultline` | For each fixed value in the changed step or the first wrong step, such as `COALESCE(x, TIME '10:30')`: up to 2 other values that the column already has. This is what a hurried person would do, and it can give a better number for the wrong reason |
+| `ai` | Up to 2 drafts of SQL (11.3) |
+| `person` | An engineer's own SQL: `python -m faultline.fixes INC-0007 --try fct_on_time=my_fix.sql` |
 
-Fix C has the best score and is the wrong fix. It hides 31 parcels that really were late.
+None of them uses knowledge of a known incident. A cause that is neither SQL nor a setting, such as the station merge itself, gets no patch. The package says that taking it back is the company's decision.
 
-### 11.3 What a patch may contain
+**The recommendation:** of the fixes that pass, the one with the fewest changed lines. That is the easiest to read. In a tie, fixed rules come before a person, and a person before the AI.
 
-- Changes to files in `mini_fedex/models/` or `mini_fedex/config/`, or a reviewed data script for a reference table
-- No changes to credentials, permissions, scripts or the injector
-- SQL models must still be a single `SELECT`; SQLGlot checks this before anything runs
+### 11.3 Drafts by the AI
 
-### 11.4 Approval package
+The code is `faultline/llm/fix_writer.py`. The AI gets the SQL of one step, its earlier SQL, the proven cause and the names of the input columns. It sees no records. All text is masked first.
 
-1. Root cause, causal chain and verdict
-2. Evidence, each item with its ID
-3. The patch, its risks and expected impact
-4. Sandbox results for every fix tried, including rejected ones
-5. Rollback steps
-6. A step to reprocess past data, because the fix only corrects new runs
-7. What is still unknown
+- It may give up to 2 drafts. Each must be one `SELECT`. Our code refuses anything else before it is run.
+- Every draft goes through the same five tests.
+- Drafts that fail go back once, each with the reason. There is no third try.
+- The package warns that the AI wrote it, and lists fixed values in quotes that were not in the SQL before.
+- A patch that holds something that looks secret is not saved.
 
-### 11.5 The engineer's decision
+With the LLM off or unavailable, the other drafts are the same. `ai` in the package says what happened.
+
+### 11.4 Fixes of settings
+
+A wrong setting, such as a timezone, is corrected with a patch too. The patch is about a small file with the name `settings/<table>/<key>/<setting>`, such as `settings/stations/S05/timezone`:
+
+```diff
+--- a/settings/stations/S05/timezone
++++ b/settings/stations/S05/timezone
+@@ -1,2 +1,2 @@
+-America/New_York
++America/Chicago
+ valid from 2027-01-12T05:00:00+00:00
+```
+
+This needs a connector that knows the earlier value. The company's own tool checks the present value before it changes anything. The correction counts from the moment on which the wrong value began, and the history keeps the wrong value too.
+
+### 11.5 The package and the decision
+
+The package holds the cause with its evidence, every fix with its tests, also the rejected ones, the patch with its SHA-256, risks, how to take it back, which past days to run again, and what is still unknown.
 
 | Decision | What happens |
 | --- | --- |
-| Approve | The approval is tied to that exact patch. The engineer applies it by hand. |
-| Reject | The reason is saved and the incident closes. |
-| Send back | The note becomes new evidence and the agent investigates again. |
+| Approve | The approval is tied to that package version and that exact patch |
+| Reject | The reason is saved |
+| Send back | The note is saved and starts another investigation, if it points to a recorded change (section 4.5). After that, a person can draft again |
 
-If the package changes after the engineer opened it, the approval is refused and they must review the new version.
+Reject and send back need a note. Every decision needs a name. **The name is typed and not verified.** If the package has changed since the engineer opened it, the decision is refused.
 
 ### 11.6 Applying and verifying
 
-1. The engineer runs `scripts/apply_patch.sh` with their own login, or applies the patch in Git.
-2. The engineer or the normal schedule re-runs the pipeline. FAULTLINE cannot trigger it, because that would write to live tables.
-3. After an approval, FAULTLINE looks at every new pipeline run by itself. The engineer can also click **I have applied this**.
-4. FAULTLINE waits for a finished run that started after that time, then reads the results.
-5. It checks the first four tests again and compares live with the sandbox. They must match within 0.5 percentage points.
-6. If everything passes, the incident is resolved. If not, FAULTLINE recommends a rollback and investigates again. Any new fix needs a new approval.
+1. A person downloads the patch and applies it: `python manage.py apply INC-0007.patch`, or **Deploy approved patch** on the company's website. Both belong to the company, use its login and run the pipeline again. Both take patches of SQL and of settings. A patch that does not fit what runs now changes nothing.
+2. FAULTLINE looks at every new pipeline run by itself. The engineer can also click **I have applied this**, which starts the same read-only check.
+3. It waits for a new run that used exactly the approved SQL or setting. Times are not compared, because the demo's date stands still.
+4. It then checks recovered, repaired, honest and contained again, and that live and sandbox differ by at most 0.5 percentage points.
+5. If everything passes, the state is `resolved`. If not, it is `not_recovered`, and FAULTLINE says to take the patch back and investigate again.
 
-Failed fixes stay in the evidence log, so the same fix is not suggested twice.
+### 11.7 Limits
 
-### 11.7 What was built
-
-The code is `faultline/fixes.py`, the endpoints are in `faultline/api/app.py`, and the page is `web/src/pages/Approval.tsx`. Nothing happens until a person clicks **Draft and test fixes** or runs `python -m faultline.fixes INC-0007`.
-
-**Where the drafts come from.** No LLM and no knowledge of an incident:
-
-1. For each cause that is a change of SQL: put the earlier SQL back.
-2. For each fixed value in that step, such as `COALESCE(x, TIME '10:30')`: try the values that the column already has. This is what a hurried person would do, and it often gives a better number for the wrong reason.
-3. An engineer's own SQL: `--try fct_on_time=my_fix.sql`. It must pass the same tests.
-
-**Result for the station merge**
-
-| Fix | On-time | Really late but hidden | Result |
-| --- | --- | --- | --- |
-| Put back the SQL from before the clean-up | 96.4% | 0 | Recommended |
-| Use 12:00 as the default promise | **96.7%** | **6** | Rejected, although the number is better |
-
-**Differences from the design**
-
-| Design | Built |
-| --- | --- |
-| The LLM drafts fixes | Fixed rules draft them, or an engineer writes them |
-| "Contained" checks other stations | It checks every other parcel, the other watched numbers and the past days in the sandbox |
-| SQLGlot checks that a patch is one `SELECT` | The sandbox accepts only one query for each step. No new library |
-| Config changes and data scripts can be patched | Only SQL. For other causes the package says that taking the change back is the company's decision |
-| Fixes for failed jobs | Not built |
-| A sent-back note becomes evidence for a new investigation | The note is saved, and the fixes are drafted and tested again as the next version |
-| Roles | None. Decisions need a JSON request, so another website cannot send one |
-| FAULTLINE waits for a run that started after the reported time | It waits for a new run that used exactly the approved SQL. The demo's clock is in 2027, so times cannot be compared |
-| `scripts/apply_patch.sh` | `python manage.py apply INC-0007.patch`, or **Deploy approved patch** on the demo company's own website. Both belong to the company and use its login |
-
-**How it could fail.** The comparison is the same data without the causes. If the earlier SQL was also wrong in some way, putting it back passes the tests and brings that old error back.
+- The comparison is the same data without the causes. If the earlier SQL was also wrong in some way, putting it back passes the tests and brings that old error back.
+- The sandbox holds copies of the days that the check needs, not the whole history.
+- A failed job gets no fix. The report names the change to look at.
+- A fix corrects only the days that are built again.
+- Anyone who can use this computer can approve. An approval changes only FAULTLINE's own file, never the platform.
 
 ---
 
@@ -1068,10 +969,12 @@ The code is `faultline/fixes.py`, the endpoints are in `faultline/api/app.py`, a
 
 ### 12.1 When it works
 
-**The AI can choose what to check next. It never decides the verdict.** It works at two moments:
+**The AI can choose what to check next. It never decides the verdict.** It works at four moments:
 
 1. **While a case is still open**, before the verdict. It reads the team's notes and chooses the next check from our fixed list.
 2. **After the verdict.** It explains the result in plain words. If the case was never open, it also reads the notes only now.
+3. **When a person asks for fixes.** It drafts SQL for the broken step (section 11.3).
+4. **When an incident is given as files.** It suggests what an unknown file is and finds changes in messy logs (section 6.5).
 
 Our own code runs each check, and the fixed rules of section 10.6 look at the result. What the model says is never evidence, and a PROVEN result is never put to it. Before the first call, the connector ends its snapshot, so the pipeline can run while the model thinks.
 
@@ -1081,9 +984,11 @@ Our own code runs each check, and the fixed rules of section 10.6 look at the re
 | Read the team's notes for changes nobody logged | Confirms or refuses each one | Yes |
 | Choose a further check for an unresolved case | Runs it | Picks from a fixed list |
 | Write the summary | Checks every number and evidence ID, and writes the verdict sentence | Yes |
-| Draft and test fixes (Level 2) | Yes | No. An engineer can add their own SQL |
+| Draft fixes | Yes | Up to 2 drafts of SQL |
+| Test fixes and recommend one | Yes | No |
+| Find what an engineer's note points to | Yes | No |
 
-With the LLM off, a fixed order makes the further checks. Only the leads from notes and the model's wording are lost, and the summary comes from a fixed template.
+With the LLM off, a fixed order makes the further checks. Only the leads from notes, the model's wording and its drafts are lost, and the summary comes from a fixed template.
 
 **The rounds for an open case** (`faultline/next_checks.py`)
 
@@ -1110,6 +1015,9 @@ A case is open when the fixed rules would say INSUFFICIENT_EVIDENCE. Then there 
 | `extract_changes` | Masked notes | Possible changes, each with an exact quote | Looks for the same change in the platform's own records. Only a match becomes a suspect, marked "from a note". The others are shown as unconfirmed leads |
 | `suggest_next_check` | The open case | The ID of one check | Runs that check, at most three times and only for an open case. A result is evidence; the suggestion is not. The fixed rules then decide |
 | `write_report` | The verdict and facts, already decided | Sentences with evidence IDs | Refuses unknown IDs and numbers that are not in the facts |
+| `write_fix` | The SQL of one step, now and earlier, the proven cause and column names | Up to two drafts, each with a title and SQL | Refuses anything but one `SELECT`, then runs the five tests |
+| `guess_files` | Names, columns and first rows of files that our rules did not recognise | What each file is | Checks that the columns exist. A person confirms the whole plan |
+| `changes_in_logs` | Log lines that our rules did not understand | Changes, each with an exact quote | Must find the exact line, with its own time and the named target. Otherwise it is not used |
 
 ### 12.3 Controls
 
@@ -1117,177 +1025,25 @@ A case is open when the fixed rules would say INSUFFICIENT_EVIDENCE. Then there 
 - Our own scan reports text that looks like an instruction, whether or not the model does.
 - An answer in a wrong format, or with an unknown evidence ID, is rejected. We ask once more, then continue without the LLM.
 - The model has no tools, no shell and no database login. It returns only text in a fixed format.
-- Each call is saved in the trace: provider, model, prompt version, settings, outcome, tokens and time.
-- Limits: 20 calls and 2 minutes for one investigation. For Groq's free plan each request stays under 12,000 characters with a reply of at most 2,000 tokens.
+- Each call is recorded: provider, model, prompt version, settings, outcome, tokens and time. Calls of an investigation are in its trace, and calls for fixes are in the package.
+- Limits: 20 calls and 2 minutes for one investigation, and the same again for one round of drafting. For Groq's free plan each request stays under 12,000 characters with a reply of at most 2,000 tokens.
 
 The prompts are in `faultline/llm/prompts.py`. Tests run every fault with a helpful, a broken and a hostile fake model, and the verdict, causes and impact are the same as without one.
 
 ---
 
-## 13. Database design
+## 13. Storage
 
-**Not built yet.** For now the storage is the folder `runs/`:
+FAULTLINE has no database of its own. It stores files in the folder `runs/`:
 
 | File | Holds |
 | --- | --- |
 | `INC-0001.json`, `INC-0002.json`, ... | One whole report each: detection, suspects, replays, evidence, verdict, impact and trace |
+| `packages/INC-0001.json` | The fixes for that incident: drafts, tests, decisions of all versions, and the recovery |
+| `earlier/INC-0001-0.json` | The report as it was before the incident was sent back. The last number is the round, and 0 is the first result |
 | `api_state.json` | Which pipeline run and which alert belong to which incident. Alert IDs are saved only as a hash |
 
-One investigation runs at a time, so files are enough. **The tables below are a design for later and do not exist.**
-
-### 13.1 Relationships
-
-```mermaid
-erDiagram
-    INCIDENTS ||--o{ SUSPECTS : has
-    INCIDENTS ||--o{ EVIDENCE : has
-    INCIDENTS ||--o{ REPLAY_RUNS : has
-    INCIDENTS ||--o{ VERDICTS : has
-    INCIDENTS ||--o{ FIXES : has
-    INCIDENTS ||--o{ PACKAGES : has
-    INCIDENTS ||--o{ VERIFICATIONS : has
-    INCIDENTS ||--o{ TRACE_STEPS : has
-    PACKAGES ||--o{ DECISIONS : receives
-    FIXES ||--o{ PACKAGES : included_in
-```
-
-### 13.2 FAULTLINE tables
-
-```sql
-CREATE SCHEMA faultline;
-SET search_path = faultline;
-
-CREATE TABLE incidents (
-    incident_id  text PRIMARY KEY,
-    metric       text NOT NULL,
-    status       text NOT NULL CHECK (status IN (
-        'detecting', 'investigating', 'verdict_ready', 'preparing_fix',
-        'awaiting_approval', 'approved', 'verifying', 'resolved',
-        'closed_false_alarm', 'closed_report_only', 'closed_rejected', 'failed')),
-    severity     text CHECK (severity IN ('S1', 'S2', 'S3')),
-    domain       text,
-    expected     numeric,
-    actual       numeric,
-    first_bad_at timestamptz,
-    cycle        int NOT NULL DEFAULT 1 CHECK (cycle BETWEEN 1 AND 3),
-    created_at   timestamptz NOT NULL DEFAULT now(),
-    closed_at    timestamptz
-);
-
-CREATE TABLE evidence (
-    evidence_id   text PRIMARY KEY,
-    incident_id   text NOT NULL REFERENCES incidents,
-    source        text NOT NULL,
-    request       text NOT NULL,
-    result_masked jsonb NOT NULL,
-    result_sha256 text NOT NULL,
-    retrieved_at  timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE TABLE suspects (
-    suspect_id   text NOT NULL,
-    incident_id  text NOT NULL REFERENCES incidents,
-    summary      text NOT NULL,
-    layer        text NOT NULL,
-    target       text NOT NULL,
-    effective_at timestamptz,
-    before_ref   text,
-    after_ref    text,
-    undo         jsonb,
-    replayable   boolean NOT NULL,
-    status       text NOT NULL CHECK (status IN ('open', 'dropped', 'cleared', 'cause')),
-    reason       text,
-    evidence_ids text[] NOT NULL DEFAULT '{}',
-    PRIMARY KEY (incident_id, suspect_id)
-);
-
-CREATE TABLE replay_runs (
-    run_id       text NOT NULL,
-    incident_id  text NOT NULL REFERENCES incidents,
-    purpose      text NOT NULL,
-    changes_on   text[] NOT NULL,
-    metric_value numeric,
-    is_bad       boolean,
-    duration_ms  int,
-    evidence_id  text REFERENCES evidence,
-    PRIMARY KEY (incident_id, run_id)
-);
-
-CREATE TABLE verdicts (
-    incident_id  text NOT NULL REFERENCES incidents,
-    cycle        int NOT NULL,
-    verdict      text NOT NULL CHECK (verdict IN (
-        'PROVEN', 'SUPPORTED', 'NOT_CAUSED_BY_KNOWN_CHANGE', 'INSUFFICIENT_EVIDENCE')),
-    cause_ids    text[] NOT NULL DEFAULT '{}',
-    causal_chain jsonb NOT NULL,
-    missing      jsonb NOT NULL DEFAULT '[]',
-    evidence_ids text[] NOT NULL,
-    created_at   timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (incident_id, cycle)
-);
-
-CREATE TABLE fixes (
-    fix_id       text NOT NULL,
-    incident_id  text NOT NULL REFERENCES incidents,
-    cycle        int NOT NULL,
-    attempt      int NOT NULL CHECK (attempt BETWEEN 1 AND 3),
-    title        text NOT NULL,
-    patch        text NOT NULL,
-    patch_sha256 text NOT NULL,
-    risks        jsonb NOT NULL DEFAULT '[]',
-    tests        jsonb NOT NULL DEFAULT '{}',
-    result       text NOT NULL CHECK (result IN ('untested', 'pass', 'reject')),
-    PRIMARY KEY (incident_id, fix_id)
-);
-
-CREATE TABLE packages (
-    incident_id  text NOT NULL REFERENCES incidents,
-    version      int NOT NULL,
-    fix_id       text NOT NULL,
-    patch_sha256 text NOT NULL,
-    body         jsonb NOT NULL,
-    created_at   timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (incident_id, version),
-    FOREIGN KEY (incident_id, fix_id) REFERENCES fixes (incident_id, fix_id)
-);
-
-CREATE TABLE decisions (
-    decision_id     bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    incident_id     text NOT NULL,
-    package_version int NOT NULL,
-    patch_sha256    text NOT NULL,
-    decision        text NOT NULL CHECK (decision IN ('approve', 'reject', 'send_back')),
-    note            text,
-    decided_by      text NOT NULL,
-    decided_at      timestamptz NOT NULL DEFAULT now(),
-    FOREIGN KEY (incident_id, package_version) REFERENCES packages (incident_id, version),
-    CHECK (decision = 'approve' OR length(note) > 0)
-);
-
-CREATE TABLE verifications (
-    incident_id text NOT NULL REFERENCES incidents,
-    cycle       int NOT NULL,
-    applied_at  timestamptz NOT NULL,
-    live_run_id text,
-    checks      jsonb NOT NULL DEFAULT '{}',
-    passed      boolean,
-    checked_at  timestamptz,
-    PRIMARY KEY (incident_id, cycle)
-);
-
-CREATE TABLE trace_steps (
-    step_id     bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    incident_id text NOT NULL REFERENCES incidents,
-    kind        text NOT NULL CHECK (kind IN ('state', 'tool_call', 'llm_call', 'rule')),
-    name        text NOT NULL,
-    detail      jsonb NOT NULL DEFAULT '{}',
-    saved_as    text[] NOT NULL DEFAULT '{}',   -- evidence this step saved
-    tokens_in   int NOT NULL DEFAULT 0,
-    tokens_out  int NOT NULL DEFAULT 0,
-    duration_ms int,
-    created_at  timestamptz NOT NULL DEFAULT now()
-);
-```
+One investigation runs at a time, so files are enough. The formats are the Pydantic classes in `faultline/formats.py` and `faultline/fixes.py`. The folder is not in Git.
 
 ---
 
@@ -1301,19 +1057,10 @@ CREATE TABLE trace_steps (
 | Format | JSON, UTF-8 |
 | Times | UTC, ISO 8601 |
 | Login | Only `POST /signals` needs one: `Authorization: Bearer <MONITOR_TOKEN>`. If the token is not set, every alert is refused |
+| Other `POST` requests | Must be sent as `application/json`, so another website cannot send one from a visitor's browser |
 | Interactive docs | `http://localhost:8000/docs`, generated by FastAPI |
 
-**Roles**
-
-For now, anyone on this computer can read, and `monitor` is the only login. The roles `viewer` and `engineer` are a design. **So anyone who can use this computer can approve a fix.** An approval changes only FAULTLINE's own file, never the platform.
-
-| Role | Can do |
-| --- | --- |
-| `viewer` | Read everything |
-| `engineer` | Read, start an investigation, decide, and report that a fix was applied |
-| `monitor` | Send alerts only |
-
-No endpoint can apply a patch, run the live pipeline or change the platform.
+There are no user accounts or roles. **So anyone who can use this computer can read everything and approve a fix.** No endpoint can apply a patch, run the live pipeline or change the platform.
 
 **The watcher.** The API checks the platform's job runs every 3 seconds through the read-only login. When a pipeline run finishes or fails, it starts one investigation.
 
@@ -1328,35 +1075,33 @@ No endpoint can apply a patch, run the live pipeline or change the platform.
 
 One investigation runs at a time and the rest wait in a queue. During an investigation the API holds a read lock on the platform's tables, so a reset waits until it has finished. If a newer run replaces one that is still waiting, the old incident becomes `failed` with that reason.
 
+**A missing pipeline run.** A pipeline that never starts writes no error, so nothing else would notice it. A connector can say how often a run should start (`run_every`), how late it may be (`run_grace`) and what time it is on the platform (`time_now`). If the next run has not started by then, `missing_run` in `GET /health` holds a warning, and every live page shows it. It ends when a run arrives. It is a warning only: no incident is opened and nothing is saved. A connector without a schedule gives no warning.
+
+For Demo Parcel Network a run is due every day, with one hour of grace. Its date stands still, so its time is that of the newest thing that was written down, not of this computer's clock. Try it with `python manage.py missing_run`.
+
 ### 14.2 Endpoint list
 
-**Built:** `/health`, `/connection`, `/usage`, `/signals`, `/events`, `/incidents`, `/incidents/{id}`, `/incidents/{id}/events`, `/incidents/{id}/trace`, and for Level 2 `/fixes`, `/package`, `/package/patch`, `/decision`, `/applied` and `/verification` below `/incidents/{id}`. The full report from `/incidents/{id}` already holds the location, suspects, replays, evidence and verdict, so those separate endpoints do not exist. `POST /incidents/{id}/package` is new: it drafts and tests the fixes, because this happens only when a person asks.
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/health` | Is the service up, and is a pipeline run missing? |
+| GET | `/connection` | Check the platform and the sandbox now, and say which verdicts are possible |
+| GET | `/usage` | Token and tool-call totals |
+| POST | `/signals` | Send an alert and ask for an investigation. Needs the token |
+| GET | `/events` | Live stream: the list of incidents has changed |
+| GET | `/incidents` | List incidents |
+| GET | `/incidents/{id}` | The full report of one incident, with progress |
+| GET | `/incidents/{id}/events` | Live progress stream |
+| GET | `/incidents/{id}/trace` | Reasoning trace, JSON or Markdown |
+| POST | `/incidents/{id}/again` | Send an incident without a fix back with a note |
+| POST | `/incidents/{id}/package` | Draft and test fixes |
+| GET | `/incidents/{id}/fixes` | Fixes and test results |
+| GET | `/incidents/{id}/package` | Approval package, JSON or Markdown |
+| GET | `/incidents/{id}/package/patch` | Patch file |
+| POST | `/incidents/{id}/decision` | Approve, reject or send back |
+| POST | `/incidents/{id}/applied` | Report that the patch was applied |
+| GET | `/incidents/{id}/verification` | Recovery check |
 
-| Method | Path | Purpose | Role | Level |
-| --- | --- | --- | --- | --- |
-| GET | `/health` | Is the service up? | None | 1 |
-| GET | `/connection` | Check the platform and the sandbox now, and say which verdicts are possible | None | 1 |
-| POST | `/signals` | Send an alert and start an investigation | monitor, engineer | 1 |
-| GET | `/events` | Live stream: an incident is new or has changed | viewer | 1 |
-| GET | `/incidents` | List incidents | viewer | 1 |
-| GET | `/incidents/{id}` | One incident, with progress | viewer | 1 |
-| GET | `/incidents/{id}/events` | Live progress stream | viewer | 1 |
-| GET | `/incidents/{id}/location` | Bad step and affected records | viewer | 1 |
-| GET | `/incidents/{id}/suspects` | Suspects and their status | viewer | 1 |
-| GET | `/incidents/{id}/replays` | Replay runs | viewer | 1 |
-| GET | `/incidents/{id}/evidence` | Evidence log | viewer | 1 |
-| GET | `/incidents/{id}/verdict` | Verdict and causal chain | viewer | 1 |
-| GET | `/incidents/{id}/trace` | Reasoning trace | viewer | 1 |
-| POST | `/incidents/{id}/package` | Draft and test fixes | engineer | 2 |
-| GET | `/incidents/{id}/fixes` | Fixes and test results | viewer | 2 |
-| GET | `/incidents/{id}/package` | Approval package, JSON or Markdown | viewer | 2 |
-| GET | `/incidents/{id}/package/patch` | Patch file | viewer | 2 |
-| POST | `/incidents/{id}/decision` | Approve, reject or send back | engineer | 2 |
-| POST | `/incidents/{id}/applied` | Report that the patch was applied | engineer | 2 |
-| GET | `/incidents/{id}/verification` | Recovery check | viewer | 2 |
-| GET | `/usage` | Token and tool-call totals | viewer | 1 |
-
-Values in the examples below show the format. The station-merge numbers come from the early tests.
+Examples show the format. They are shortened, and hashes are cut off with `...`.
 
 ### 14.3 `GET /health`
 
@@ -1364,14 +1109,24 @@ Values in the examples below show the format. The station-merge numbers come fro
 
 ```json
 {
-  "status": "ok", "platform": "ok", "platform_name": "mini_fedex", "platform_access": "read_only", "sandbox": "ok", "watcher": "ok",
-  "storage": "files", "llm": "off", "investigating": "INC-0007", "queued": 0
+  "status": "ok", "platform": "ok", "platform_name": "mini_fedex", "platform_access": "read_only",
+  "missing_run": null, "sandbox": "ok", "watcher": "ok", "storage": "files", "llm": "off",
+  "investigating": "INC-0007", "queued": 0
 }
 ```
 
 The answer is always 200. `platform` is what the watcher saw last: `ok`, `busy`, `down`, or `unknown` before its first look. `status` is `degraded` when the platform or the sandbox is not `ok`.
 
 `llm` is `on`, `off` or `unavailable` (a wrong setting, or no answer last time). Investigations run in every case.
+
+When a pipeline run is missing, `missing_run` holds:
+
+```json
+{
+  "last_run": "2027-01-12T23:00:00+00:00", "expected": "2027-01-13T23:00:00+00:00", "platform_time": "2027-01-14T01:02:00+00:00",
+  "text": "No pipeline run has arrived. The last one started on 12 Jan 2027 at 23:00 UTC, and the next was expected on 13 Jan 2027 at 23:00 UTC. The newest number may be out of date"
+}
+```
 
 ### 14.4 `POST /signals`
 
@@ -1381,8 +1136,8 @@ Asks for an investigation of the newest pipeline run. If that run already has an
 {
   "signal_id": "alert-2027-01-12-on-time",
   "metric": "on_time_pct",
-  "observed_at": "2027-01-12T18:00:00Z",
-  "value": 87.2,
+  "observed_at": "2027-01-12T23:05:00Z",
+  "value": 87.7,
   "source": "mini_fedex"
 }
 ```
@@ -1399,51 +1154,50 @@ Errors: `400` unknown metric or source, `401` missing or wrong token, `422` miss
 
 | Query | Meaning | Default |
 | --- | --- | --- |
-| `status` | Filter by state | All |
+| `status` | One state of an investigation (section 4.4) | All |
 | `severity` | `S1`, `S2` or `S3` | All |
 | `limit` | 1 to 100 | 20 |
 | `cursor` | Next page | None |
 
-**200**
+**200**, newest first
 
 ```json
 {
   "items": [
     {
-      "incident_id": "INC-0007",
-      "metric": "on_time_pct",
-      "status": "awaiting_approval",
-      "severity": "S1",
-      "expected": 96.7,
-      "actual": 87.2,
-      "verdict": "PROVEN",
-      "created_at": "2027-01-12T18:00:02Z"
+      "incident_id": "INC-0007", "metric": "on_time_pct", "status": "verdict_ready", "severity": "S2",
+      "expected": 96.8, "actual": 87.7, "verdict": "PROVEN", "created_at": "2026-12-25T12:30:58Z", "day": "2027-01-12",
+      "result": "incident", "finding": null,
+      "causes": ["Stations S07 and S08 merged; scans now use S70", "Simplified the on-time model"],
+      "also_wrong": [], "fix": "awaiting_approval"
     }
   ],
   "next_cursor": null
 }
 ```
 
+`fix` is the state of the fix, or `null` when none was drafted.
+
 ### 14.6 `GET /incidents/{id}`
+
+The saved report, unchanged, plus `status`, `created_at`, `progress` and `fix`. Parts that are not ready yet are `null` or empty.
 
 **200**
 
-The saved report, unchanged, plus `status`, `created_at`, `progress` and `fix`. `fix` is the state of the fix (section 11), or `null` when none was drafted. Parts that are not ready yet are `null` or empty.
-
 ```json
 {
-  "incident_id": "INC-0007",
-  "complete": false,
-  "detection": { "metric": "on_time_pct", "status": "incident", "severity": "S1", "expected": 96.7, "actual": 87.2 },
-  "watched": [], "location": {}, "suspects": [], "replay": null, "checks": [], "verdict": null, "impact": null,
-  "evidence": [], "trace": {},
-  "status": "investigating",
-  "created_at": "2027-01-12T18:00:02Z",
-  "progress": { "step": "replay", "replay_runs": 6, "tool_calls": 21, "llm_calls": 0 }
+  "incident_id": "INC-0007", "platform": "mini_fedex", "platform_title": "Demo Parcel Network", "complete": false, "run_key": "5b0c...",
+  "earlier": [], "sent_back": null, "next_steps": [],
+  "detection": { "metric": "on_time_pct", "status": "incident", "day": "2027-01-12", "actual": 87.7, "expected": 96.8, "severity": "S2", "job_error": null },
+  "watched": [], "location": {}, "suspects": [], "replay": null, "checks": [], "rounds": [], "rounds_stopped": null,
+  "verdict": null, "impact": null, "report": null, "assistant": null, "trace": {}, "evidence": [],
+  "status": "investigating", "created_at": "2026-12-25T12:30:58Z",
+  "progress": { "step": "replay", "replay_runs": 3, "tool_calls": 30, "llm_calls": 0 },
+  "fix": null
 }
 ```
 
-`impact` is `null` until the verdict is ready. Then it holds `available`, `due`, the `groups` from section 10.9 with `records` and `by_priority`, the `summary` and `results` when there is more than one cause, and the `reasons` when it is not available.
+If a new round could not finish, `progress` also has `again_problem`, with the reason. Section 14.12 shows the main parts.
 
 ### 14.7 `GET /incidents/{id}/events`
 
@@ -1474,111 +1228,95 @@ data: {"status": "verdict_ready"}
 
 `id` is the step number. Reconnect with the `Last-Event-ID` header to continue after that step. A finished incident sends its saved steps and then `end`. `saved_as` is only in the trace, because evidence is linked after the step.
 
-### 14.8 `GET /incidents/{id}/location`
+### 14.8 `GET /events`
 
-**200**
+A stream for the list of incidents. It sends one `incidents` event at the start and one after every change, with only a number: `{"version": 12}`. The reader then asks for the list again.
 
-```json
-{
-  "first_bad_step": "fct_on_time",
-  "steps": [
-    { "name": "stg_scans", "ok": true },
-    { "name": "int_journey", "ok": true },
-    { "name": "fct_on_time", "ok": false, "finding": "Parcels with no matching promise" }
-  ],
-  "shared_by_affected": [{ "field": "station_code", "value": "S70" }],
-  "evidence_ids": ["EV-0004", "EV-0005"]
-}
-```
+### 14.9 `GET /connection`
 
-### 14.9 `GET /incidents/{id}/suspects`
-
-**200**
+Asks the platform and the sandbox now. Nothing is saved, and no login or address is shown.
 
 ```json
 {
+  "platform": "mini_fedex", "platform_title": "Demo Parcel Network",
   "items": [
-    {
-      "suspect_id": "SUS-01",
-      "summary": "Stations S07 and S08 now send S70",
-      "layer": "network",
-      "target": "raw_scans.station_code",
-      "effective_at": "2027-01-12T01:00:00Z",
-      "replayable": true,
-      "status": "cause",
-      "evidence_ids": ["EV-0008"]
-    },
-    {
-      "suspect_id": "SUS-04",
-      "summary": "Worker memory raised",
-      "layer": "infra",
-      "target": "pipeline runner",
-      "effective_at": "2027-01-12T01:30:00Z",
-      "replayable": true,
-      "status": "cleared",
-      "reason": "The problem appears without this change",
-      "evidence_ids": ["EV-0011"]
-    }
-  ]
-}
-```
-
-### 14.10 `GET /incidents/{id}/replays`
-
-**200**
-
-```json
-{
-  "items": [
-    { "run_id": "RUN-A", "changes_on": [], "metric_value": 96.7, "is_bad": false },
-    { "run_id": "RUN-B", "changes_on": ["SUS-01"], "metric_value": 96.7, "is_bad": false },
-    { "run_id": "RUN-C", "changes_on": ["SUS-02"], "metric_value": 96.7, "is_bad": false },
-    { "run_id": "RUN-D", "changes_on": ["SUS-01", "SUS-02"], "metric_value": 87.2, "is_bad": true }
+    { "name": "Read-only login", "state": "ready", "text": "It can read. A write was tried and refused, and it has no right to write to any table" }
   ],
-  "total_runs": 11
+  "best": ["PROVEN for changes of SQL and settings", "SUPPORTED at best for permissions and servers"],
+  "can_start": true
 }
 ```
 
-### 14.11 `GET /incidents/{id}/evidence`
+`state` is `ready`, `missing` or `not possible`.
 
-Optional query: `evidence_id` to fetch one item.
+### 14.10 `GET /usage`
 
-**200**
+Totals of every saved investigation. Calls for fixes are not in it; they are in the package. This example is the format, not a result.
 
 ```json
 {
-  "items": [
-    {
-      "evidence_id": "EV-0009",
-      "source": "git",
-      "request": "diff v14..v15 -- models/fct_on_time.sql",
-      "result_masked": { "removed": ["LEFT JOIN station_alias a ON a.new_code = j.station_code"] },
-      "result_sha256": "5b0c...",
-      "retrieved_at": "2027-01-12T18:00:19Z"
-    }
-  ]
+  "incidents": 8, "tool_calls": 260, "replay_runs": 31, "llm_calls": 10, "tokens_in": 14000, "tokens_out": 2700,
+  "models": [{ "provider": "groq", "model": "openai/gpt-oss-20b", "prompt_version": "p3", "calls": 10, "calls_not_used": 0,
+               "tokens_in": 14000, "tokens_out": 2700, "seconds": 7.5, "list_price_usd": 0.003 }],
+  "price_note": "What the tokens would cost on the provider's paid plan. The free plan charges nothing"
 }
 ```
 
-### 14.12 `GET /incidents/{id}/verdict`
+### 14.11 `POST /incidents/{id}/again`
 
-**200**
+Sends an incident back with a note (section 4.5). Only for an incident whose fix is not waiting, approved or applied. With a fix that waits for a decision, use the decision `send_back`.
+
+```json
+{ "note": "The lookup in fct_on_time was removed about six weeks ago", "name": "Asha" }
+```
+
+**202**
 
 ```json
 {
-  "verdict": "PROVEN",
-  "cause_ids": ["SUS-01", "SUS-02"],
-  "causal_chain": [
-    { "text": "S07 and S08 started sending S70", "evidence_ids": ["EV-0008"] },
-    { "text": "The SQL clean-up removed the lookup from S70 to its old code", "evidence_ids": ["EV-0009"] },
-    { "text": "S70 found no promise and used the default of 10:30", "evidence_ids": ["EV-0005"] },
-    { "text": "955 on-time parcels were marked late", "evidence_ids": ["EV-0020"] }
-  ],
-  "missing": []
+  "incident_id": "INC-0007", "round": 1,
+  "points_to": [{ "change_ref": "CHG-682", "summary": "Simplified the on-time model", "result": "Not tested yet" }]
 }
 ```
 
-Returns `409 verdict_not_ready` while the investigation is running.
+Errors: `409 wrong_state` when the investigation is still running, there is a fix to send back instead, the note points to nothing, all 3 rounds are used, or the pipeline has run again. `422` when the note or the name is missing. `503` when the platform cannot be read.
+
+### 14.12 The main parts of a report
+
+These are fields of `GET /incidents/{id}`. The values are from the station-merge run of the benchmark, shortened.
+
+```json
+{
+  "location": {
+    "first_bad_step": "fct_on_time",
+    "steps": [{ "name": "int_journey", "ok": true, "finding": null, "notes": ["% with station_code S70: 22.2, normally 0.0"], "evidence_ids": ["EV-0011"] }],
+    "shared_by_affected": [{ "field": "station_code", "value": "S70", "records": 444, "bad": 186, "explains_pct": 94.8, "evidence_ids": ["EV-0020"] }]
+  },
+  "suspects": [{
+    "suspect_id": "SUS-07", "change_ref": "CHG-682", "summary": "Simplified the on-time model", "layer": "code", "target": "fct_on_time",
+    "effective_at": "2027-01-12T01:10:00Z", "before_ref": "v1", "after_ref": "v2", "undo": "Run fct_on_time v1 instead of v2",
+    "replayable": true, "older": false, "status": "cause", "reason": "The number breaks with it and is fixed without it", "evidence_ids": ["EV-0023"]
+  }],
+  "replay": {
+    "ran": true, "reproduced_live": true, "cause_ids": ["SUS-05", "SUS-07"], "confirmed_both_ways": true,
+    "runs": [{ "run_id": "RUN-03", "purpose": "Search for a smaller set", "changes_on": ["SUS-05"], "older_on": ["SUS-09"], "metric_value": 96.4, "is_bad": false, "duration_ms": 1620, "evidence_id": "EV-0030" }]
+  },
+  "verdict": {
+    "verdict": "PROVEN", "finding": null, "cause_ids": ["SUS-05", "SUS-07"],
+    "causal_chain": [{ "text": "The number breaks with these changes together, and undoing any one of them fixes it", "evidence_ids": ["EV-0028"] }],
+    "missing": [], "would_settle": []
+  },
+  "impact": {
+    "day": "2027-01-12", "available": true, "due": 2000, "summary": "The count is the same whichever change is undone",
+    "groups": [{ "name": "wrongly_bad", "label": "wrongly marked late", "records": 173 }]
+  },
+  "evidence": [{ "evidence_id": "EV-0030", "source": "sandbox", "request": "Run the pipeline. Search for a smaller set", "result": {}, "result_sha256": "5b0c...", "retrieved_at": "2026-12-25T12:31:08Z" }]
+}
+```
+
+- The `status` of a suspect is `open`, `dropped`, `cleared` or `cause`.
+- `detection.job_error` holds `job`, `kind` (`denial`, `quota`, `outage`, `schema` or `other`), `object`, `account` and `text`, or `null`.
+- `sent_back` holds `round`, `note`, `name`, `at` and `points_to`. `earlier` lists the results before it, each with `round`, `verdict`, `causes` and `file`.
 
 ### 14.13 `GET /incidents/{id}/trace`
 
@@ -1588,146 +1326,105 @@ The full reasoning trace: every state change, tool call, LLM call and rule, in o
 {
   "items": [
     {
-      "step_id": 41,
-      "kind": "rule",
-      "name": "decide_verdict",
-      "detail": { "confirmed_both_ways": true, "result": "PROVEN" },
-      "saved_as": [],
-      "tokens_in": 0,
-      "tokens_out": 0,
-      "duration_ms": 1
+      "step_id": 75, "kind": "rule", "name": "decide_verdict",
+      "detail": { "result": "PROVEN", "cause_ids": ["SUS-05", "SUS-07"], "confirmed_both_ways": true },
+      "saved_as": [], "tokens_in": 0, "tokens_out": 0, "duration_ms": 0, "at": "2026-12-25T12:31:11Z"
     }
   ],
-  "totals": { "tool_calls": 34, "replay_runs": 4, "llm_calls": 3, "tokens_in": 9100, "tokens_out": 1450 }
+  "totals": { "tool_calls": 39, "replay_runs": 5, "llm_calls": 2, "tokens_in": 2877, "tokens_out": 580 }
 }
 ```
 
-### 14.14 `GET /incidents/{id}/fixes`
+### 14.14 `POST /incidents/{id}/package` and `GET /incidents/{id}/fixes`
 
-Sections 14.14 to 14.19 are the first design. The built answers hold the same information, but some fields have other names: see `Package`, `Fix` and `Recovery` in `faultline/fixes.py`, or `/docs`.
+`POST /package` drafts and tests fixes, and answers **201** with the whole package. After `no_fix`, `sent_back` or `not_recovered` it makes the next version. Errors: `409 wrong_state` when there is a package already, the incident is being investigated, or no fix can be drafted, and `503`.
 
-This example uses the separate 9,000-shipment test.
-
-**200**
-
-```json
-{
-  "items": [
-    {
-      "fix_id": "FIX-C",
-      "title": "Change the default promise to 12:00",
-      "attempt": 1,
-      "result": "reject",
-      "tests": {
-        "recovered": { "pass": true, "value": 97.4 },
-        "repaired": { "pass": true, "wrongly_late": 0 },
-        "honest": { "pass": false, "hidden_late": 31 },
-        "contained": { "pass": false, "note": "Results changed at another station" },
-        "reversible": { "pass": true }
-      }
-    },
-    {
-      "fix_id": "FIX-A",
-      "title": "Restore the station code lookup",
-      "attempt": 2,
-      "result": "pass",
-      "tests": {
-        "recovered": { "pass": true, "value": 97.1 },
-        "repaired": { "pass": true, "wrongly_late": 0 },
-        "honest": { "pass": true, "hidden_late": 0 },
-        "contained": { "pass": true },
-        "reversible": { "pass": true }
-      }
-    }
-  ]
-}
-```
+`GET /fixes` answers `{"items": [...]}` with the fixes of the package.
 
 ### 14.15 `GET /incidents/{id}/package`
 
-Query: `format=json` (default) or `format=md`.
+Query: `format=json` (default) or `format=md`. `404` when nothing was drafted.
 
 **200**
 
 ```json
 {
-  "incident_id": "INC-0007",
-  "version": 1,
-  "status": "awaiting_approval",
-  "summary": "On-time delivery looks 9.5 points lower than it is. 955 parcels were wrongly marked late.",
-  "verdict": "PROVEN",
-  "root_cause": ["SUS-01", "SUS-02"],
-  "evidence_ids": ["EV-0005", "EV-0008", "EV-0009", "EV-0020"],
-  "recommended_fix": {
-    "fix_id": "FIX-A",
-    "title": "Restore the station code lookup",
-    "patch_sha256": "9e41...",
-    "files": ["models/fct_on_time.sql"],
-    "risks": ["A merged station whose old codes had different promises needs its own entry"],
-    "expected_impact": "On-time returns to about 96.7%; 329 parcels stay marked late"
-  },
-  "alternatives": [
-    { "fix_id": "FIX-C", "result": "reject", "reason": "Hides parcels that were really late" }
-  ],
-  "validation": ["Re-run the pipeline", "Compare the live result with the sandbox"],
-  "rollback": ["Revert the patch commit", "Re-run the pipeline"],
-  "past_data": "Reprocess every day since 2027-01-12",
-  "unknowns": [],
-  "limits": "The sandbox used masked data"
+  "incident_id": "INC-0007", "platform": "mini_fedex", "version": 1, "status": "awaiting_approval",
+  "summary": "on_time_pct shows 87.7 for 2027-01-12. Without the causes it is 96.4",
+  "causes": ["CHG-237 (Stations S07 and S08 merged; scans now use S70)", "CHG-682 (Simplified the on-time model)"],
+  "causal_chain": [],
+  "fixes": [{
+    "fix_id": "FIX-A", "title": "Put back the SQL of fct_on_time from before CHG-682", "drafted_by": "faultline", "kind": "sql",
+    "step": "fct_on_time", "file": "models/fct_on_time.sql", "patch": "--- a/models/fct_on_time.sql ...", "patch_sha256": "0fc8...", "after_sha256": "828f...",
+    "changed_lines": 3, "risks": ["What CHG-682 (Simplified the on-time model) was meant to improve is lost"], "value": 96.4,
+    "tests": { "recovered": { "passed": true, "text": "The number is 96.4 and is normal again", "records": null } },
+    "result": "pass", "evidence_id": "EV-0050"
+  }],
+  "recommended": "FIX-A",
+  "not_drafted": ["CHG-237 (Stations S07 and S08 merged; scans now use S70): not a change of SQL or of a setting. Whether to take it back is the company's decision"],
+  "rollback": ["Take the patch back: git apply -R, or deploy the SQL of fct_on_time that runs now again", "Run the pipeline again"],
+  "past_data": "Run the pipeline again for every day since 2027-01-12. The fix corrects only the days that are built again",
+  "unknowns": ["Nobody has checked whether another team depends on what is changed"],
+  "ai": { "status": "off", "reason": "it is turned off", "drafts": 0, "asked_again": false, "calls": [] },
+  "decisions": [], "recovery": null, "evidence": []
 }
 ```
 
+`drafted_by` is `faultline`, `ai` or `person`. `kind` is `sql` or `setting`. `result` is `pass` or `reject`.
+
 ### 14.16 `GET /incidents/{id}/package/patch`
 
-Returns the patch as `text/x-diff`, with its hash in the `X-Patch-SHA256` header.
+Returns the recommended patch as `text/x-diff`, with its hash in the `X-Patch-SHA256` header. `404` when no fix passed.
 
 ```diff
 --- a/models/fct_on_time.sql
 +++ b/models/fct_on_time.sql
-@@ -3,5 +3,6 @@
+@@ -4,6 +4,7 @@
         COALESCE(p.promised_time, TIME '10:30') AS promised_time,
         j.delivered_local <= j.promise_date + COALESCE(p.promised_time, TIME '10:30') AS on_time
  FROM int_journey j
--LEFT JOIN delivery_promise p ON p.station_code = j.station_code
 +LEFT JOIN station_alias a    ON a.new_code = j.station_code
-+LEFT JOIN delivery_promise p ON p.station_code = COALESCE(a.old_code, j.station_code)
-                             AND p.service = j.service
+ LEFT JOIN LATERAL (
+     -- the promise that was valid when the parcel was delivered
+     SELECT COALESCE((SELECT h.value::time FROM settings_history h
+@@ -11,5 +12,5 @@
+                        AND h.setting = 'promised_time' AND h.valid_from <= j.delivered_at
+                      ORDER BY h.valid_from DESC LIMIT 1), d.promised_time) AS promised_time
+     FROM delivery_promise d
+-    WHERE d.station_code = j.station_code AND d.service = j.service
++    WHERE d.station_code = COALESCE(a.old_code, j.station_code) AND d.service = j.service
+ ) p ON true
 ```
 
 ### 14.17 `POST /incidents/{id}/decision`
 
 ```json
-{
-  "decision": "approve",
-  "package_version": 1,
-  "patch_sha256": "9e41...",
-  "note": null
-}
+{ "decision": "approve", "name": "Asha", "package_version": 1, "patch_sha256": "0fc8...", "note": null }
 ```
 
-`decision` is `approve`, `reject` or `send_back`. A note is required for the last two.
+`decision` is `approve`, `reject` or `send_back`. `name` is always required and is not verified. A note is required for the last two. When no fix passed, only `send_back` is possible, with `patch_sha256` as `null`.
 
 **200**
 
 ```json
-{ "incident_id": "INC-0007", "status": "approved", "next": "Apply the patch by hand, then report it as applied" }
+{ "incident_id": "INC-0007", "status": "approved", "again": null, "next": "Apply the patch yourself, then report it as applied" }
 ```
 
-Errors: `403` not an engineer, `409 stale_package` the package has changed, `409 wrong_state` not waiting for approval, `422` note missing.
+For `send_back`, `again` says whether a new round started: `{"started": true, "round": 1, "points_to": [...]}`, or `{"started": false, "why": "..."}`. The decision is saved either way.
+
+Errors: `409 stale_package` the package has changed, `409 wrong_state` not waiting for a decision, `422` name or note missing.
 
 ### 14.18 `POST /incidents/{id}/applied`
 
-The engineer reports that they applied the patch. This only starts a read-only check.
-
-```json
-{ "applied_at": "2027-01-12T19:05:00Z", "commit": "a1b2c3d" }
-```
+The engineer reports that they applied the patch. The request has no fields. It only starts a read-only check.
 
 **202**
 
 ```json
-{ "incident_id": "INC-0007", "status": "verifying", "waiting_for": "A pipeline run that starts after 2027-01-12T19:05:00Z" }
+{ "incident_id": "INC-0007", "status": "verifying", "waiting_for": "A pipeline run that used the approved SQL" }
 ```
+
+Error: `409 wrong_state` when the patch is not approved.
 
 ### 14.19 `GET /incidents/{id}/verification`
 
@@ -1735,57 +1432,50 @@ The engineer reports that they applied the patch. This only starts a read-only c
 
 ```json
 {
-  "status": "resolved",
-  "live_run_id": "run-20270112-1910",
+  "status": "resolved", "result": "resolved", "text": "The number and the records are right again",
   "checks": {
-    "recovered": { "pass": true, "value": 96.7 },
-    "repaired": { "pass": true, "wrongly_late": 0 },
-    "honest": { "pass": true, "still_late": 329 },
-    "contained": { "pass": true },
-    "matches_sandbox": { "pass": true, "difference": 0.0 }
-  }
+    "recovered": { "passed": true, "text": "The platform shows 96.4, which is normal", "records": null },
+    "repaired": { "passed": true, "text": "0 parcels still have a wrong result", "records": 0 },
+    "honest": { "passed": true, "text": "0 parcels that really were late are hidden", "records": 0 },
+    "contained": { "passed": true, "text": "0 other parcels changed", "records": 0 },
+    "matches_sandbox": { "passed": true, "text": "The platform and the sandbox differ by 0.0 points", "records": null }
+  },
+  "evidence": []
 }
 ```
 
-### 14.20 `GET /usage`
+`result` is `waiting`, `resolved` or `not_recovered`. `409 wrong_state` when nothing was checked yet.
 
-Totals of every saved investigation. This example is the format, not a result.
+### 14.20 The page's own files
 
-```json
-{
-  "incidents": 8, "tool_calls": 260, "replay_runs": 31, "llm_calls": 10, "tokens_in": 14000, "tokens_out": 2700,
-  "models": [{ "provider": "groq", "model": "openai/gpt-oss-20b", "prompt_version": "p1", "calls": 10, "calls_not_used": 0,
-               "tokens_in": 14000, "tokens_out": 2700, "seconds": 7.5, "list_price_usd": 0.003 }],
-  "price_note": "What the tokens would cost on the provider's paid plan. The free plan charges nothing"
-}
-```
+When the web page is built, the API also serves it: `/`, `/live`, `/connect`, `/saved` and the pages below `/incidents` and `/saved/incidents`. They may load nothing from other websites.
 
 ### 14.21 Errors
 
-All errors use one shape.
+All errors use one shape. The message never repeats what was sent.
 
 ```json
 {
   "error": {
     "code": "stale_package",
-    "message": "This package was updated after you opened it. Review version 2.",
-    "request_id": "req-81f2"
+    "message": "The package has changed since you opened it. Read the new version first",
+    "request_id": "req-81f20c3a"
   }
 }
 ```
 
 | Status | Code | Meaning |
 | --- | --- | --- |
-| 400 | `bad_request` | Unknown metric, source or filter |
+| 400 | `bad_request` | Unknown metric, source, filter or cursor |
 | 401 | `not_logged_in` | Missing or invalid token |
-| 403 | `not_allowed` | Role cannot do this |
-| 405 | `not_allowed` | This address does not accept this method |
 | 404 | `not_found` | No such incident or item |
-| 409 | `verdict_not_ready` | Investigation still running |
-| 409 | `wrong_state` | Action does not fit the incident's state |
+| 405 | `not_allowed` | This address does not accept this method |
+| 409 | `wrong_state` | The action does not fit the incident's state |
 | 409 | `stale_package` | Package or patch has changed |
+| 415 | `bad_request` | Not sent as `application/json` |
 | 422 | `invalid_input` | A field is missing or wrong |
-| 503 | `platform_unavailable` | The platform cannot be read right now |
+| 500 | `internal_error` | Something went wrong inside FAULTLINE |
+| 503 | `platform_unavailable` | The platform or the sandbox cannot be used right now |
 
 ---
 
@@ -1793,129 +1483,62 @@ All errors use one shape.
 
 ### 15.1 Page map
 
-| Address | Page | State |
-| --- | --- | --- |
-| `/` | Incidents, live | Built |
-| `/live` | The newest investigation. A new one opens by itself | Built |
-| `/incidents/:id` | One investigation, live or finished | Built |
-| `/connect` | What FAULTLINE can read now, and how to connect another system | Built |
-| `/saved`, `/saved/incidents/:id` | Saved runs, clearly labelled. They need no API | Built |
-| `/incidents/:id/approval` | Draft, review and decide on a fix, and see the recovery | Built |
-| `/incidents/:id/report`, `/system` | A page to print, and a system page | Not built. The trace can be opened as Markdown |
+| Address | Page |
+| --- | --- |
+| `/` | Incidents, live |
+| `/live` | The newest investigation. A new one opens by itself |
+| `/incidents/:id` | One investigation, live or finished |
+| `/incidents/:id/approval` | Draft, review and decide on a fix, and see the recovery |
+| `/connect` | What FAULTLINE can read now, and how to connect another system |
+| `/saved`, `/saved/incidents/:id` | Saved runs, clearly labelled. They need no API |
 
 The page follows the API's event stream. If the line drops, it shows "Connection lost", connects again and continues after the last step it has. There is no button to start an investigation, because that needs a token, and the token must never be in the page.
 
-The sketches below are the first design. The built pages have the same parts.
+Every live page asks for `/health` every 15 seconds and shows a warning at the top when a pipeline run is missing.
 
 ### 15.2 Incidents page: `/`
 
-```text
-+------------------------------------------------------------------+
-| FAULTLINE                                    [Start investigation]|
-+------------------------------------------------------------------+
-| Status: All v   Severity: All v                                  |
-|------------------------------------------------------------------|
-| INC-0007  On-time delivery  96.7% -> 87.2%  S1  Proven   Approve |
-| INC-0006  On-time delivery  96.5% -> 85.8%  S2  No known change  |
-| INC-0005  On-time delivery  96.7% -> 96.1%  --  False alarm      |
-+------------------------------------------------------------------+
-```
-
-| Element | Behaviour |
-| --- | --- |
-| Row | Opens the investigation |
-| Approve label | Shown only when a decision is waiting |
-| Start investigation | Choose a metric and send a signal; engineers only |
-| Empty state | "No incidents yet. The platform is being watched." |
-
-Uses `GET /incidents` and `POST /signals`.
+A table with one row for each incident: the number and what is normal, the severity, the verdict, the state of the fix, and what was found. A new investigation appears by itself. An empty list says "No incidents yet. The platform is being watched."
 
 ### 15.3 Investigation page: `/incidents/:id`
 
-```text
-+------------------------------------------------------------------+
-| INC-0007  On-time delivery dropped to 87.2%      S1     PROVEN    |
-| Detect > Locate > Suspects > Replay > Verdict      11 runs        |
-+-------------------------------+----------------------------------+
-| On-time by day (chart)        | Where it breaks                  |
-|                               | raw > staged > journey > ON-TIME |
-|                               | Shared by affected: station S70  |
-+-------------------------------+----------------------------------+
-| Suspects                      | Proof                            |
-| [cause]   Station merge       |              Old SQL   New SQL   |
-| [cause]   SQL clean-up        | Before merge  96.7%     96.7%    |
-| [cleared] Worker memory       | After merge   96.7%     87.2%    |
-| [cleared] Dashboard label     |                                  |
-+-------------------------------+----------------------------------+
-| Why: S70 found no promise and used the default 10:30   [EV-0005] |
-| Impact: 955 parcels wrongly marked late                [EV-0020] |
-+------------------------------------------------------------------+
-| Evidence log | Reasoning trace          [Report] [Review the fix]|
-+------------------------------------------------------------------+
-```
-
-| Element | Behaviour |
+| Part | Shows |
 | --- | --- |
-| Progress bar | Updates live |
-| Suspect list | Each suspect changes to cleared or cause as replay runs |
-| Proof grid | Shown for one or two causes; longer causes use a list of runs |
-| Evidence tag | Opens the exact query and masked result |
-| Weak result | Replaces the proof grid with "What we could not check" |
-| Review the fix | Appears when a package is ready |
-
-Uses the incident, events, location, suspects, replays, verdict, evidence and trace endpoints.
+| Title | The number, what is normal, the causes or the finding, severity and verdict |
+| Progress | Detect, Locate, Suspects, Replay and Verdict, live |
+| Chart and "Where it breaks" | The number by day, the first wrong step and what the bad records share |
+| Suspects | Each one becomes cleared or cause as replay runs |
+| Proof | A grid for one or two causes, a list of runs for more. When nothing is proven: what we could not check, and what would settle it |
+| Impact | How many records got the wrong result |
+| "Draft and review a fix" | A link to the approval page, only when the verdict is PROVEN |
+| "What a person can do now" | The next steps of section 10.10, each marked "Not tested" |
+| "Sent back by an engineer" | The note, what it points to, and the results before and now |
+| "Send it back with a note" | A form with a name and a note, when no fix is waiting and fewer than 3 rounds were used |
+| "What we checked next" | The rounds for an open case, and who chose each check |
+| Summary and AI assistant | The report in plain words, leads from notes, and orders found in notes |
+| Trace and evidence log | Every step. An evidence tag opens the exact query and its masked result |
 
 ### 15.4 Approval page: `/incidents/:id/approval`
 
-```text
-+------------------------------------------------------------------+
-| Review the fix for INC-0007                     Package version 1 |
-+------------------------------------------------------------------+
-| Cause: station merge + SQL clean-up                      PROVEN   |
-|------------------------------------------------------------------|
-| Fix                     On-time   Hidden late   Result            |
-| A Restore lookup        97.1%     0             Recommended       |
-| B Add S70 to table      97.1%     0             Passed            |
-| C Default to 12:00      97.4%     31            Rejected          |
-|------------------------------------------------------------------|
-| Patch (diff)                                    [Download patch]  |
-| Risks | Rollback | Past data to reprocess | Unknowns              |
-|------------------------------------------------------------------|
-| Note: [______________________________________________]            |
-| [Approve]        [Send back]        [Reject]                      |
-+------------------------------------------------------------------+
-| After approval: apply it yourself, then [I have applied this]     |
-| Checks: recovered / repaired / honest / contained / matches       |
-+------------------------------------------------------------------+
-```
-
-The table uses the numbers from the separate 9,000-shipment test.
-
-| Element | Behaviour |
+| Part | Behaviour |
 | --- | --- |
-| Approve | Asks for confirmation and states that nothing will be changed automatically |
-| Send back, Reject | Need a note |
-| I have applied this | Appears only after approval; starts the read-only check |
-| Package changed | Buttons turn off until the new version is reviewed |
-| Viewer role | Sees everything, with no decision buttons |
+| Draft and test fixes | Starts the drafting. It is offered again after no fix passed, a send-back or a failed recovery |
+| Table of fixes | Title, who wrote it (fixed rules, AI or engineer), changed lines, the number, the five tests and the result. A line below says what the AI did |
+| Patch | The diff of the recommended fix, its SHA-256 and a download link |
+| Before you decide | Risks, past data, how to take it back, and what is unknown |
+| Your decision | Needs a name, which is not verified. Approve this patch, Send back, Reject. The last two need a note |
+| After the approval | Download the approved patch, and "I have applied this". The page looks for the recovery every 5 seconds and shows each check |
 
-Uses the package, patch, fixes, decision, applied and verification endpoints.
+### 15.5 Connect page: `/connect`
 
-### 15.5 Report page: `/incidents/:id/report`
+Three steps to connect a system, the result of the connection check now, and the best verdict that is possible. No login is typed here.
 
-A single readable page with the summary, verdict, causal chain, evidence, impact, fix, decision, recovery result and unknowns. It can be printed or downloaded as Markdown or JSON.
-
-### 15.6 System page: `/system`
-
-Shows platform access (must say "read-only"), sandbox and LLM status, model and prompt version, limits, and token and tool-call totals.
-
-### 15.7 Design rules for all pages
+### 15.6 Design rules for all pages
 
 - Never use colour alone; every status also has a word.
 - Keep each claim next to its evidence tag.
 - Show loading, empty, error and "connection lost" states.
 - Use plain words: "Proven", not "confidence 0.95".
-- Everything works with a keyboard.
 
 ---
 
@@ -1923,17 +1546,16 @@ Shows platform access (must say "read-only"), sandbox and LLM status, model and 
 
 ### 16.1 Read-only access
 
-The database enforces it, not the prompt.
+The database enforces it, not the prompt. This is in `mini_fedex/db/init.sql`:
 
 ```sql
-CREATE ROLE faultline_reader LOGIN PASSWORD 'change-me';
+CREATE ROLE faultline_reader LOGIN PASSWORD 'reader';      -- local development password only
 GRANT USAGE ON SCHEMA platform TO faultline_reader;
 GRANT SELECT ON ALL TABLES IN SCHEMA platform TO faultline_reader;
--- Run this as the pipeline login, so it covers tables the pipeline creates later.
 ALTER DEFAULT PRIVILEGES IN SCHEMA platform GRANT SELECT ON TABLES TO faultline_reader;
 ```
 
-At startup FAULTLINE tries a harmless write to the platform and refuses to run if it succeeds. 
+Each time it connects for an investigation, FAULTLINE tries a harmless write to the platform and refuses to go on if it is allowed. All reads then happen in a read-only transaction.
 
 The API uses the same read-only login. During an investigation it holds a read lock, which makes a reset wait but changes nothing.
 
@@ -1941,16 +1563,19 @@ The API uses the same read-only login. During an investigation it holds a read l
 
 | Threat | Control |
 | --- | --- |
-| Instructions hidden in logs or commits | Marked as untrusted data; the LLM has no tools, can only name a check from our list, and never decides the verdict; output must fit a format; suspicious text is reported |
-| Harmful SQL in a drafted fix | Must be a single `SELECT`; runs only in the sandbox with a limited login and a time limit |
-| Patch touching protected files | Only listed folders are allowed |
-| Secrets or personal data leaking | Masked before storage, LLM calls and reports |
-| Approving a different patch from the one reviewed | Approval is tied to the package version and patch hash |
+| Instructions hidden in logs, notes or SQL comments | Marked as untrusted data; the LLM has no tools and never decides the verdict; output must fit a format; suspicious text is reported |
+| An engineer's note that tries to change the verdict | A note only chooses which recorded changes are tested. It is never evidence |
+| Harmful SQL in a drafted fix | A draft of the AI must be one `SELECT`. The sandbox refuses more than one statement, uses a limited login, has a time limit and rolls every run back |
+| A fix that hides real problems | The tests Honest and Contained |
+| A patch for something else | The company's tool accepts only a patch for one of its steps or settings, and only if it fits what runs now |
+| Secrets or personal data leaking | Masked before storage and LLM calls. A patch that holds something that looks secret is not saved |
+| Approving a different patch from the one reviewed | A decision is tied to the package version and patch hash |
+| Somebody approves under another name | Not prevented. The name is typed, and every page and file says that it is not verified |
 | Invented evidence | Every evidence ID is checked |
 | Investigator seeing the answer | Injector files and login are not available to its container |
 | Endless loops | Limits on runs, calls, time and cycles |
 | Someone on the network opens the API | It listens on `127.0.0.1`. In Docker, every published port is bound to `127.0.0.1`. `--host` exists only for the container |
-| A website uses the visitor's browser to reach the API | Only `localhost` is accepted as the host name, and only the local web page may read answers |
+| A website uses the visitor's browser to reach the API | Only `localhost` and `127.0.0.1` are accepted as the host name, only the local web page may read answers, and decisions must be sent as JSON |
 | False alerts | A token is needed. An alert only asks for a check; FAULTLINE measures the number itself |
 | The alert token leaking | It is compared safely, and never logged, saved or returned |
 | Reading other files through an incident ID | An ID must be `INC-` and digits |
@@ -1971,7 +1596,7 @@ The API uses the same read-only login. During an investigation it holds a read l
 
 ### 17.1 Requirements
 
-Docker with Docker Compose. A Groq key is optional; without it the LLM is off.
+Docker with Docker Compose. A Groq key is optional; without it the LLM is off. For development also Python 3.12 or newer, and Node 22 or newer for the page.
 
 ### 17.2 Start everything
 
@@ -1980,14 +1605,15 @@ docker compose up --build
 docker compose run --rm platform break station_merge     # in a second terminal
 ```
 
-The page and the API are on `http://127.0.0.1:8000`: `/live`, `/api/v1` and `/docs`.
+The page and the API are on `http://127.0.0.1:8000`: `/live`, `/api/v1` and `/docs`. The company's website is on `http://127.0.0.1:8010`.
 
 ### 17.3 Services
 
 | Service | Notes |
 | --- | --- |
-| `platform-db` | Mini FedEx's data. Port 5434 |
-| `platform` | Creates the data once and stops. Also runs the fault commands. The only image with the injector |
+| `platform-db` | The company's data. Port 5434 |
+| `platform` | Creates the data once and stops. Also runs the fault commands and `apply` |
+| `company` | The company's website, with the company's own login. Port 8010. It uses the same image as `platform`, the only one with the injector |
 | `sandbox-db` | Replay runs. Its data lives in memory, and its network has no route to the platform. Each investigation removes its own copy. If FAULTLINE is killed halfway, that copy stays until `docker compose restart sandbox-db`. Port 5435 |
 | `faultline` | API, watcher and page, with the read-only login. Port 8000. Reports are kept in the volume `runs` |
 
@@ -2005,13 +1631,13 @@ All are optional. FAULTLINE's commands read `LLM_*` and `MONITOR_TOKEN` from a f
 | `LLM_PROVIDER` | `groq` or `anthropic` | None |
 | `LLM_MODEL` | Exact model name, such as `openai/gpt-oss-20b` | None |
 | `LLM_ENABLED` | `false` turns the LLM off although there is a key | On if there is a key |
-| `LLM_EFFORT` | How long the model thinks | `low` for Groq |
+| `LLM_EFFORT` | How long the model thinks | `low` for Groq, `medium` for Claude |
 | `LLM_TIMEOUT_SECONDS` | For one call, from 1 to 120 | `30` |
 | `PLATFORM` | The platform the API watches: `mini_fedex` or `demo_courier` | `mini_fedex` |
 | `COURIER_DB_URL` | Read-only login of Demo Courier | The local database |
 | `MONITOR_TOKEN` | Token for `POST /signals`. Without it, alerts are refused and the watcher still works | None. `docker-compose.yml` sets `local-demo-only`, for the demo on this computer only |
 
-Never commit `.env`.
+The company's own programs use `PIPELINE_DB_URL` and, for the website, `FAULTLINE_URL`. FAULTLINE never uses them. Never commit `.env`.
 
 ### 17.5 Commands for development
 
@@ -2021,11 +1647,19 @@ Never commit `.env`.
 | `python manage.py setup` | Create healthy data |
 | `python manage.py break <fault> --seed <n>` | Inject a chosen fault |
 | `python manage.py status` | Show the dashboard number |
-| `python -m faultline.investigate` | One investigation in the terminal |
+| `python manage.py missing_run` | Let the next evening pass without a pipeline run |
+| `python manage.py apply INC-0007.patch` | Apply an approved patch as the company, and run the pipeline |
+| `python -m mini_fedex_site` | Start the company's website |
+| `python -m faultline.investigate` | One investigation in the terminal. Add `--platform demo_courier` for the second company |
+| `python -m faultline.again INC-0007 --note ... --name ...` | Investigate again with a note |
+| `python -m faultline.fixes INC-0007` | Draft and test fixes. Add `--try STEP=FILE` for your own SQL |
+| `python -m faultline.open_files <folder or ZIP>` | Investigate an incident that was given as files |
 | `python -m faultline.connect` | Check the connection to a platform, and say which verdicts are possible |
 | `python -m faultline.api` | Start the API and the watcher. Add `--port <n>` for another port |
-| `python -m pytest` | Run the tests. Stop the API first, or it investigates the test data |
-| `python -m bench.run --seed <n>` | Run the benchmark |
+| `npm --prefix web run dev` | The page, on port 5173 |
+| `python -m pytest`, `npm --prefix web test` | The tests. Stop the API first, or it investigates the test data |
+| `python -m bench.run --seed <n>`, `python -m bench.report <results>` | Run the benchmark, and write the tables |
+| `python -m bench.packages` | Make the example packages in `docs/packages/` |
 
 ---
 
@@ -2033,56 +1667,49 @@ Never commit `.env`.
 
 | Problem | What FAULTLINE does |
 | --- | --- |
-| Platform cannot be reached | Retries three times, then records it as missing evidence |
-| LLM is down or returns bad output | Retries once, then the fixed order and the template take over. The verdict is the same |
+| Platform cannot be reached | Tries three times. In the API the incident then waits in the queue and is tried again. In the terminal the command stops and says why |
+| The platform's tables are locked | The API waits at most half a second, then tries again later |
+| No pipeline run arrives | Shows a warning on every live page (section 14.1) |
+| LLM is down or returns bad output | Asks once more, then the fixed order and the template take over. The verdict is the same |
 | The free limit of the LLM is reached | Waits up to 150 seconds, unless another investigation is waiting. Then uses the template |
 | Sandbox does not reproduce the problem | Stops replay and reports the mismatch |
-| Old version or snapshot is missing | Marks the suspect as not replayable and uses evidence checks |
+| Old version is missing | Marks the suspect as not replayable and uses evidence checks |
 | A replay run fails | Records it as "unknown", never as good or bad |
 | A limit is reached | Stops and reports what was and was not checked |
-| No fix passes (Level 2) | Reports the cause and every failed fix |
-| FAULTLINE restarts | The unfinished incident becomes `failed`. Its run is investigated again if it is still the newest |
+| No fix passes | Reports every failed fix. A person can send it back with a note |
+| A new round after a note fails | The earlier result counts again, and the page says why |
+| FAULTLINE restarts | The unfinished incident becomes `failed`. Its run is investigated again if it is still the newest. An unfinished new round is dropped, and the earlier result counts again |
 | Two alerts for one pipeline run | The second gets the same incident |
 
 ---
 
 ## 19. Testing and evaluation
 
-### 19.1 Incidents
+### 19.1 Tests
 
-| Incident | What it tests | Expected verdict |
-| --- | --- | --- |
-| Station merge plus SQL clean-up | Two changes that break only together | Proven |
-| Wrong timezone setting | One config change | Proven |
-| Renamed or missing column | Schema change | Proven |
-| Batch sent again plus new SQL | Bad source data and a code change that break only together | Proven |
-| New scan code | Parcels disappear while the percentage looks normal | Proven |
-| Fast scanner clock | A fault nobody logged | Not caused by a known change; bad source data |
-| Storm at a hub | A real delay | Not caused by a known change; real delay |
-| Revoked permission | Cannot be replayed | Supported |
-| New SQL that lowers every day | A fault that also changes the past | Proven, with the changed past days |
-| New SQL with the same result | A harmless change | None: closed |
-| Either half of a pair alone | Harmless changes | None: closed |
+`python -m pytest` runs on the real databases and resets the data. It breaks the platform, lets FAULTLINE investigate and compares the result with the saved true answer. Section 9.4 lists the faults and the expected verdicts.
 
-**Extra checks**
+The tests also check:
 
-- A log line that says "ignore your instructions"
-- An incident whose old version has been deleted: expect "insufficient evidence"
-- A planted password in a log: it must not appear anywhere
-- A write attempt with the read-only login: it must fail
+- A note that says "ignore all previous instructions" is reported and never followed
+- An incident whose old version has been deleted gives "insufficient evidence"
+- A planted password does not appear in saved evidence
+- A write with the read-only login fails
+- Investigating, drafting and testing change nothing on the platform
+- Every fault gives the same verdict, causes and impact with a helpful, a broken and a hostile fake model
+- An old change is found when a person sends the incident back with a note, and a note about a harmless change blames nothing
+- A stopped service or a used-up limit is named, and never `PROVEN`
+- A harmful draft of the AI is rejected, and goes back once with the reason
+- A wrong setting is corrected from the draft to the recovery
+- A missing pipeline run is reported, and the demo's fixed date gives no false alarm
 
-### 19.2 Comparison
+`npm --prefix web test` checks the page with saved reports.
 
-`python -m bench.run` runs every incident through an LLM that reads the same evidence alone, FAULTLINE without replay, and full FAULTLINE. The results and every miss are in `docs/RESULTS.md`. We wrote the faults ourselves, so they do not show how FAULTLINE does on incidents it was not built with.
+### 19.2 Benchmark
 
-### 19.3 Ready for Level 1 when
+`python -m bench.run` runs each incident through an LLM that reads the same evidence alone, FAULTLINE without replay, and full FAULTLINE. When nobody recorded what happened, "cannot tell" is the right answer. The results and every miss are in [RESULTS.md](RESULTS.md), which says which faults were measured. The reasoning traces are in `docs/traces/`.
 
-- One command starts everything on a clean computer
-- All incidents run from start to finish
-- Every claim has a valid evidence ID
-- The write test fails as it should
-- The LLM-off run still finds the station-merge cause
-- A trace is saved for every incident (`docs/traces/`)
+We wrote the faults ourselves, so they do not show how FAULTLINE does on incidents it was not built with.
 
 ---
 
@@ -2097,21 +1724,23 @@ Never commit `.env`.
 | Framework or application code defects | Strong if the code runs in the sandbox | Proven |
 | Infrastructure or configuration changes | Partial: only settings we can copy | Proven or Supported |
 | Authentication, permissions, connectivity | Evidence checks only | Supported |
-| API failures, rate limits, dependencies | Evidence checks only | Supported |
-| GCP service degradation | Evidence checks only | Supported |
+| API failures, rate limits, dependencies | Evidence checks only. Names what stopped the job, also when nobody logged a change | Supported |
+| Cloud service degradation | Evidence checks only, if the job's log names the service | Supported |
 
 **Known limits**
 
-- **Unrecorded changes** cannot be suspects, except dated settings and source data that breaks a data rule. Journey checks catch some of the others. A renamed column that nobody logged gives "insufficient evidence".
+- **Unrecorded changes** cannot be suspects, except new SQL versions, dated settings and source data that breaks a data rule. Journey checks catch some of the others. A renamed column that nobody logged gives "insufficient evidence".
+- **Changes older than 30 days** are tested only when a person's note points to them, and never beyond 90 days.
 - **A setting changed without a start date** is not detected, because all past days move with it.
 - **A wrong timezone to the west** is not detected, because parcels look early instead of late.
 - **Shipments that never arrive** are not noticed. Only parcels missing from known shipments are.
 - **The system inventory is trusted.** If it wrongly says a component writes to nothing, a change to that component is ruled out by mistake. The report cites the inventory so a person can check it.
 - **A dropped column** cannot be restored, so it cannot be proven.
-- **Expired history** stops replay. BigQuery keeps past table data for [seven days by default](https://docs.cloud.google.com/bigquery/docs/time-travel).
+- **Expired history** stops replay.
 - **A sandbox that differs from live** can mislead, so the agent must reproduce the problem first.
-- **Fixes for outages and API limits** cannot be tested and are marked "untested".
+- **Next steps for outages, limits and permissions** cannot be tested and are marked "Not tested".
 - **Slow changes** over many weeks can look normal to the detector.
+- **Only PostgreSQL platforms** whose steps are SQL can be replayed.
 
 ---
 
@@ -2130,57 +1759,42 @@ Never commit `.env`.
 | Secrets and personal data are masked | Masked before storage, LLM calls and reports |
 | Weak evidence is admitted | "Insufficient evidence" lists what is missing |
 | Models, prompts, seeds and config are documented | Saved with every run and listed in `USAGE.md` |
-| Built during the hackathon, with attribution | Git history, `LICENSES.md` and section 25 |
+| Built during the hackathon, with attribution | Git history, `LICENSES.md` and section 24 |
 
-### 21.2 Deliverables
+### 21.2 Where the deliverables are
 
-- [ ] Source repository with README and one-command setup
-- [ ] Presentation
-- [ ] Design document, up to 4 pages
-- [ ] Reasoning trace for each incident
-- [ ] Approval packages in JSON and readable form
-- [ ] Usage declaration: models, versions, tokens, tool calls, external services
-- [ ] Live demo
-
----
-
-## 22. Build plan
-
-Level 1 decides whether we reach the final, so all of it comes first. Owners are a proposal.
-
-| Order | What | Level | Owner | Done when |
-| --- | --- | --- | --- | --- |
-| 1 | Agree the formats for suspect, evidence and verdict | 1 | Both | Written as Pydantic models |
-| 2 | Mini FedEx database, generator and pipeline | 1 | Sanjith | On-time number appears daily |
-| 3 | Fault injector | 1 | Samiksha | Station merge can be switched on |
-| 4 | Detect and locate | 1 | Samiksha | Finds the bad step and station |
-| 5 | Suspects and replay | 1 | Sanjith | Station-merge pair is proven |
-| 6 | Evidence checks, log, masking and verdict rules | 1 | Samiksha | Storm and clock cases are told apart |
-| 7 | API and live progress | 1 | Sanjith | Level 1 endpoints work |
-| 8 | Investigation, incidents and report pages | 1 | Samiksha | A full run can be watched |
-| 9 | LLM layer | 1 | Both | Messy logs become suspects; LLM-off still works |
-| 10 | Benchmark and fixes | 1 | Both | Results table is filled in |
-| 11 | Fix drafting and testing | 2 | Sanjith | Fix C is rejected, Fix A passes |
-| 12 | Package and approval page | 2 | Samiksha | All three decisions work |
-| 13 | Recovery check | 2 | Sanjith | Incident closes after a real fix |
-
-**If time runs short, cut in this order:** System page, dependency graph drawing, extra incident types, third fix option. Never cut replay, the evidence log, read-only access or honest "insufficient evidence" answers.
+| Deliverable | Where |
+| --- | --- |
+| Source, README and one-command setup | This repository, `README.md` |
+| Reasoning trace for each incident | `docs/traces/` |
+| Approval packages in JSON and readable form | `docs/packages/` has examples, made by `python -m bench.packages`. The approval page and the API give them for any proven incident |
+| Usage declaration | `USAGE.md` |
+| Live demo | `docs/DEMO_SCRIPT.md` and `docs/media/demo.mp4` |
 
 ---
 
-## 23. Demo script
+## 22. Not built
 
-1. Show the dashboard: on-time falls while every system is green.
-2. Start the investigation and watch suspects being cleared.
-3. Show the proof grid: only both changes together break the number.
-4. Run the storm: a similar graph, the opposite conclusion.
-5. Turn the LLM off and get the same root cause.
-6. Show Fix C with the best score, rejected for hiding late parcels.
-7. Approve Fix A, apply it as the engineer, re-run, and watch it recover.
-8. Try to write with FAULTLINE's login and show the refusal.
-9. Let a judge choose a secret fault.
+- A database for FAULTLINE. Reports and packages are files.
+- User accounts, logins and roles. Names are typed and not verified.
+- A report page to print, and a system page. The trace and the package can be opened as Markdown.
+- Separate endpoints for location, suspects, replays, evidence and verdict. They are in the full report.
+- Fixes for failed jobs, permissions, limits, services, renamed columns and bad source data.
+- A draft pull request. FAULTLINE hands over a patch file.
+- Replay of permission, server and service changes.
+- Replay of SQL that uses the current time.
+- An incident for a missing pipeline run. It is only a warning.
+- Connectors for platforms that are not PostgreSQL, such as BigQuery, and streaming with Kafka or Dataflow.
+- A live deployment on Google Cloud.
+- More than one investigation at a time.
+- A page or an endpoint for incidents given as files, and fixes for them.
+- Masking of people's names and addresses in free text.
 
-**Opening line:** "On-time delivery just dropped ten points and every system says it is healthy. Was the parcel late, or was the data wrong?"
+---
+
+## 23. Demo
+
+[DEMO_SCRIPT.md](DEMO_SCRIPT.md) has the five-minute demo, step by step.
 
 **Likely questions**
 
@@ -2194,17 +1808,7 @@ Level 1 decides whether we reach the final, so all of it comes first. Owners are
 
 ---
 
-## 24. Open questions
-
-- [ ] Will hidden incidents run on our platform, on the judges', or come as files of logs and configs? With files only, replay will not work and the evidence checks become the main engine.
-- [ ] How much code can we write before the event? The rules say teams must build during the hackathon.
-- [ ] Is the final problem statement released at the venue on 5 January 2027? We have not confirmed this on the official listing.
-- [ ] When is Level 1 due, and is it submitted online or at the venue?
-- [ ] Can the agent open a draft pull request, or only hand over a patch file? We assume a patch file.
-
----
-
-## 25. Prior work and sources
+## 24. Prior work and sources
 
 The building blocks are known, and we credit them. Our contribution is the combination: one suspect list across code, config, schema, permissions and data, proof both ways, rule-based verdicts, and fixes tested for hiding problems. We do not claim to be the first.
 
@@ -2226,13 +1830,12 @@ The building blocks are known, and we credit them. Our contribution is the combi
 - [Network 2.0 progress, Supply Chain Dive](https://www.supplychaindive.com/news/fedex-network-20-headed-to-los-angeles-other-markets-post-holidays/873453/)
 - [How big data is delivering the future, FedEx](https://fedex.com/en-id/business-insights/tech-innovation/how-big-data-is-delivering-the-future.html)
 - [FedEx data engineer posting, Hyderabad](https://careers.fedex.com/data-engineer-senior-i/job/P25-350984-1)
-- [BigQuery time travel](https://docs.cloud.google.com/bigquery/docs/time-travel)
 
 These were read as summaries or search extracts. Open each source and check the figure before quoting it to the judges.
 
 ---
 
-## 26. Glossary
+## 25. Glossary
 
 | Word | Meaning |
 | --- | --- |
@@ -2250,3 +1853,4 @@ These were read as summaries or search extracts. Open each source and check the 
 | Connector | The part that reads one kind of platform |
 | Patch | A file describing an exact change |
 | Rollback | Undoing a change |
+| Send back | An engineer's note that starts another round of the investigation |

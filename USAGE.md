@@ -8,7 +8,7 @@
 | --- | --- |
 | Model | `openai/gpt-oss-20b`. Groq gives it no finer version number |
 | Service | Groq's API, free plan |
-| Prompts | Version `p1`, in `faultline/llm/prompts.py`. The benchmark's own question for "LLM alone" is in `bench/run.py` |
+| Prompts | Version `p3`, in `faultline/llm/prompts.py`. The benchmark's own question for "LLM alone" is in `bench/run.py` |
 | Temperature | 0 |
 | Seed | 1. Groq calls this "best effort", so the same question can still get other words |
 | Reasoning effort | `low` |

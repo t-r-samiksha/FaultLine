@@ -100,7 +100,19 @@ On a proven incident, **Draft and review a fix** opens the approval page. FAULTL
 
 A person approves one exact patch, downloads it and applies it (use the number of your incident): `python manage.py apply INC-0002.patch`. In Docker, from the folder with the patch: `docker compose run --rm -v "./INC-0002.patch:/fix.patch" platform apply /fix.patch`. FAULTLINE then only reads whether the number and the records are right again.
 
-It drafts only SQL fixes, there is no login for the approval, and [section 11.7](docs/DOCUMENTATION.md#117-what-was-built) lists the other limits.
+It drafts fixes for SQL and for settings, there is no login for the approval, and [section 11.7](docs/DOCUMENTATION.md#117-limits) lists the other limits.
+
+Real packages, as FAULTLINE wrote them, are in [`docs/packages/`](docs/packages/README.md).
+
+## Incidents given as files
+
+For a system that you may not connect, open a folder or a ZIP: the page "Open files", or `python -m faultline.open_files incident_files/complete.zip`. With the SQL and the input tables FAULTLINE replays them in its sandbox, so a cause can be PROVEN. Without them it says which files would settle it. [`incident_files/template`](incident_files/template/README.md) shows the layout. If your files have other names, the AI or fixed rules suggest which file is what, and a person confirms it.
+
+| Example | What it holds | Verdict |
+| --- | --- | --- |
+| `complete.zip` | A real export of a broken run, with SQL and tables | PROVEN |
+| `logs_only` | Two logs | SUPPORTED |
+| `messy` | Other names and formats, files missing, and an order to the AI in a chat | INSUFFICIENT_EVIDENCE, with what is missing |
 
 ## Results
 
