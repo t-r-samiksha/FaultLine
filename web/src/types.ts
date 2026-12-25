@@ -223,6 +223,15 @@ export interface EarlierResult { round: number; verdict: VerdictType | null; cau
 export interface MissingRun { last_run: string; expected: string; text: string }
 export interface AgainAnswer { again?: { started: boolean; why?: string; round?: number } | null }
 
+/** Files that a person opened, and which file is what. */
+export interface FileRole { file: string; role: string; columns: Record<string, string>; name: string | null; version: string | null }
+export interface FoundInLog { file: string; line: number; quote: string; layer: string; target: string; at: string; found_by: "rules" | "ai" }
+export interface Plan { about: Record<string, unknown>; files: FileRole[]; found: FoundInLog[]; confirmed_by: string | null }
+export interface Opened {
+  file_id: string; standard: boolean; unknown: string[]; said: string[]; plan: Plan; looks: Record<string, string>; columns: Record<string, string[]>;
+  roles: Record<string, { needed: string[]; optional: string[] }>;
+}
+
 export interface Connection {
   platform: string; platform_title: string; can_start: boolean; best: string[];
   items: { name: string; state: "ready" | "missing" | "not possible"; text: string }[];

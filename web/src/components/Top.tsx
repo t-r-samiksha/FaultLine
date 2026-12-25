@@ -18,7 +18,7 @@ export function Top({ isSaved, connected = true }: { isSaved: boolean; connected
     <>
       <header className="top">
         <a className="brand" href="/" aria-label="FAULTLINE, all incidents">FAULTLINE</a>
-        <nav aria-label="Pages"><a href="/live">Follow live</a><a href="/">Incidents</a><a href="/saved">Saved runs</a><a href="/connect">Connect</a></nav>
+        <nav aria-label="Pages"><a href="/live">Follow live</a><a href="/">Incidents</a><a href="/saved">Saved runs</a><a href="/files">Open files</a><a href="/connect">Connect</a></nav>
         {isSaved ? <span className="saved">Saved run</span>
           : <span className={connected ? "live" : "live lost"} role="status">{connected ? "Live" : "Connection lost. Reconnecting"}</span>}
       </header>

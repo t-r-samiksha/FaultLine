@@ -59,8 +59,8 @@ export function SavedInvestigationPage({ id }: { id: string }) {
 function headline(report: Report): string {
   const d = report.detection;
   if (!d) return isOver(report.status ?? "failed") ? "Nothing was measured" : "Measuring the latest number";
-  const normally = `normally ${metricValue(d.expected, d.metric)}`;
-  if (d.actual === null) return `${metricName(d.metric)} has no number, ${normally}`;
+  const normally = d.expected === null ? "and what is normal is not known" : `normally ${metricValue(d.expected, d.metric)}`;
+  if (d.actual === null) return `${metricName(d.metric)} ${metricName(d.metric) === "The number" ? "is missing" : "has no number"}, ${normally}`;
   return `${metricName(d.metric)} was ${metricValue(d.actual, d.metric)}, ${normally}`;
 }
 
@@ -86,6 +86,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
   const [openId, setOpenId] = useState<string | null>(null);
   const d = report.detection;
   const running = report.status !== undefined && !isOver(report.status);
+  const fromFiles = report.platform === "files";
   const verdict = running && !report.verdict ? { text: "Investigating", look: "running" } : verdictWords(report.verdict?.verdict, d?.status);
   return (
     <OpenEvidence.Provider value={setOpenId}>
@@ -124,11 +125,12 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
             <div className="board">
               <div className="stack"><MetricChart report={report} /><Where location={report.location} /></div>
               <Suspects report={report} />
-              <div className="stack"><Proof report={report} />{!isSaved && !running && report.verdict?.verdict === "PROVEN" && <p className="panel"><a href={`/incidents/${report.incident_id}/approval`}>{report.fix ? "Open the fix" : "Draft and review a fix"}</a>{report.fix && <>. {FIX_WORDS[report.fix] ?? report.fix}</>}</p>}<Impact impact={report.impact} running={running} /></div>
+              <div className="stack"><Proof report={report} />{!isSaved && !running && !fromFiles && report.verdict?.verdict === "PROVEN" && <p className="panel"><a href={`/incidents/${report.incident_id}/approval`}>{report.fix ? "Open the fix" : "Draft and review a fix"}</a>{report.fix && <>. {FIX_WORDS[report.fix] ?? report.fix}</>}</p>}<Impact impact={report.impact} running={running} /></div>
             </div>
             {!!report.next_steps?.length && <section className="panel"><h2>What a person can do now</h2><ol className="plain">{report.next_steps.map((s) => <li key={s}>{s}</li>)}</ol></section>}
             <SentBack report={report} />
-            {!isSaved && !running && report.verdict && [null, undefined, "no_fix", "sent_back", "rejected"].includes(report.fix) && <SendBackForm key={report.sent_back?.round ?? 0} report={report} />}
+            {fromFiles && !running && <p className="panel">This incident came from files, so there is no system on which a fix could be tested. <a href="/files">Open files again</a> to add what is missing.</p>}
+            {!isSaved && !running && !fromFiles && report.verdict && [null, undefined, "no_fix", "sent_back", "rejected", "not_recovered"].includes(report.fix) && <SendBackForm key={report.sent_back?.round ?? 0} report={report} />}
             <Rounds report={report} />
             <div className="columns"><Why report={report} /><OtherNumbers report={report} /></div>
             <div className="columns"><Written report={report} /><Assistant report={report} /></div>

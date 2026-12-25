@@ -194,3 +194,5 @@ button:disabled { opacity: .55; cursor: default; }
 .late-run { margin: 0; padding: .7rem 1.2rem; background: var(--weak-soft); border-bottom: 3px solid var(--weak); }
 label input:not([type]) { display: block; width: 100%; max-width: 20rem; font: inherit; padding: .3rem; margin: .3rem 0; }
 summary { cursor: pointer; font-weight: 600; }
+.look { font-size: .75rem; font-weight: 400; max-width: 24rem; overflow-x: auto; background: var(--ground); padding: .4rem; }
+.pair { display: block; font-size: .85rem; margin: .15rem 0; } .connection thead th { font-size: .86rem; }
