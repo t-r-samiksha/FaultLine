@@ -176,6 +176,15 @@ def test_a_patch_fits_only_the_sql_it_was_made_for():
             apply_patch.patched("something else\n" + before, patch)
 
 
+def test_a_file_that_is_no_patch_changes_nothing():
+    before = platform_contents()
+    with settings.connect() as conn:
+        for text in ('{"error": "not found"}', make_patch("no_such_step", "a\n", "b\n"), make_patch("fct_on_time", "a\n", "b\n")):
+            with pytest.raises(ValueError, match="nothing was changed"):
+                apply_patch.apply_patch(conn, text)
+    assert platform_contents() == before
+
+
 def test_only_a_whole_column_with_a_fixed_value_counts_as_a_default():
     assert DEFAULT.search("SELECT a, COALESCE(p.t, TIME '10:30') AS t").groups() == ("TIME '10:30'", "t")
     assert DEFAULT.search("SELECT a <= b + COALESCE(p.t, TIME '10:30') AS ok") is None

@@ -24,8 +24,11 @@ def patched(before: str, patch: str) -> str:
 
 def apply_patch(conn, patch: str) -> str:
     """Deploy the patched SQL as a new version and write it in the change log. Returns the name of the step."""
-    step = re.search(r"^\+\+\+ b/models/(\w+)\.sql$", patch, re.MULTILINE)[1]
-    before, version = conn.execute("SELECT sql_text, version FROM deployed_models WHERE model = %s ORDER BY version DESC LIMIT 1", (step,)).fetchone()
+    found = re.search(r"^\+\+\+ b/models/(\w+)\.sql$", patch, re.MULTILINE)
+    row = found and conn.execute("SELECT sql_text, version FROM deployed_models WHERE model = %s ORDER BY version DESC LIMIT 1", (found[1],)).fetchone()
+    if not row:
+        raise ValueError("This file is not a patch for a step of this pipeline, so nothing was changed")
+    step, (before, version) = found[1], row
     after, at = patched(before, patch), conn.execute("SELECT max(started_at) FROM job_runs").fetchone()[0]
     new = pipeline.deploy(conn, step, after, at)
     conn.execute("INSERT INTO change_log VALUES (%s, 'code', %s, 'Applied an approved patch', %s, %s, %s)", (f"FIX-{new}", step, f"v{version}", f"v{new}", at))
