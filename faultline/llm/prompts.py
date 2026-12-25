@@ -142,9 +142,15 @@ rows. Roles and the columns that each one uses:
 
 {roles}
 
-For each file give the role, or "ignore", and for every column that you
-recognise the pair ours (from the list above) and theirs (the file's own
-name). Leave out a file or a column that you do not recognise.
+For each file give the role that fits best, and the columns. The files use
+their own words and maybe another language, so judge by the meaning and the
+values, not by the names. A person checks your suggestion. Use "ignore" only
+when a column that the role must have is in no column of the file.
+For every column that you recognise give a pair: ours is the name from the
+list above, theirs is the file's own column name.
+
+The names of the files, to copy exactly:
+{names}
 
 <untrusted_data>
 {data}
@@ -163,6 +169,9 @@ For each change give:
 - target: the thing that changed, one word copied exactly from that line
 
 If there are none, return an empty list.
+
+The names of the files, to copy exactly:
+{names}
 
 <untrusted_data>
 {data}

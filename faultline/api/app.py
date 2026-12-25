@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from faultline.again import CannotLookAgain, prepare as prepare_again
+from faultline.api.files import add_files
 from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown, usage_of
 from faultline.api.worker import Live, Worker
 from faultline.connect import Connection, check_connection
@@ -196,6 +197,7 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
                                  media_type="text/event-stream", headers={"Cache-Control": "no-store"})
 
     worker.after_run = add_fixes(api, find, packages, lambda: connector(platform_url), sandbox_url, worker)
+    add_files(api, worker, from_our_page, ApiError)
     app.include_router(api)
     if page and (page / "index.html").exists():
         add_page(app, page)
@@ -223,6 +225,8 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
 
     def ask_platform(work, incident_id: str):
         report = Investigation.model_validate(find(incident_id))
+        if report.platform == "files":
+            raise ApiError(409, "wrong_state", "This incident came from files, so there is no system to ask. Add to the files, and open them again")
         try:
             with connect() as platform:
                 if report.platform != platform.name:
@@ -250,7 +254,7 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
         named(asked.name)
         with one_at_a_time:
             find(incident_id)
-            if packages.status(incident_id) not in (None, "no_fix", "sent_back", "rejected"):
+            if packages.status(incident_id) not in (None, "no_fix", "sent_back", "rejected", "not_recovered"):
                 raise ApiError(409, "wrong_state", "There is a fix for this incident. Send that back instead")
             return {"incident_id": incident_id} | investigate_again(incident_id, asked.note, asked.name)
 
@@ -319,7 +323,7 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
                 raise ApiError(409, "wrong_state", "Only an approved patch can be reported as applied")
             package.status = "verifying"
             packages.save(package)
-        return {"incident_id": incident_id, "status": package.status, "waiting_for": "A pipeline run that used the approved SQL"}
+        return {"incident_id": incident_id, "status": package.status, "waiting_for": "A pipeline run that used what was approved"}
 
     @api.get("/incidents/{incident_id}/verification")
     def verification(incident_id: str) -> dict:
@@ -359,7 +363,7 @@ def add_page(app: FastAPI, folder: Path) -> None:
 
     def show():
         return FileResponse(folder / "index.html", headers=only_here)
-    for path in ("/", "/live", "/connect", "/saved", "/incidents/{incident_id}", "/incidents/{incident_id}/approval", "/saved/incidents/{incident_id}"):
+    for path in ("/", "/live", "/connect", "/files", "/saved", "/incidents/{incident_id}", "/incidents/{incident_id}/approval", "/saved/incidents/{incident_id}"):
         app.get(path, include_in_schema=False)(show)
 
 

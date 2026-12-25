@@ -19,10 +19,12 @@ def guess_files(client: LLMClient, files: dict[str, str], roles: str) -> LLMResu
             texts.append(mask_source(SourceText(kind=f"file {name}", text=look)))
 
     def check(answer: FileGuesses) -> None:
-        if not {guess.file for guess in answer.files} <= set(files):
-            raise Rejected("it named a file that was not given")
+        if answer.files and not {guess.file for guess in answer.files} & set(files):
+            raise Rejected("it named only files that were not given")
+        if all(guess.role == "ignore" for guess in answer.files):
+            raise Rejected("it recognised no file. Compare the first rows with the meaning of each role once more")
 
-    return ask(client, "guess_files", GUESS_FILES.format(roles=roles, data=as_data(texts)), FileGuesses, check, texts)
+    return ask(client, "guess_files", GUESS_FILES.format(roles=roles, names="\n".join(files), data=as_data(texts)), FileGuesses, check, texts)
 
 
 def changes_in_logs(client: LLMClient, logs: dict[str, str]) -> LLMResult:
@@ -34,10 +36,10 @@ def changes_in_logs(client: LLMClient, logs: dict[str, str]) -> LLMResult:
             left -= len(text)
 
     def check(answer: LogChanges) -> None:
-        if not {change.file for change in answer.changes} <= set(logs):
-            raise Rejected("it named a file that was not given")
+        if answer.changes and not {change.file for change in answer.changes} & set(logs):
+            raise Rejected("it named only files that were not given")
 
-    return ask(client, "changes_in_logs", READ_LOGS.format(data=as_data(texts)), LogChanges, check, texts)
+    return ask(client, "changes_in_logs", READ_LOGS.format(names="\n".join(logs), data=as_data(texts)), LogChanges, check, texts)
 
 
 def ask(client: LLMClient, task: str, prompt: str, answer_format, check, texts: list[SourceText]) -> LLMResult:

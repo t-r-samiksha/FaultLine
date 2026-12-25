@@ -1,0 +1,9 @@
+2027-01-11 23:00:02 UTC INFO  job=stg_scans account=pipeline_job started
+2027-01-11 23:01:10 UTC INFO  job=stg_scans account=pipeline_job finished, 114000 rows
+2027-01-11 23:01:11 UTC INFO  job=int_journey account=pipeline_job started
+2027-01-11 23:02:40 UTC INFO  job=int_journey account=pipeline_job finished, 38000 rows
+2027-01-12 23:00:02 UTC INFO  job=stg_scans account=pipeline_job started
+2027-01-12 23:01:09 UTC INFO  job=stg_scans account=pipeline_job finished, 116000 rows
+2027-01-12 23:01:10 UTC INFO  job=int_journey account=pipeline_job started
+2027-01-12 23:01:12 UTC ERROR job=int_journey account=pipeline_job permission denied for table stations
+2027-01-12 23:01:12 UTC WARN  the jobs after it were not started

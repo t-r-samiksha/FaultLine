@@ -237,7 +237,9 @@ def test_no_endpoint_changes_the_platform(merged, quick):
             ("/incidents/{incident_id}/fixes", "get"), ("/incidents/{incident_id}/package", "get"),
             ("/incidents/{incident_id}/package/patch", "get"), ("/incidents/{incident_id}/verification", "get"),
             ("/incidents/{incident_id}/package", "post"), ("/incidents/{incident_id}/decision", "post"),
-            ("/incidents/{incident_id}/applied", "post"), ("/incidents/{incident_id}/again", "post")}
+            ("/incidents/{incident_id}/applied", "post"), ("/incidents/{incident_id}/again", "post"),
+            # Files that a person opens. They are read in memory: tests/test_files.py
+            ("/files", "get"), ("/files", "post"), ("/files/open", "post"), ("/files/{file_id}/investigate", "post")}
         assert api.signal()[0] == 202
         for path in ("/health", "/connection", "/incidents", f"/incidents/{incident_id}", f"/incidents/{incident_id}/trace"):
             api.get(path)

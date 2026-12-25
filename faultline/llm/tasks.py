@@ -1,4 +1,4 @@
-"""The three things we ask the LLM to do. Each returns an LLMResult and never raises because of the model."""
+"""Three things we ask the LLM to do during an investigation. The others: file_reader.py and fix_writer.py. Each returns an LLMResult and never raises because of the model."""
 from faultline.formats import Claim, Verdict
 from faultline.llm import prompts
 from faultline.llm.client import LLMClient

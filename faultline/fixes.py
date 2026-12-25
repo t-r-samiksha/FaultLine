@@ -487,6 +487,8 @@ def main() -> None:
     if not re.fullmatch(r"INC-\d{4,9}", args.incident_id) or not path.exists():
         sys.exit("No such incident in runs/")
     report, packages = Investigation.model_validate_json(path.read_text(encoding="utf-8")), Packages(RUNS)
+    if report.platform not in CONNECTORS:
+        sys.exit("This incident came from files, so there is no system on which a fix could be tested")
     load_env()
     own = [(step, Path(file).read_text(encoding="utf-8")) for step, _, file in (text.partition("=") for text in args.own)]
     try:

@@ -118,6 +118,8 @@ def main() -> None:
     if not re.fullmatch(r"INC-\d{4,9}", args.incident_id) or not path.exists():
         sys.exit("No such incident in runs/")
     report = Investigation.model_validate_json(path.read_text(encoding="utf-8"))
+    if report.platform not in CONNECTORS:
+        sys.exit("This incident came from files. Add what is missing to the files, and open them again")
     load_env()
     try:
         with CONNECTORS[report.platform]() as connector:

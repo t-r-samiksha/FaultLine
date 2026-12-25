@@ -88,6 +88,7 @@ class Job:
     metric: str
     log: EvidenceLog
     live: Live = field(default_factory=Live)
+    files: object | None = None     # the connector of files that a person opened. Otherwise the platform is read
     again: bool = False         # a person sent it back. If this round fails, the earlier report counts again
 
 
@@ -169,6 +170,16 @@ class Worker:
             self.changed.notify_all()
         self.news.changed()
 
+    def request_files(self, connector) -> str:
+        """Queue an investigation of files that a person opened. It never touches the platform."""
+        with self.changed:
+            live = Live(self.news)
+            log = EvidenceLog(self.store.folder, on_step=live.add)
+            self.jobs.append(Job(log.run.incident_id, "", connector.main_metric, log, live, files=connector))
+            self.changed.notify_all()
+        self.news.changed()
+        return log.run.incident_id
+
     def give_up(self, job: Job, reason: str) -> None:
         if not job.again:
             return fail(job, reason)
@@ -210,6 +221,10 @@ class Worker:
 
     def run_job(self, job: Job) -> bool:
         """False when the platform cannot be read yet."""
+        if job.files:
+            with job.files as connector:
+                investigate(connector, job.metric, sandbox_url=self.sandbox_url, log=job.log, llm=self.new_llm())
+            return True
         try:
             connector = self.connector.holding(self.platform_url)
         except PlatformUnavailable:

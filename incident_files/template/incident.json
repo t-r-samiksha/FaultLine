@@ -1,0 +1,20 @@
+{
+  "title": "Example company",
+  "metric": "good_pct",
+  "step": "daily_number",
+  "day_column": "day",
+  "value_column": "good_pct",
+  "timezone": "UTC",
+  "words": {
+    "records": "orders",
+    "good": "good",
+    "bad": "bad"
+  },
+  "records": {
+    "table": "orders",
+    "id": "order_id",
+    "day": "day",
+    "results": "order_results",
+    "good": "is_good"
+  }
+}

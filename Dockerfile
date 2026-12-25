@@ -27,6 +27,7 @@ ENTRYPOINT ["python", "manage.py"]
 # 3. FAULTLINE: the API, the watcher and the page.
 FROM python AS faultline
 COPY faultline/ faultline/
+COPY incident_files/ incident_files/
 COPY --from=page /web/dist web/dist
 RUN mkdir runs && chown app runs
 USER app
