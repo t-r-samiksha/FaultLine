@@ -61,7 +61,7 @@ export function Approval({ id, pack, problem, busy, note, setNote, act }: Shown)
           <>
             <section className="panel">
               <h2>Fixes that were tested</h2>
-              <div className="scroll"><table className="fixes">
+              <div className="wide"><table className="fixes">
                 <thead><tr><th scope="col">Fix</th><th scope="col">Number</th>{TESTS.map((t) => <th key={t} scope="col">{t}</th>)}<th scope="col">Result</th></tr></thead>
                 <tbody>{pack.fixes.map((fix) => (
                   <tr key={fix.fix_id}>
