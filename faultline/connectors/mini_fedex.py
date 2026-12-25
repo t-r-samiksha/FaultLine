@@ -126,7 +126,7 @@ WHERE s.promise_date = %s"""
 LATE_JOURNEYS = """
 WITH hub AS (
     SELECT s.promise_date, s.origin_hub, j.tracking_no,
-           (j.hub_departed_at AT TIME ZONE h.timezone) - s.promise_date AS left_hub
+           extract(epoch FROM (j.hub_departed_at AT TIME ZONE h.timezone) - s.promise_date) AS left_hub
     FROM int_journey j JOIN shipments s ON s.tracking_no = j.tracking_no
     JOIN stations h ON h.station_code = s.origin_hub WHERE s.promise_date = ANY(%s)
 ), latest AS (
@@ -137,7 +137,7 @@ WITH hub AS (
 SELECT count(*) AS late,
        count(*) FILTER (WHERE j.delivered_at > j.delivered_received_at + interval '5 minutes') AS future_scan,
        count(*) FILTER (WHERE j.delivered_at < j.out_for_delivery_at) AS wrong_order,
-       count(*) FILTER (WHERE hub.left_hub > usual.left_hub + interval '15 minutes') AS left_hub_late
+       count(*) FILTER (WHERE hub.left_hub > usual.left_hub + 15 * 60) AS left_hub_late
 FROM fct_on_time f JOIN shipments s ON s.tracking_no = f.tracking_no
 JOIN int_journey j ON j.tracking_no = f.tracking_no
 LEFT JOIN hub ON hub.tracking_no = f.tracking_no LEFT JOIN usual ON usual.origin_hub = s.origin_hub
@@ -612,7 +612,7 @@ WHERE s.promise_date = %s AND {chosen.bad} {group}""", (day, value) if field els
             label = f"Store {old[1]} as {old[2]} again"
         else:
             return None, f"The old type of {table}.{old[1]} is not recorded", None
-        return Undo(label, table, command.as_string(self.conn), changes_shape=True), "", None
+        return Undo(label, table, command.as_string(), changes_shape=True), "", None
 
     def _undo_bad_data(self, rule: str, value: str) -> tuple[Undo | None, str, Fact | None]:
         """Leave out the repeated scans, or turn an unknown value back into the known one."""

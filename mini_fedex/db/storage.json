@@ -1,0 +1,4 @@
+{"identities": [
+  {"name": "company", "credentials": [{"accessKey": "company", "secretKey": "company-secret"}], "actions": ["Admin", "Read", "Write", "List"]},
+  {"name": "faultline_reader", "credentials": [{"accessKey": "faultline-reader", "secretKey": "reader-secret"}], "actions": ["Read", "List"]}
+]}

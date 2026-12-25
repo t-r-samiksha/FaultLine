@@ -33,6 +33,7 @@ class Table:
 class Bundle:
     def __init__(self, path: Path | None = None, zipped: bytes | None = None, name: str | None = None):
         self.files: dict[str, bytes] = {}
+        self.came_from: dict[str, str] = {}        # for files from a storage server: the exact place of each
         self.total = 0
         self.name = name or (path.stem if path else "files")
         if zipped is not None or (path and path.is_file()):
@@ -43,6 +44,13 @@ class Bundle:
             raise UnsafeFiles("There is no such folder or ZIP file")
         if not self.files:
             raise UnsafeFiles("There are no files here that FAULTLINE can read: " + ", ".join(sorted(KINDS)))
+
+    @classmethod
+    def empty(cls, name: str) -> "Bundle":
+        """For files that come one by one, each through _keep."""
+        bundle = cls.__new__(cls)
+        bundle.files, bundle.came_from, bundle.total, bundle.name = {}, {}, 0, name
+        return bundle
 
     @staticmethod
     def _small(path: Path) -> bytes:

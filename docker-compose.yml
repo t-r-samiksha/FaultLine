@@ -95,6 +95,7 @@ services:
       CONNECT_SCANNERS: ${CONNECT_SCANNERS:-}         # empty: not connected
       CONNECT_BOOKINGS: ${CONNECT_BOOKINGS:-}
       CONNECT_CODE: ${CONNECT_CODE:-}
+      CONNECT_STORAGE: ${CONNECT_STORAGE:-}
       LLM_ENABLED: ${LLM_ENABLED:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-}
       LLM_MODEL: ${LLM_MODEL:-}
@@ -155,6 +156,17 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+
+  # The company's file storage, S3-compatible: incident folders and archived scans. python -m mini_fedex.storage fills it.
+  file-storage:
+    image: chrislusf/seaweedfs:4.59
+    profiles: [connectors]
+    command: server -dir=/data -s3 -s3.config=/etc/storage.json -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=64 -volume.max=20
+    mem_limit: 384m
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - ./mini_fedex/db/storage.json:/etc/storage.json:ro
 
 networks:
   sandbox:

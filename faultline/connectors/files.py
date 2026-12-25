@@ -229,6 +229,8 @@ class FilesConnector:
             lines.setdefault(file, []).append(int(line))
         request = "; ".join(f"Read {file}, lines {min(lines[file])} to {max(lines[file])}" if file in lines else f"Read {file}, no line fits" for file in files) \
             or f"There is no file with {what or role}"
+        if places := [f"{file} is {self.bundle.came_from[file]}" for file in files if file in self.bundle.came_from]:
+            request += f". {'; '.join(places)}"
         if self.plan.confirmed_by:
             request += f". {self.plan.confirmed_by} confirmed what each file is"
         return Fact(f"{self.title} files", request + (f". {what}" if what and files else ""), rows)

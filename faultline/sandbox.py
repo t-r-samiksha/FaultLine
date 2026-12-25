@@ -111,6 +111,12 @@ class Sandbox:
             self.conn.rollback()
 
 
+def open_sandbox(connector, url: str):
+    """The connector's own sandbox if it has one. Otherwise ours."""
+    own = getattr(connector, "open_sandbox", None)
+    return own() if own else Sandbox(url)
+
+
 def pipeline_with(order: list[str], code: dict[str, str], undos: dict[str, Undo],
                   on: set[str]) -> tuple[list[tuple[str, str]], list[Undo]]:
     """The SQL of each step, and the data repairs, when only the changes in `on` are kept."""

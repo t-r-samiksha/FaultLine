@@ -1,6 +1,7 @@
 """Open an incident that somebody gave us as files.
 
 python -m faultline.open_files incident_files/complete.zip                  say what each file is, and investigate when the layout is the standard one
+python -m faultline.open_files storage:complete                              the same, from the connected file storage
 python -m faultline.open_files incident_files/messy                         other names: writes a suggestion for a person to check
 python -m faultline.open_files incident_files/messy --plan plan.json --name "Asha"      investigate with the checked plan
 
@@ -9,16 +10,18 @@ nothing is investigated before a person has confirmed it.
 """
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
 from pydantic import ValidationError
 
-from faultline.connectors.base import PlatformError
+from faultline.connectors.base import PlatformError, PlatformUnavailable
 from faultline.connectors.bundle import Bundle
 from faultline.connectors.files import (LAYERS, NAME, NEEDED, OPTIONAL, About, BadFiles, FileRole, FilesConnector, FoundInLog, Plan, guess_layer,
                                         guess_target, moment)
+from faultline.connectors.storage import Storage
 from faultline.env import load_env
 from faultline.investigate import RUNS, investigate, show
 from faultline.llm.client import LLMClient
@@ -47,6 +50,22 @@ MEANING = {
     "notes": "messages that people wrote. at: when. text: the message"}
 A_CHANGE = re.compile(r"\b(?:changed|updated|deployed|released|rolled out|revoked|granted|removed|renamed|lowered|raised|moved|migrated|switched|set to|now uses|may no longer)\b", re.IGNORECASE)
 MOST_FOUND = 40
+
+
+def storage() -> Storage | None:
+    """The connected file storage, or None when there is none."""
+    url = os.getenv(Storage.address)
+    return Storage(url) if url else None
+
+
+def from_storage(name: str) -> Bundle:
+    connected = storage()
+    if connected is None:
+        raise PlatformUnavailable("No file storage is connected. Set CONNECT_STORAGE")
+    try:
+        return connected.open(name)
+    finally:
+        connected.close()
 
 
 def make_plan(bundle: Bundle, llm: LLMClient | None = None) -> tuple[Plan, list[str], list[str]]:
@@ -185,14 +204,14 @@ def confirmed(bundle: Bundle, plan: Plan, name: str) -> Plan:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Investigate an incident that was given as files")
-    parser.add_argument("path", type=Path, help="a folder or a ZIP file")
+    parser.add_argument("path", help="a folder, a ZIP file, or storage:NAME for an incident in the connected file storage")
     parser.add_argument("--plan", type=Path, help="which file is what, after a person has checked it")
     parser.add_argument("--name", help="who checked the plan. Needed with --plan, saved, and not verified")
     args = parser.parse_args()
     load_env()
     llm = LLMClient.from_env()
     try:
-        bundle = Bundle(args.path)
+        bundle = from_storage(args.path[8:]) if args.path.startswith("storage:") else Bundle(Path(args.path))
         if args.plan:
             if not args.name:
                 sys.exit("Say who checked the plan: --name")

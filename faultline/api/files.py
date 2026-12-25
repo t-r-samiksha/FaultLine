@@ -12,7 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from faultline.connectors.base import PlatformError
 from faultline.connectors.bundle import MAX_TOTAL, Bundle
 from faultline.connectors.files import NEEDED, OPTIONAL, FilesConnector, Plan
-from faultline.open_files import confirmed, look, make_plan
+from faultline.open_files import confirmed, from_storage, look, make_plan, storage
 from faultline.security.masking import mask
 
 EXAMPLES = Path(os.getenv("INCIDENT_FILES", Path(__file__).parents[2] / "incident_files"))
@@ -55,11 +55,23 @@ def add_files(api: APIRouter, worker, from_our_page, error) -> None:
 
     @api.get("/files")
     def list_files() -> dict:
-        """The sets of files that are on this computer, in the folder incident_files/."""
-        return {"items": list(examples())}
+        """The sets of files on this computer, in the folder incident_files/, and in the file storage when one is connected."""
+        items, why = list(examples()), None
+        try:
+            if connected := storage():
+                items += [f"storage:{name}" for name in connected.incidents()]
+                connected.close()
+        except PlatformError as problem:        # the files on this computer still work
+            why = mask(str(problem))
+        return {"items": items, "storage_problem": why}
 
     @api.post("/files/open", dependencies=[Depends(from_our_page)])
     def open_example(example: Example) -> dict:
+        if example.name.startswith("storage:"):
+            try:
+                return show(from_storage(example.name[8:]))
+            except PlatformError as problem:
+                raise error(422, "invalid_input", mask(str(problem))) from None
         path = examples().get(example.name)         # only a name from the list, so no path can be asked for
         if path is None:
             raise error(404, "not_found", "There are no such files")

@@ -33,7 +33,7 @@ from faultline.investigate import RUNS
 from faultline.llm.client import LLMClient
 from faultline.llm.fix_writer import new_fixed_values, not_one_select, write_fixes
 from faultline.llm.formats import CallRecord, LLMResult
-from faultline.sandbox import SANDBOX_URL, Sandbox, SandboxError, pipeline_with
+from faultline.sandbox import SANDBOX_URL, SandboxError, open_sandbox, pipeline_with
 from faultline.security.masking import mask
 
 # COALESCE(x, TIME '10:30') AS name: the fixed value that a step uses when it finds nothing.
@@ -170,7 +170,7 @@ class Bench:
         self.others = [n for n in self.numbers if n is not self.live]
 
     def __enter__(self):
-        self.sandbox = Sandbox(self.sandbox_url).__enter__()
+        self.sandbox = open_sandbox(self.connector, self.sandbox_url).__enter__()
         try:
             self.log.record(self.sandbox.load(self.connector, self.tables, same_weekdays(self.day) + [self.day]))
             for fact in self.sandbox.load_needed(self.undos.values()):

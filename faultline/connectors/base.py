@@ -203,6 +203,10 @@ class Connector(Protocol):
         """One row about the commit behind a change of SQL: {found, commit, author, at, message, file, diff, link}, or {found: False, why}.
         None when there is no repository, or no SQL to compare. Leave this out if there is no repository."""
 
+    def open_sandbox(self):
+        """A place to re-run the pipeline, when the platform needs another database engine than PostgreSQL. It has load, load_needed and run,
+        like Sandbox in faultline/sandbox.py. Leave this out to use that one."""
+
     def why_no_replay(self) -> str | None:
         """Why the sandbox has nothing to run, or None. Leave this out if the platform keeps its SQL."""
 

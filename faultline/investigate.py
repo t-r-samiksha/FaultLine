@@ -24,7 +24,7 @@ from faultline.env import load_env
 from faultline.formats import DetectionStatus, Investigation, ReplayOutcome, SuspectStatus, VerdictType
 from faultline.llm.client import LLMClient
 from faultline.next_checks import look_further
-from faultline.sandbox import SANDBOX_URL, Sandbox, SandboxError, pipeline_with
+from faultline.sandbox import SANDBOX_URL, SandboxError, open_sandbox, pipeline_with
 
 RUNS = Path(__file__).parent.parent / "runs"
 VERDICT_INPUTS = {"ran", "reproduced_live", "still_bad_with_all_undone", "undone_matches_live", "confirmed_both_ways",
@@ -150,7 +150,7 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
         return results, by_run, settle(connector, log, metric, jobs, llm)
     log.trace.state("investigating", step="replay")
     try:
-        with Sandbox(sandbox_url) as sandbox:
+        with open_sandbox(connector, sandbox_url) as sandbox:
             began = time.monotonic()
             copied = sandbox.load(connector, sorted(inputs - set(order)), same_weekdays(day) + [day])
             copied_id = log.record(copied)
