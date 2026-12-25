@@ -6,12 +6,12 @@
 | --- | --- |
 | Team | CodeX (Samiksha and Sanjith) |
 | Event | IITM FedEx SMART Center Hackathon: Self-Healing Platform |
-| Status | Level 1 is built. Level 2 (fixes, approval and recovery) is a design |
+| Status | Level 1 is built. Level 2 (fixes, approval and recovery) is built in a smaller form: section 11.7 lists the differences |
 | Last updated | 25 December 2026 |
 
 > The LLM suggests, our code proves, and a human decides.
 
-**What is built:** detect, locate, suspects, replay, evidence checks, verdict, impact, the LLM layer, the API and the live page. **What is not:** everything marked Level 2, which means steps 6 to 11 of the workflow, section 11, the database tables of section 13 and the endpoints marked 2 in section 14. Our measured results are in `docs/RESULTS.md`. Numbers marked "early test", and the station-merge numbers in section 5, come from small experiments before the build.
+**What is built:** detect, locate, suspects, replay, evidence checks, verdict, impact, the LLM layer, the API, the live page, and the smaller Level 2 of section 11.7. **What is not:** the database tables of section 13, the roles of section 14.1, fixes drafted by the LLM, and the report page. Our measured results are in `docs/RESULTS.md`. Numbers marked "early test", and the station-merge numbers in section 5, come from small experiments before the build.
 
 ---
 
@@ -54,9 +54,9 @@ FAULTLINE is a read-only AI agent for data platforms. When a number suddenly loo
 2. finds where the data goes wrong
 3. lists everything that changed
 4. undoes those changes in a sandbox and re-runs the pipeline until it finds the cause
-5. drafts and tests a fix (Level 2, not built)
-6. hands an engineer a package to approve (Level 2, not built)
-7. checks that the applied fix worked (Level 2, not built)
+5. drafts and tests a fix (Level 2)
+6. hands an engineer a package to approve (Level 2)
+7. checks that the applied fix worked (Level 2)
 
 **What makes it different**
 
@@ -191,9 +191,8 @@ sequenceDiagram
     F->>F: Apply verdict rules
     F->>L: Masked notes and the finished verdict
     L-->>F: Leads and a summary, checked by our code
-    Note over F,E: From here on: Level 2, not built
-    F->>L: Ask for fixes
-    L-->>F: Draft patches
+    Note over F,E: From here on: Level 2, when the engineer asks for it
+    F->>F: Draft patches
     F->>S: Test each patch
     S-->>F: Pass or fail
     F->>E: Approval package
@@ -906,7 +905,7 @@ Every fact the agent retrieves is saved before it is used. Each entry holds an I
 | Time for replay | 10 minutes |
 | LLM calls | 20, and 2 minutes of LLM time. Waiting for a free limit is counted apart, up to 150 seconds |
 | One database query | 30 seconds |
-| Fix attempts | 3 (Level 2) |
+| Drafted fixes | One for each changed SQL step, and at most 2 for each fixed value in it |
 
 When a limit is reached, the verdict is `INSUFFICIENT_EVIDENCE` unless the proof was already complete.
 
@@ -940,7 +939,7 @@ Parcels that are on time in both runs, missing in both, or counted only in the b
 
 ## 11. Fixing, approval and verification
 
-**Level 2: a design, not built.**
+**Built in a smaller form.** Sections 11.1 to 11.6 are the design. Section 11.7 says what the code does and where it differs.
 
 ### 11.1 Five tests for a fix
 
@@ -1004,6 +1003,39 @@ If the package changes after the engineer opened it, the approval is refused and
 
 Failed fixes stay in the evidence log, so the same fix is not suggested twice.
 
+### 11.7 What was built
+
+The code is `faultline/fixes.py`, the endpoints are in `faultline/api/app.py`, and the page is `web/src/pages/Approval.tsx`. Nothing happens until a person clicks **Draft and test fixes** or runs `python -m faultline.fixes INC-0007`.
+
+**Where the drafts come from.** No LLM and no knowledge of an incident:
+
+1. For each cause that is a change of SQL: put the earlier SQL back.
+2. For each fixed value in that step, such as `COALESCE(x, TIME '10:30')`: try the values that the column already has. This is what a hurried person would do, and it often gives a better number for the wrong reason.
+3. An engineer's own SQL: `--try fct_on_time=my_fix.sql`. It must pass the same tests.
+
+**Result for the station merge**
+
+| Fix | On-time | Really late but hidden | Result |
+| --- | --- | --- | --- |
+| Put back the SQL from before the clean-up | 96.4% | 0 | Recommended |
+| Use 12:00 as the default promise | **96.7%** | **6** | Rejected, although the number is better |
+
+**Differences from the design**
+
+| Design | Built |
+| --- | --- |
+| The LLM drafts fixes | Fixed rules draft them, or an engineer writes them |
+| "Contained" checks other stations | It checks every other parcel, the other watched numbers and the past days in the sandbox |
+| SQLGlot checks that a patch is one `SELECT` | The sandbox accepts only one query for each step. No new library |
+| Config changes and data scripts can be patched | Only SQL. For other causes the package says that taking the change back is the company's decision |
+| Fixes for failed jobs | Not built |
+| A sent-back note becomes evidence for a new investigation | The note is saved, and the fixes are drafted and tested again as the next version |
+| Roles | None. Decisions need a JSON request, so another website cannot send one |
+| FAULTLINE waits for a run that started after the reported time | It waits for a new run that used exactly the approved SQL. The demo's clock is in 2027, so times cannot be compared |
+| `scripts/apply_patch.sh` | `python manage.py apply INC-0007.patch`, which belongs to the demo company and uses its login |
+
+**How it could fail.** The comparison is the same data without the causes. If the earlier SQL was also wrong in some way, putting it back passes the tests and brings that old error back.
+
 ---
 
 ## 12. The LLM layer
@@ -1018,7 +1050,7 @@ Failed fixes stay in the evidence log, so the same fix is not suggested twice.
 | Read the team's notes for changes nobody logged | Confirms or refuses each one | Yes |
 | Choose a further check for an unresolved case | Runs it | Picks from a fixed list |
 | Write the summary | Checks every number and evidence ID, and writes the verdict sentence | Yes |
-| Draft fixes (Level 2, not built) | Tests them | Yes |
+| Draft and test fixes (Level 2) | Yes | No. An engineer can add their own SQL |
 
 With the LLM off, only the notes, the further checks and the written summary are lost. The summary then comes from a fixed template.
 
@@ -1226,7 +1258,7 @@ CREATE TABLE trace_steps (
 
 **Roles**
 
-For now, anyone on this computer can read, and `monitor` is the only login. The other roles come with Level 2, when an engineer can decide something.
+For now, anyone on this computer can read, and `monitor` is the only login. The roles `viewer` and `engineer` are a design. **So anyone who can use this computer can approve a fix.** An approval changes only FAULTLINE's own file, never the platform.
 
 | Role | Can do |
 | --- | --- |
@@ -1251,7 +1283,7 @@ One investigation runs at a time and the rest wait in a queue. During an investi
 
 ### 14.2 Endpoint list
 
-**Built:** `/health`, `/usage`, `/signals`, `/events`, `/incidents`, `/incidents/{id}`, `/incidents/{id}/events` and `/incidents/{id}/trace`. The full report from `/incidents/{id}` already holds the location, suspects, replays, evidence and verdict, so those separate endpoints do not exist. Everything marked Level 2 is a design.
+**Built:** `/health`, `/usage`, `/signals`, `/events`, `/incidents`, `/incidents/{id}`, `/incidents/{id}/events`, `/incidents/{id}/trace`, and for Level 2 `/fixes`, `/package`, `/package/patch`, `/decision`, `/applied` and `/verification` below `/incidents/{id}`. The full report from `/incidents/{id}` already holds the location, suspects, replays, evidence and verdict, so those separate endpoints do not exist. `POST /incidents/{id}/package` is new: it drafts and tests the fixes, because this happens only when a person asks.
 
 | Method | Path | Purpose | Role | Level |
 | --- | --- | --- | --- | --- |
@@ -1267,6 +1299,7 @@ One investigation runs at a time and the rest wait in a queue. During an investi
 | GET | `/incidents/{id}/evidence` | Evidence log | viewer | 1 |
 | GET | `/incidents/{id}/verdict` | Verdict and causal chain | viewer | 1 |
 | GET | `/incidents/{id}/trace` | Reasoning trace | viewer | 1 |
+| POST | `/incidents/{id}/package` | Draft and test fixes | engineer | 2 |
 | GET | `/incidents/{id}/fixes` | Fixes and test results | viewer | 2 |
 | GET | `/incidents/{id}/package` | Approval package, JSON or Markdown | viewer | 2 |
 | GET | `/incidents/{id}/package/patch` | Patch file | viewer | 2 |
@@ -1523,6 +1556,8 @@ The full reasoning trace: every state change, tool call, LLM call and rule, in o
 
 ### 14.14 `GET /incidents/{id}/fixes`
 
+Sections 14.14 to 14.19 are the first design. The built answers hold the same information, but some fields have other names: see `Package`, `Fix` and `Recovery` in `faultline/fixes.py`, or `/docs`.
+
 This example uses the separate 9,000-shipment test.
 
 **200**
@@ -1716,7 +1751,7 @@ All errors use one shape.
 | `/live` | The newest investigation. A new one opens by itself | Built |
 | `/incidents/:id` | One investigation, live or finished | Built |
 | `/saved`, `/saved/incidents/:id` | Saved runs, clearly labelled. They need no API | Built |
-| `/incidents/:id/approval` | Decide on a fix | Level 2, not built |
+| `/incidents/:id/approval` | Draft, review and decide on a fix, and see the recovery | Built |
 | `/incidents/:id/report`, `/system` | A page to print, and a system page | Not built. The trace can be opened as Markdown |
 
 The page follows the API's event stream. If the line drops, it shows "Connection lost", connects again and continues after the last step it has. There is no button to start an investigation, because that needs a token, and the token must never be in the page.

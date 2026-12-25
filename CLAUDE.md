@@ -36,6 +36,7 @@ If the code and the design disagree, stop and ask. Do not quietly change either 
 - Healthy data: `python manage.py setup`
 - Break it: `python manage.py break station_merge` (also `merge_only`, `cleanup_only`, `hub_storm`, `fast_clock`, `revoked_permission`, `wrong_timezone`, `renamed_column`, `resent_batch`, `resend_only`, `newest_only`, `new_scan_code`, `earlier_promise`, `same_sum`)
 - Show the number: `python manage.py status`
+- Draft and test fixes for a proven incident: `python -m faultline.fixes INC-0007`. A person applies one with `python manage.py apply INC-0007.patch`
 - Investigate: `python -m faultline.investigate` (saves to `runs/`). Add `--platform demo_courier` for the second platform, also for the API
 - Start the API and watcher: `python -m faultline.api` (port 8000, this computer only)
 - Page: `npm --prefix web run dev` (port 5173), tests `npm --prefix web test`
@@ -78,4 +79,4 @@ Update this list when a step is finished and its tests pass.
 - [x] Step 5a: API and watcher
 - [x] Step 5b: live investigation page
 - [x] Step 6: LLM layer and full benchmark
-- [ ] Level 2: fixes, approval package and recovery check. Do not start this until Level 1 is finished.
+- [x] Level 2: fixes, approval package and recovery check, in the smaller form of section 11.7

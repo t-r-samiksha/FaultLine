@@ -82,6 +82,21 @@ flowchart LR
 
 The LLM is asked only **after** the verdict. It reads the team's notes for changes that nobody logged, picks further checks from a fixed list when a case is unresolved, and writes the summary. Our code confirms each lead in the platform's own records and checks every number and evidence ID in the text.
 
+## From cause to fix
+
+On a proven incident, **Draft and review a fix** opens the approval page. FAULTLINE drafts fixes and tests each one in the sandbox with five tests. For the incident above:
+
+| Fix | On-time | Late parcels it hides | Result |
+| --- | --- | --- | --- |
+| Put back the SQL from before the clean-up | 96.4% | 0 | Recommended |
+| Use 12:00 as the default promise | **96.7%** | **6** | Rejected, although its number is better |
+
+![The approval page after a person applied the patch](web/screenshots/approval-recovered.png)
+
+A person approves one exact patch, downloads it and applies it: `python manage.py apply INC-0002.patch`. In Docker, from the folder with the patch: `docker compose run --rm -v "./INC-0002.patch:/fix.patch" platform apply /fix.patch`. FAULTLINE then only reads whether the number and the records are right again.
+
+It drafts only SQL fixes, there is no login for the approval, and [section 11.7](docs/DOCUMENTATION.md#117-what-was-built) lists the other limits.
+
 ## Results
 
 We ran 19 incidents that **we wrote ourselves**: 14 on Mini FedEx and 5 on a second invented company. "Right" means the exact set of changes and no other, or "nothing is wrong" for a harmless day.
