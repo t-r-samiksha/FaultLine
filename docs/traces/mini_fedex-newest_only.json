@@ -14,7 +14,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:41:47.423808Z"
+    "at": "2026-12-25T12:25:42.285232Z"
    },
    {
     "step_id": 2,
@@ -32,8 +32,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 88,
-    "at": "2026-12-24T22:41:47.512040Z"
+    "duration_ms": 90,
+    "at": "2026-12-25T12:25:42.375795Z"
    },
    {
     "step_id": 3,
@@ -52,7 +52,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 7,
-    "at": "2026-12-24T22:41:47.521302Z"
+    "at": "2026-12-25T12:25:42.385071Z"
    },
    {
     "step_id": 4,
@@ -68,7 +68,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:41:47.523613Z"
+    "at": "2026-12-25T12:25:42.388277Z"
    },
    {
     "step_id": 5,
@@ -92,7 +92,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:41:47.523843Z"
+    "at": "2026-12-25T12:25:42.388580Z"
    },
    {
     "step_id": 6,
@@ -110,8 +110,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 86,
-    "at": "2026-12-24T22:41:47.610098Z"
+    "duration_ms": 83,
+    "at": "2026-12-25T12:25:42.471774Z"
    },
    {
     "step_id": 7,
@@ -130,7 +130,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 49,
-    "at": "2026-12-24T22:41:47.661464Z"
+    "at": "2026-12-25T12:25:42.522975Z"
    },
    {
     "step_id": 8,
@@ -146,7 +146,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:41:47.664088Z"
+    "at": "2026-12-25T12:25:42.525856Z"
    },
    {
     "step_id": 9,
@@ -170,7 +170,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:41:47.664334Z"
+    "at": "2026-12-25T12:25:42.526121Z"
    },
    {
     "step_id": 10,
@@ -181,7 +181,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:41:47.664404Z"
+    "at": "2026-12-25T12:25:42.526200Z"
    }
   ],
   "totals": {

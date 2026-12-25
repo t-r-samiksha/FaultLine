@@ -126,6 +126,14 @@ describe("missing and broken data", () => {
     await expect(loadInvestigation("INC-9999")).rejects.toBeInstanceOf(NotFound);
     expect((await loadInvestigation("INC-0042")).isSaved).toBe(true);
   });
+
+  it("shows the company's name and never the connector's ID", async () => {
+    for (const id of ALL) {
+      const { report } = await loadInvestigation(id);
+      expect(text(report)).toContain("Demo Parcel Network");
+      expect(text(report) + JSON.stringify(report.evidence)).not.toMatch(/fedex/i);
+    }
+  });
 });
 
 describe("impact", () => {

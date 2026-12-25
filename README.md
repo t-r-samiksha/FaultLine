@@ -8,7 +8,7 @@ When a business number is suddenly wrong and nothing has failed, FAULTLINE finds
 
 [![Preview: FAULTLINE investigates by itself, then shows the four replay runs](docs/media/demo-preview.gif)](docs/media/demo.mp4)
 
-[Watch the full demo with sound](docs/media/demo.mp4) (3:45, with [captions](docs/media/demo-captions.srt)). It shows real runs on invented data. The scripts that made it are in [video/](video/).
+[Watch the full demo with sound](docs/media/demo.mp4) (4:27, with [captions](docs/media/demo-captions.srt)). It shows real runs on invented data. The scripts that made it are in [video/](video/).
 
 <!-- drag demo-small.mp4 here -->
 

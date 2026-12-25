@@ -17,7 +17,13 @@ const files = import.meta.glob<Report>("../sample/*.json", { import: "default" }
 export async function loadInvestigation(id: string): Promise<Loaded> {
   const load = files[`../sample/${id}.json`];
   if (!load) throw new NotFound(id);
-  return { report: await load(), isSaved: true };
+  return { report: withCompanyName(await load()), isSaved: true };
+}
+
+/** These runs were saved before a report held the company's name. Their evidence has the ID of the connector instead. */
+function withCompanyName(report: Report): Report {
+  const evidence = report.evidence.map((e) => ({ ...e, source: e.source.replace(/^mini_fedex /, "Demo Parcel Network ") }));
+  return { ...report, platform_title: report.platform_title ?? "Demo Parcel Network", evidence };
 }
 
 /** Newest first. */

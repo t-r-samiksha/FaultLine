@@ -47,10 +47,11 @@
    {
     "text": "The number breaks with these changes together, and undoing any one of them fixes it",
     "evidence_ids": [
-     "EV-0026",
      "EV-0027",
      "EV-0028",
-     "EV-0029"
+     "EV-0029",
+     "EV-0030",
+     "EV-0031"
     ]
    }
   ],
@@ -76,13 +77,15 @@
    "status": "cleared",
    "reason": "Not tested; the problem appears without it",
    "from_note": false,
+   "older": false,
    "evidence_ids": [
     "EV-0023",
     "EV-0022",
-    "EV-0026",
     "EV-0027",
     "EV-0028",
-    "EV-0029"
+    "EV-0029",
+    "EV-0030",
+    "EV-0031"
    ]
   },
   {
@@ -103,13 +106,15 @@
    "status": "cleared",
    "reason": "Not tested; the problem appears without it",
    "from_note": false,
+   "older": false,
    "evidence_ids": [
     "EV-0023",
     "EV-0022",
-    "EV-0026",
     "EV-0027",
     "EV-0028",
-    "EV-0029"
+    "EV-0029",
+    "EV-0030",
+    "EV-0031"
    ]
   },
   {
@@ -130,13 +135,15 @@
    "status": "cleared",
    "reason": "Not tested; the problem appears without it",
    "from_note": false,
+   "older": false,
    "evidence_ids": [
     "EV-0023",
     "EV-0022",
-    "EV-0026",
     "EV-0027",
     "EV-0028",
-    "EV-0029"
+    "EV-0029",
+    "EV-0030",
+    "EV-0031"
    ]
   },
   {
@@ -157,13 +164,15 @@
    "status": "cleared",
    "reason": "Not tested; the problem appears without it",
    "from_note": false,
+   "older": false,
    "evidence_ids": [
     "EV-0023",
     "EV-0022",
-    "EV-0026",
     "EV-0027",
     "EV-0028",
-    "EV-0029"
+    "EV-0029",
+    "EV-0030",
+    "EV-0031"
    ]
   },
   {
@@ -184,13 +193,15 @@
    "status": "cleared",
    "reason": "Not tested; the problem appears without it",
    "from_note": false,
+   "older": false,
    "evidence_ids": [
     "EV-0023",
     "EV-0022",
-    "EV-0026",
     "EV-0027",
     "EV-0028",
-    "EV-0029"
+    "EV-0029",
+    "EV-0030",
+    "EV-0031"
    ]
   },
   {
@@ -211,13 +222,15 @@
    "status": "cause",
    "reason": "The number breaks with it and is fixed without it",
    "from_note": false,
+   "older": false,
    "evidence_ids": [
     "EV-0023",
     "EV-0022",
-    "EV-0026",
     "EV-0027",
     "EV-0028",
-    "EV-0029"
+    "EV-0029",
+    "EV-0030",
+    "EV-0031"
    ]
   },
   {
@@ -238,6 +251,7 @@
    "status": "dropped",
    "reason": "Nothing that feeds the number uses this",
    "from_note": false,
+   "older": false,
    "evidence_ids": [
     "EV-0023",
     "EV-0022"
@@ -261,14 +275,16 @@
    "status": "cause",
    "reason": "The number breaks with it and is fixed without it",
    "from_note": false,
+   "older": false,
    "evidence_ids": [
     "EV-0023",
     "EV-0022",
     "EV-0024",
-    "EV-0026",
     "EV-0027",
     "EV-0028",
-    "EV-0029"
+    "EV-0029",
+    "EV-0030",
+    "EV-0031"
    ]
   },
   {
@@ -280,17 +296,23 @@
    "effective_at": "2026-12-29T15:00:00Z",
    "before_ref": "US/Central",
    "after_ref": "America/Chicago",
-   "feeds_metric": null,
+   "feeds_metric": true,
    "could_alter": null,
    "could_alter_reason": null,
    "would_settle": null,
-   "undo": null,
-   "replayable": false,
-   "status": "open",
-   "reason": "A team note led to it after the verdict. It is older than the changes we test, so it was not tested and did not affect the verdict",
-   "from_note": true,
+   "undo": "Use US/Central instead of America/Chicago",
+   "replayable": true,
+   "status": "cleared",
+   "reason": "The problem appears without this change",
+   "from_note": false,
+   "older": true,
    "evidence_ids": [
-    "EV-0033"
+    "EV-0025",
+    "EV-0027",
+    "EV-0028",
+    "EV-0029",
+    "EV-0030",
+    "EV-0031"
    ]
   }
  ],
@@ -305,7 +327,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:18.489535Z"
+    "at": "2026-12-25T12:27:05.247857Z"
    },
    {
     "step_id": 2,
@@ -323,8 +345,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 89,
-    "at": "2026-12-24T22:43:18.578324Z"
+    "duration_ms": 84,
+    "at": "2026-12-25T12:27:05.332051Z"
    },
    {
     "step_id": 3,
@@ -342,8 +364,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 6,
-    "at": "2026-12-24T22:43:18.587482Z"
+    "duration_ms": 7,
+    "at": "2026-12-25T12:27:05.341355Z"
    },
    {
     "step_id": 4,
@@ -359,7 +381,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:18.589867Z"
+    "at": "2026-12-25T12:27:05.343644Z"
    },
    {
     "step_id": 5,
@@ -383,7 +405,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:18.590143Z"
+    "at": "2026-12-25T12:27:05.343843Z"
    },
    {
     "step_id": 6,
@@ -401,8 +423,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 89,
-    "at": "2026-12-24T22:43:18.678887Z"
+    "duration_ms": 85,
+    "at": "2026-12-25T12:27:05.428639Z"
    },
    {
     "step_id": 7,
@@ -421,7 +443,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 50,
-    "at": "2026-12-24T22:43:18.730828Z"
+    "at": "2026-12-25T12:27:05.481315Z"
    },
    {
     "step_id": 8,
@@ -437,7 +459,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:18.734142Z"
+    "at": "2026-12-25T12:27:05.483945Z"
    },
    {
     "step_id": 9,
@@ -461,7 +483,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:18.734456Z"
+    "at": "2026-12-25T12:27:05.484164Z"
    },
    {
     "step_id": 10,
@@ -474,7 +496,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:18.734589Z"
+    "at": "2026-12-25T12:27:05.484244Z"
    },
    {
     "step_id": 11,
@@ -492,8 +514,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 6,
-    "at": "2026-12-24T22:43:18.740574Z"
+    "duration_ms": 5,
+    "at": "2026-12-25T12:27:05.489360Z"
    },
    {
     "step_id": 12,
@@ -506,7 +528,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:18.743017Z"
+    "at": "2026-12-25T12:27:05.491433Z"
    },
    {
     "step_id": 13,
@@ -521,8 +543,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 8,
-    "at": "2026-12-24T22:43:18.751499Z"
+    "duration_ms": 9,
+    "at": "2026-12-25T12:27:05.500419Z"
    },
    {
     "step_id": 14,
@@ -553,8 +575,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 372,
-    "at": "2026-12-24T22:43:19.124966Z"
+    "duration_ms": 338,
+    "at": "2026-12-25T12:27:05.840552Z"
    },
    {
     "step_id": 15,
@@ -569,7 +591,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:19.138668Z"
+    "at": "2026-12-25T12:27:05.851374Z"
    },
    {
     "step_id": 16,
@@ -599,8 +621,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 216,
-    "at": "2026-12-24T22:43:19.354361Z"
+    "duration_ms": 121,
+    "at": "2026-12-25T12:27:05.971944Z"
    },
    {
     "step_id": 17,
@@ -615,7 +637,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:19.376083Z"
+    "at": "2026-12-25T12:27:05.983886Z"
    },
    {
     "step_id": 18,
@@ -646,8 +668,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 169,
-    "at": "2026-12-24T22:43:19.544684Z"
+    "duration_ms": 131,
+    "at": "2026-12-25T12:27:06.115086Z"
    },
    {
     "step_id": 19,
@@ -662,7 +684,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:19.558127Z"
+    "at": "2026-12-25T12:27:06.131786Z"
    },
    {
     "step_id": 20,
@@ -691,8 +713,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 36,
-    "at": "2026-12-24T22:43:19.594249Z"
+    "duration_ms": 45,
+    "at": "2026-12-25T12:27:06.176732Z"
    },
    {
     "step_id": 21,
@@ -707,7 +729,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:19.601508Z"
+    "at": "2026-12-25T12:27:06.183135Z"
    },
    {
     "step_id": 22,
@@ -735,8 +757,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 71,
-    "at": "2026-12-24T22:43:19.672890Z"
+    "duration_ms": 79,
+    "at": "2026-12-25T12:27:06.261781Z"
    },
    {
     "step_id": 23,
@@ -751,7 +773,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:19.681358Z"
+    "at": "2026-12-25T12:27:06.272388Z"
    },
    {
     "step_id": 24,
@@ -767,7 +789,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:19.681452Z"
+    "at": "2026-12-25T12:27:06.272506Z"
    },
    {
     "step_id": 25,
@@ -780,7 +802,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:19.681504Z"
+    "at": "2026-12-25T12:27:06.272569Z"
    },
    {
     "step_id": 26,
@@ -797,8 +819,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 5,
-    "at": "2026-12-24T22:43:19.686705Z"
+    "duration_ms": 6,
+    "at": "2026-12-25T12:27:06.278334Z"
    },
    {
     "step_id": 27,
@@ -814,7 +836,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 5,
-    "at": "2026-12-24T22:43:19.695302Z"
+    "at": "2026-12-25T12:27:06.287529Z"
    },
    {
     "step_id": 28,
@@ -832,8 +854,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 1791,
-    "at": "2026-12-24T22:43:21.489943Z"
+    "duration_ms": 1513,
+    "at": "2026-12-25T12:27:07.803245Z"
    },
    {
     "step_id": 29,
@@ -853,8 +875,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 65,
-    "at": "2026-12-24T22:43:21.561153Z"
+    "duration_ms": 53,
+    "at": "2026-12-25T12:27:07.861142Z"
    },
    {
     "step_id": 30,
@@ -869,7 +891,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.564151Z"
+    "at": "2026-12-25T12:27:07.864315Z"
    },
    {
     "step_id": 31,
@@ -884,7 +906,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.564210Z"
+    "at": "2026-12-25T12:27:07.864403Z"
    },
    {
     "step_id": 32,
@@ -910,7 +932,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 0,
-    "at": "2026-12-24T22:43:21.564386Z"
+    "at": "2026-12-25T12:27:07.864599Z"
    },
    {
     "step_id": 33,
@@ -925,7 +947,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.564486Z"
+    "at": "2026-12-25T12:27:07.864744Z"
    },
    {
     "step_id": 34,
@@ -940,7 +962,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.564521Z"
+    "at": "2026-12-25T12:27:07.864799Z"
    },
    {
     "step_id": 35,
@@ -966,7 +988,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 0,
-    "at": "2026-12-24T22:43:21.564696Z"
+    "at": "2026-12-25T12:27:07.865002Z"
    },
    {
     "step_id": 36,
@@ -981,7 +1003,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.564798Z"
+    "at": "2026-12-25T12:27:07.865164Z"
    },
    {
     "step_id": 37,
@@ -996,7 +1018,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.564831Z"
+    "at": "2026-12-25T12:27:07.865217Z"
    },
    {
     "step_id": 38,
@@ -1022,7 +1044,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 0,
-    "at": "2026-12-24T22:43:21.565037Z"
+    "at": "2026-12-25T12:27:07.865404Z"
    },
    {
     "step_id": 39,
@@ -1037,7 +1059,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.565167Z"
+    "at": "2026-12-25T12:27:07.865501Z"
    },
    {
     "step_id": 40,
@@ -1052,7 +1074,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.565203Z"
+    "at": "2026-12-25T12:27:07.865530Z"
    },
    {
     "step_id": 41,
@@ -1078,7 +1100,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 0,
-    "at": "2026-12-24T22:43:21.565355Z"
+    "at": "2026-12-25T12:27:07.865670Z"
    },
    {
     "step_id": 42,
@@ -1093,7 +1115,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.565441Z"
+    "at": "2026-12-25T12:27:07.865767Z"
    },
    {
     "step_id": 43,
@@ -1108,7 +1130,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.565471Z"
+    "at": "2026-12-25T12:27:07.865800Z"
    },
    {
     "step_id": 44,
@@ -1134,7 +1156,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 0,
-    "at": "2026-12-24T22:43:21.565614Z"
+    "at": "2026-12-25T12:27:07.865942Z"
    },
    {
     "step_id": 45,
@@ -1149,7 +1171,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.565694Z"
+    "at": "2026-12-25T12:27:07.866020Z"
    },
    {
     "step_id": 46,
@@ -1164,7 +1186,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.565725Z"
+    "at": "2026-12-25T12:27:07.866049Z"
    },
    {
     "step_id": 47,
@@ -1190,7 +1212,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 2,
-    "at": "2026-12-24T22:43:21.567999Z"
+    "at": "2026-12-25T12:27:07.868435Z"
    },
    {
     "step_id": 48,
@@ -1205,7 +1227,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.568139Z"
+    "at": "2026-12-25T12:27:07.868591Z"
    },
    {
     "step_id": 49,
@@ -1220,7 +1242,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.568203Z"
+    "at": "2026-12-25T12:27:07.868678Z"
    },
    {
     "step_id": 50,
@@ -1235,7 +1257,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.568280Z"
+    "at": "2026-12-25T12:27:07.868763Z"
    },
    {
     "step_id": 51,
@@ -1250,7 +1272,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.568313Z"
+    "at": "2026-12-25T12:27:07.868796Z"
    },
    {
     "step_id": 52,
@@ -1276,10 +1298,86 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 0,
-    "at": "2026-12-24T22:43:21.568502Z"
+    "at": "2026-12-25T12:27:07.869107Z"
    },
    {
     "step_id": 53,
+    "kind": "tool_call",
+    "name": "changes",
+    "detail": {
+     "arguments": [
+      "2026-12-13T00:00:00+00:00",
+      "2027-01-05T00:00:00+00:00"
+     ],
+     "rows": 1
+    },
+    "saved_as": [
+     "EV-0025"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 1655,
+    "at": "2026-12-25T12:27:09.523738Z"
+   },
+   {
+    "step_id": 54,
+    "kind": "rule",
+    "name": "older_changes",
+    "detail": {
+     "found": 1,
+     "touch_the_same_steps": [
+      "unlogged stations.MEM.timezone"
+     ]
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-25T12:27:09.523859Z"
+   },
+   {
+    "step_id": 55,
+    "kind": "tool_call",
+    "name": "undo",
+    "detail": {
+     "arguments": [
+      "unlogged stations.MEM.timezone",
+      [
+       "2026-11-17",
+       "2026-11-24",
+       "2026-12-01",
+       "2026-12-08",
+       "2026-12-15",
+       "2026-12-22",
+       "2026-12-29",
+       "2027-01-05",
+       "2027-01-12"
+      ]
+     ]
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 0,
+    "at": "2026-12-25T12:27:09.528902Z"
+   },
+   {
+    "step_id": 56,
+    "kind": "rule",
+    "name": "drop_suspect",
+    "detail": {
+     "suspect_id": "SUS-09",
+     "result": false,
+     "reason": null
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-25T12:27:09.528977Z"
+   },
+   {
+    "step_id": 57,
     "kind": "tool_call",
     "name": "code_that_ran",
     "detail": {
@@ -1289,10 +1387,10 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 2,
-    "at": "2026-12-24T22:43:21.570567Z"
+    "at": "2026-12-25T12:27:09.531333Z"
    },
    {
-    "step_id": 54,
+    "step_id": 58,
     "kind": "state",
     "name": "investigating",
     "detail": {
@@ -1302,10 +1400,10 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:21.571250Z"
+    "at": "2026-12-25T12:27:09.531891Z"
    },
    {
-    "step_id": 55,
+    "step_id": 59,
     "kind": "tool_call",
     "name": "copy_table",
     "detail": {
@@ -1327,11 +1425,11 @@
     "saved_as": [],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 2,
-    "at": "2026-12-24T22:43:21.595159Z"
+    "duration_ms": 4,
+    "at": "2026-12-25T12:27:09.564109Z"
    },
    {
-    "step_id": 56,
+    "step_id": 60,
     "kind": "tool_call",
     "name": "copy_table",
     "detail": {
@@ -1353,11 +1451,11 @@
     "saved_as": [],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 8,
-    "at": "2026-12-24T22:43:21.614988Z"
+    "duration_ms": 7,
+    "at": "2026-12-25T12:27:09.584909Z"
    },
    {
-    "step_id": 57,
+    "step_id": 61,
     "kind": "tool_call",
     "name": "copy_table",
     "detail": {
@@ -1380,10 +1478,10 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 2,
-    "at": "2026-12-24T22:43:22.375570Z"
+    "at": "2026-12-25T12:27:10.273639Z"
    },
    {
-    "step_id": 58,
+    "step_id": 62,
     "kind": "tool_call",
     "name": "copy_table",
     "detail": {
@@ -1406,10 +1504,10 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 6,
-    "at": "2026-12-24T22:43:22.390181Z"
+    "at": "2026-12-25T12:27:10.288683Z"
    },
    {
-    "step_id": 59,
+    "step_id": 63,
     "kind": "tool_call",
     "name": "copy_table",
     "detail": {
@@ -1432,10 +1530,10 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 2,
-    "at": "2026-12-24T22:43:22.671893Z"
+    "at": "2026-12-25T12:27:10.507341Z"
    },
    {
-    "step_id": 60,
+    "step_id": 64,
     "kind": "tool_call",
     "name": "copy_table",
     "detail": {
@@ -1457,11 +1555,11 @@
     "saved_as": [],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 2,
-    "at": "2026-12-24T22:43:22.683555Z"
+    "duration_ms": 1,
+    "at": "2026-12-25T12:27:10.517097Z"
    },
    {
-    "step_id": 61,
+    "step_id": 65,
     "kind": "tool_call",
     "name": "sandbox_load",
     "detail": {
@@ -1493,15 +1591,15 @@
      ]
     },
     "saved_as": [
-     "EV-0025"
+     "EV-0026"
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 1106,
-    "at": "2026-12-24T22:43:22.699282Z"
+    "duration_ms": 971,
+    "at": "2026-12-25T12:27:10.531857Z"
    },
    {
-    "step_id": 62,
+    "step_id": 66,
     "kind": "tool_call",
     "name": "replay_run",
     "detail": {
@@ -1516,15 +1614,15 @@
      "error": null
     },
     "saved_as": [
-     "EV-0026"
+     "EV-0027"
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 1754,
-    "at": "2026-12-24T22:43:24.453379Z"
+    "duration_ms": 1681,
+    "at": "2026-12-25T12:27:12.213418Z"
    },
    {
-    "step_id": 63,
+    "step_id": 67,
     "kind": "rule",
     "name": "sandbox_matches_live",
     "detail": {
@@ -1538,10 +1636,10 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:24.453478Z"
+    "at": "2026-12-25T12:27:12.213531Z"
    },
    {
-    "step_id": 64,
+    "step_id": 68,
     "kind": "tool_call",
     "name": "replay_run",
     "detail": {
@@ -1553,15 +1651,15 @@
      "error": null
     },
     "saved_as": [
-     "EV-0027"
+     "EV-0028"
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 2063,
-    "at": "2026-12-24T22:43:26.516025Z"
+    "duration_ms": 1825,
+    "at": "2026-12-25T12:27:14.038670Z"
    },
    {
-    "step_id": 65,
+    "step_id": 69,
     "kind": "tool_call",
     "name": "replay_run",
     "detail": {
@@ -1575,15 +1673,15 @@
      "error": null
     },
     "saved_as": [
-     "EV-0028"
+     "EV-0029"
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 1975,
-    "at": "2026-12-24T22:43:28.491207Z"
+    "duration_ms": 2072,
+    "at": "2026-12-25T12:27:16.110671Z"
    },
    {
-    "step_id": 66,
+    "step_id": 70,
     "kind": "tool_call",
     "name": "replay_run",
     "detail": {
@@ -1597,15 +1695,15 @@
      "error": null
     },
     "saved_as": [
-     "EV-0029"
+     "EV-0030"
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 1908,
-    "at": "2026-12-24T22:43:30.399177Z"
+    "duration_ms": 1628,
+    "at": "2026-12-25T12:27:17.739136Z"
    },
    {
-    "step_id": 67,
+    "step_id": 71,
     "kind": "rule",
     "name": "confirm_causes",
     "detail": {
@@ -1622,10 +1720,53 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:30.399483Z"
+    "at": "2026-12-25T12:27:17.739484Z"
    },
    {
-    "step_id": 68,
+    "step_id": 72,
+    "kind": "tool_call",
+    "name": "replay_run",
+    "detail": {
+     "run_id": "RUN-05",
+     "purpose": "Only the cause on, with older changes undone too",
+     "changes_on": [
+      "SUS-06",
+      "SUS-08"
+     ],
+     "value": 89.5,
+     "is_bad": true,
+     "error": null
+    },
+    "saved_as": [
+     "EV-0031"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 2343,
+    "at": "2026-12-25T12:27:20.082986Z"
+   },
+   {
+    "step_id": 73,
+    "kind": "rule",
+    "name": "confirm_causes",
+    "detail": {
+     "cause_ids": [
+      "SUS-06",
+      "SUS-08"
+     ],
+     "confirmed_both_ways": true,
+     "confirmed_separately": false,
+     "could_not_undo": [],
+     "not_ruled_out": []
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-25T12:27:20.083292Z"
+   },
+   {
+    "step_id": 74,
     "kind": "state",
     "name": "investigating",
     "detail": {
@@ -1635,10 +1776,10 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:30.410778Z"
+    "at": "2026-12-25T12:27:20.098072Z"
    },
    {
-    "step_id": 69,
+    "step_id": 75,
     "kind": "rule",
     "name": "decide_verdict",
     "detail": {
@@ -1662,10 +1803,10 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 0,
-    "at": "2026-12-24T22:43:30.410986Z"
+    "at": "2026-12-25T12:27:20.098389Z"
    },
    {
-    "step_id": 70,
+    "step_id": 76,
     "kind": "state",
     "name": "investigating",
     "detail": {
@@ -1675,10 +1816,10 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:30.411023Z"
+    "at": "2026-12-25T12:27:20.098480Z"
    },
    {
-    "step_id": 71,
+    "step_id": 77,
     "kind": "tool_call",
     "name": "records_due",
     "detail": {
@@ -1688,15 +1829,15 @@
      "rows": 2
     },
     "saved_as": [
-     "EV-0030"
+     "EV-0032"
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 15,
-    "at": "2026-12-24T22:43:30.426446Z"
+    "duration_ms": 22,
+    "at": "2026-12-25T12:27:20.120361Z"
    },
    {
-    "step_id": 72,
+    "step_id": 78,
     "kind": "rule",
     "name": "measure_impact",
     "detail": {
@@ -1751,15 +1892,15 @@
      "past_days": "0 of 56 past days have another number than when they were first published"
     },
     "saved_as": [
-     "EV-0031"
+     "EV-0033"
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 37,
-    "at": "2026-12-24T22:43:30.447560Z"
+    "duration_ms": 44,
+    "at": "2026-12-25T12:27:20.142573Z"
    },
    {
-    "step_id": 73,
+    "step_id": 79,
     "kind": "state",
     "name": "investigating",
     "detail": {
@@ -1769,10 +1910,10 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:30.448035Z"
+    "at": "2026-12-25T12:27:20.142901Z"
    },
    {
-    "step_id": 74,
+    "step_id": 80,
     "kind": "tool_call",
     "name": "notes",
     "detail": {
@@ -1783,15 +1924,15 @@
      "rows": 12
     },
     "saved_as": [
-     "EV-0032"
+     "EV-0034"
     ],
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 7,
-    "at": "2026-12-24T22:43:30.454831Z"
+    "at": "2026-12-25T12:27:20.149551Z"
    },
    {
-    "step_id": 75,
+    "step_id": 81,
     "kind": "llm_call",
     "name": "extract_changes",
     "detail": {
@@ -1801,7 +1942,7 @@
      "model_answered": "openai/gpt-oss-20b",
      "library": "urllib of Python 3.14.5",
      "prompt_version": "p1",
-     "prompt_sha256": "fd80a68c629064a06ae5168051b4a3116a4f3d5d978830e04325fd53f9d2f6bf",
+     "prompt_sha256": "a9565ab15c8cf3e1784251f746618092af71e2989029b69f97333b877afddda5",
      "settings": {
       "effort": "low",
       "max_output_tokens": 2000,
@@ -1809,54 +1950,35 @@
       "temperature": 0,
       "seed": 1
      },
-     "list_price_usd": 0.000362,
-     "request_id": "chatcmpl-14031a76-e8a0-43eb-b1e1-b8c38e72b87a",
+     "list_price_usd": 0.000356,
+     "request_id": "chatcmpl-7d6aa79c-4ae1-451e-85bb-eceb51ad9e9f",
      "stop_reason": "end_turn",
      "outcome": "ok"
     },
     "saved_as": [],
     "tokens_in": 1730,
-    "tokens_out": 189,
-    "duration_ms": 693,
-    "at": "2026-12-24T22:43:31.162851Z"
+    "tokens_out": 172,
+    "duration_ms": 608,
+    "at": "2026-12-25T12:27:20.774700Z"
    },
    {
-    "step_id": 76,
-    "kind": "tool_call",
-    "name": "changes",
-    "detail": {
-     "arguments": [
-      "2026-12-13T00:00:00+00:00",
-      "2027-01-05T00:00:00+00:00"
-     ],
-     "rows": 1
-    },
-    "saved_as": [
-     "EV-0033"
-    ],
-    "tokens_in": 0,
-    "tokens_out": 0,
-    "duration_ms": 1766,
-    "at": "2026-12-24T22:43:32.929011Z"
-   },
-   {
-    "step_id": 77,
+    "step_id": 82,
     "kind": "rule",
     "name": "confirm_lead",
     "detail": {
      "target": "MEM timezone setting",
      "result": "confirmed",
      "suspect_id": "SUS-09",
-     "reason": "The platform's own records show it: stations.MEM.timezone was changed but is not in the change log"
+     "reason": "Our own search had already found this change"
     },
     "saved_as": [],
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:32.936286Z"
+    "at": "2026-12-25T12:27:20.775460Z"
    },
    {
-    "step_id": 78,
+    "step_id": 83,
     "kind": "state",
     "name": "investigating",
     "detail": {
@@ -1866,10 +1988,10 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:32.936391Z"
+    "at": "2026-12-25T12:27:20.775530Z"
    },
    {
-    "step_id": 79,
+    "step_id": 84,
     "kind": "llm_call",
     "name": "write_report",
     "detail": {
@@ -1879,7 +2001,7 @@
      "model_answered": "openai/gpt-oss-20b",
      "library": "urllib of Python 3.14.5",
      "prompt_version": "p1",
-     "prompt_sha256": "7049aa6db02bac5fec0c49ef9f1b660032555c3ea070249c77ea7359036ebb6b",
+     "prompt_sha256": "513aa6798c827c88cf520e296531893c71746c2b7d9eade95bb2ab8aeab6e5a2",
      "settings": {
       "effort": "low",
       "max_output_tokens": 2000,
@@ -1887,19 +2009,19 @@
       "temperature": 0,
       "seed": 1
      },
-     "list_price_usd": 0.000358,
-     "request_id": "chatcmpl-90c41ce3-9926-4563-8dea-2a7c720d8cdd",
+     "list_price_usd": 0.000354,
+     "request_id": "chatcmpl-f124a044-c2e2-4db8-bc6c-233fdfb49937",
      "stop_reason": "end_turn",
      "outcome": "ok"
     },
     "saved_as": [],
-    "tokens_in": 1216,
-    "tokens_out": 419,
-    "duration_ms": 637,
-    "at": "2026-12-24T22:43:33.576294Z"
+    "tokens_in": 1223,
+    "tokens_out": 405,
+    "duration_ms": 856,
+    "at": "2026-12-25T12:27:21.634981Z"
    },
    {
-    "step_id": 80,
+    "step_id": 85,
     "kind": "state",
     "name": "verdict_ready",
     "detail": {},
@@ -1907,15 +2029,15 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:43:33.576505Z"
+    "at": "2026-12-25T12:27:21.635264Z"
    }
   ],
   "totals": {
-   "tool_calls": 37,
-   "replay_runs": 4,
+   "tool_calls": 39,
+   "replay_runs": 5,
    "llm_calls": 2,
-   "tokens_in": 2946,
-   "tokens_out": 608
+   "tokens_in": 2953,
+   "tokens_out": 577
   }
  }
 }

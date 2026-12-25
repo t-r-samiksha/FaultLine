@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Drawings</title><style>
+/* The moving drawings of the video. Each drawing is a list of parts with a class. show('name') makes a part appear, and
+   go('name', 'state') changes it. Green is right and red is wrong, all the way through. The numbers come from values.json. */
+:root { --ink: #1b2733; --ground: #edf1f4; --sheet: #fff; --good: #17704a; --bad: #b3261e; --soft: #51616f; --rule: #c4cfd8; --box: #c99a5b;
+  --label: "Bahnschrift SemiCondensed", Bahnschrift, "Arial Narrow", sans-serif; }
+* { box-sizing: border-box; } body { margin: 0; background: var(--ground); color: var(--ink); font: 600 46px/1.2 var(--label); overflow: hidden; }
+#paper { position: relative; width: 1920px; height: 980px; }
+#paper > * { position: absolute; opacity: 0; transform: translateY(24px); transition: all .7s ease; }
+#paper > .on { opacity: 1; transform: none; } #paper > .gone { opacity: 0; transform: translateY(-40px) rotate(6deg); }
+.h { font-size: 74px; font-weight: 700; left: 100px; top: 64px; } .small { font: 32px "Segoe UI", sans-serif; color: var(--soft); }
+.card { background: var(--sheet); border: 4px solid var(--ink); padding: 26px 38px; } .card b { display: block; font-size: 96px; line-height: 1.05; }
+.card.good, .good { border-color: var(--good); } .card.bad, .bad { border-color: var(--bad); } .good b, b.good { color: var(--good); } .bad b, b.bad { color: var(--bad); }
+.parcel { width: 230px; height: 180px; background: var(--box); border: 5px solid var(--ink); transition: all .9s ease; }
+.parcel::before { content: ""; position: absolute; left: 90px; top: 0; width: 42px; height: 100%; background: #e9d2ae; }
+.parcel::after { content: attr(data-word); position: absolute; left: 50%; top: -84px; transform: translateX(-50%); font-size: 56px; white-space: nowrap; }
+.parcel.ok { background: #6fb394; } .parcel.ok::after { color: var(--good); } .parcel.late { background: #d9736b; } .parcel.late::after { color: var(--bad); }
+.stamp { font-size: 150px; font-weight: 700; border: 12px solid; padding: 0 50px; } #paper > .stamp.on { transform: rotate(-6deg); }
+.station { width: 300px; height: 210px; background: var(--ink); color: #fff; text-align: center; padding-top: 54px; font-size: 40px; clip-path: polygon(50% 0, 100% 26%, 100% 100%, 0 100%, 0 26%); } .station b { font-size: 84px; display: block; line-height: 1; }
+.line { height: 10px; background: var(--ink); } .wall { width: 26px; background: repeating-linear-gradient(0deg, var(--ink) 0 46px, var(--ground) 46px 54px); }
+.switch { display: flex; align-items: center; gap: 26px; } .switch i { width: 110px; height: 56px; border-radius: 28px; background: var(--rule); border: 4px solid var(--ink); position: relative; } .switch i::after { content: ""; position: absolute; left: 6px; top: 6px; width: 36px; height: 36px; border-radius: 50%; background: var(--ink); }
+.list { width: 760px; font: 34px/1.7 "Segoe UI", sans-serif; } .num { width: 110px; height: 110px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 70px; text-align: center; line-height: 108px; }
+</style></head><body><div id="paper"></div><script>
+const at = (x, y, w) => `left:${x}px;top:${y}px;${w ? `width:${w}px;` : ''}`;
+const part = (name, look, style, inner = '', more = '') => `<div class="${look}" data-n="${name}" style="${style}" ${more}>${inner}</div>`;
+const clock = (time) => { const [h, m] = time.split(':').map(Number); const hand = (deg, len, w) => `<line x1="150" y1="150" x2="${150 + len * Math.sin(deg * Math.PI / 180)}" y2="${150 - len * Math.cos(deg * Math.PI / 180)}" stroke="#1b2733" stroke-width="${w}" stroke-linecap="round"/>`;
+  return `<svg width="300" height="300"><circle cx="150" cy="150" r="140" fill="#fff" stroke="#1b2733" stroke-width="10"/>${[...Array(12)].map((_, n) => `<line x1="150" y1="22" x2="150" y2="${n % 3 ? 34 : 46}" stroke="#1b2733" stroke-width="6" transform="rotate(${n * 30} 150 150)"/>`).join('')}${hand(h * 30 + m / 2, 72, 13)}${hand(m * 6, 108, 8)}</svg>`; };
+const DRAWINGS = {
+  problem: (v) => part('small', 'small', at(100, 60), 'Demo company, synthetic data')
+    + part('door', '', at(1500, 300) + 'width:270px;height:480px;background:#2f4f7f;border:8px solid #1b2733', '<span style="position:absolute;right:26px;top:230px;width:26px;height:26px;border-radius:50%;background:#f3f6f8"></span>')
+    + part('ground', 'line', at(0, 788, 1920)) + part('parcel', 'parcel', at(120, 600)) 
+    + part('promise', 'card', at(140, 170), 'Promised by<b>12:00</b>') + part('clock', '', at(680, 160), clock(v.time)) + part('time', 'card', at(1010, 170), `Arrived at<b>${v.time}</b>`)
+    + part('stamp', 'stamp good', at(560, 540) + 'color:var(--good)', 'On time'),
+  many: (v) => part('t', 'h', '', 'On time, but marked late') + part('all', '', at(110, 220, 1080) + 'display:flex;flex-wrap:wrap;gap:12px', '<i style="width:42px;height:42px;background:#d9736b;border:3px solid #1b2733"></i>'.repeat(v.wrongly_late))
+    + part('n', 'h bad', at(1290, 330), `<b class="bad" style="font-size:260px;line-height:1">${v.wrongly_late}</b><br>parcels today`),
+  cause: (v) => part('s7', 'station', at(110, 330), 'Station<b>7</b>') + part('s8', 'station', at(470, 330), 'Station<b>8</b>') + part('s70', 'station', at(290, 330), 'Station<b>70</b>')
+    + part('join', 'h', '', 'One team joins two stations') + part('tidy', 'h', '', 'Another team tidies up') + part('both', 'h', '', 'Both together')
+    + part('l1', 'line', at(590, 440, 170)) + part('lookup', 'card', at(760, 330, 400), '<span class="small">Lookup</span><br>70 is the old 7') + part('l2', 'line', at(1160, 440, 150)) + part('promise', 'card good', at(1310, 330), 'Promise<b>12:00</b>')
+    + part('hole', 'card bad', at(760, 330, 400) + 'border-style:dashed;color:var(--bad)', '<span class="small">Lookup</span><br>not there') + part('standard', 'card bad', at(1310, 330), 'Standard time<b>10:30</b>')
+    + part('parcel', 'parcel', at(290, 730), '', `data-word="Arrived ${v.time}"`) + part('verdict', 'h', at(620, 760), '<b class="good">On time</b>') + part('late', 'h', at(620, 760), '<b class="bad">Marked late</b>'),
+  without: (v) => part('t', 'h', '', 'Without FAULTLINE') + part('who', '', at(120, 330), '<svg width="300" height="430"><circle cx="150" cy="95" r="80" fill="#1b2733"/><path d="M20 420 Q20 210 150 210 Q280 210 280 420z" fill="#1b2733"/></svg>')
+    + part('list', 'card list', at(520, 230), v.change_list.map((c) => `<div>${c}</div>`).join(''))
+    + part('a', 'card good', at(1360, 230, 470), 'Stations joined, alone<b>Fine</b>') + part('b', 'card good', at(1360, 480, 470), 'Code tidied, alone<b>Fine</b>') + part('q', '', at(400, 200) + 'font-size:260px;color:var(--bad)', '?')
+    + part('x', 'h', at(1360, 760), '“It was not us.”'),
+  copy: () => part('real', 'card', at(120, 300, 600) + 'height:420px', 'The company') + part('realp', 'parcel', at(300, 470)) + part('wall', 'wall', at(860, 200) + 'height:620px')
+    + part('copy', 'card', at(1040, 300, 740) + 'height:420px;border-style:dashed', 'A safe copy: the sandbox') + part('s1', 'switch', at(1100, 440), '<i></i>Stations joined: off') + part('s2', 'switch', at(1100, 560), '<i></i>Code tidied: off') + part('t', 'h', '', 'Test in a copy, never in the real system'),
+  connect: () => part('t', 'h', '', 'Connect your own system') + [['1', 'A login that can only read', 230], ['2', 'One small file: the connector', 450], ['3', 'Start it', 670]].map(([n, text, y]) => part('n' + n, 'num', at(140, y), n) + part('t' + n, 'card', at(300, y - 10, 1200) + 'font-size:64px', text)).join(''),
+  close: (v) => part('a', 'card bad', at(120, 200, 800) + 'height:560px;font-size:60px;line-height:1.7', '<span class="small">Without</span><br>Search by hand<br>Guess<br>Hope') + part('b', 'card good', at(1000, 200, 800) + 'height:560px;font-size:60px;line-height:1.7', '<span class="small">With FAULTLINE</span><br>Find, and prove<br>Test the fix<br>A person decides')
+    + part('r', 'card good', at(120, 220, 800), `<span class="small">Right answers: FAULTLINE</span><b style="font-size:200px">${v.right} of ${v.incidents}</b>`) + part('l', 'card', at(1000, 220, 800), `<span class="small">Right answers: the AI on its own</span><b style="font-size:200px">${v.llm_right} of ${v.incidents}</b>`) + part('by', 'h', at(120, 640) + 'font-size:52px;color:var(--soft)', 'Incidents written by our team')
+    + part('e', 'h', at(160, 200) + 'font-size:104px;line-height:1.35', 'The AI suggests.<br>Our code proves.<br>A human decides.') + part('f', 'h', at(160, 690) + 'font-size:104px;color:#1f4fa3', 'FAULTLINE') + part('small', 'small', at(164, 850), 'Demo company, synthetic data'),
+};
+const find = (name) => document.querySelector(`[data-n="${name}"]`);
+window.draw = (name, values) => { document.getElementById('paper').innerHTML = DRAWINGS[name](values); };
+window.show = (...names) => names.forEach((n) => find(n).classList.add('on'));
+window.hide = (...names) => names.forEach((n) => find(n).classList.remove('on'));
+window.go = (name, css, look) => { Object.assign(find(name).style, css); if (look) find(name).classList.add(...look.split(' ')); };
+</script></body></html>

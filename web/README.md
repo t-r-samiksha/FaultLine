@@ -24,7 +24,7 @@ Tests: `npm --prefix web test`. Type check and build: `npm --prefix web run buil
 
 ## Saved runs
 
-The files in `sample/` are exact copies from `runs/`. Do not edit them.
+The files in `sample/` are exact copies from `runs/`. Do not edit them. The page shows the company's name instead of the connector's ID.
 To replace one, delete the old file, copy the new one in, and update the IDs at the top of `src/page.test.tsx`.
 
 | Report | Scenario |

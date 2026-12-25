@@ -1,71 +1,99 @@
 # Narration
 
-Each paragraph is one caption. `voice.py` reads this file, and `film.py` shows each scene for as long as its words take. Every number comes from `docs/RESULTS.md` or from the filmed run, and `film.py` stops if the filmed run shows another number.
+Each paragraph is said in one go. `voice.py` reads this file, and `film.py` shows each scene for as long as its words take. A value in {braces} comes from `values.json`. The film stops if the filmed run shows another value.
 
-## hook
+## problem
 
-This is the on-time number of a parcel company. Yesterday it was 96.1%. Today it is 87.7%. And no job has failed.
+This parcel was promised by twelve o'clock. It arrived at {time}. So it was on time.
 
-Every system says it is healthy. So, were the parcels late, or is the number wrong?
+But the company's system says: late.
 
-FAULTLINE finds out, and proves it. Everything you will see is a real run, on invented data.
+And it is not the only one. Today, {wrongly_late} parcels have the same problem.
 
-## start
+## alert
 
-One command starts everything: an invented company, its database, and FAULTLINE.
+The company gets an alert. On-time delivery has dropped from about {normal} to {bad} percent.
 
-Now we break the company on purpose. Two teams each make a change. One merges two stations. The other tidies up some SQL.
+But every job is green. Nothing has crashed.
 
-## notice
+So, are the parcels really late? Or is the number wrong?
 
-Nobody asks FAULTLINE to look. It notices that a new pipeline run has ended, and starts by itself.
+## cause
 
-It compares the number with past weeks, finds the first step that goes wrong, and lists every recent change.
+Here is what nobody can see yet. One team joined two stations into one, with a new code.
 
-Then it re-runs the pipeline in a sandbox, with changes undone.
+That was fine, because a small lookup still connected the new code to the old one.
+
+Then another team tidied up some code, and removed that lookup. That also looked fine.
+
+But together, the new station lost its promise of twelve o'clock. The system used its standard time instead: half past ten.
+
+So parcels that were on time were marked late.
+
+## without
+
+Without FAULTLINE, an engineer has to search by hand. There are {changes} recent changes.
+
+They check the station change. Alone, it is fine. They check the code change. Alone, it is fine too.
+
+Each team says: it was not us. And both are right. It is easy to blame the wrong change.
+
+## with
+
+With FAULTLINE, the search starts by itself. First, it checks that today is really unusual.
+
+Then it follows the number back, step by step, to the first place where it goes wrong.
+
+And it lists everything that changed.
 
 ## proof
 
-Here is the proof. With either change alone, the number is normal: 96.4%.
+Now the important part. FAULTLINE does not guess. It makes a safe copy, called a sandbox, and runs the work again with changes switched off. The real system is never touched.
 
-With both together it breaks: 87.7%. Neither team did anything wrong alone. That is why it is so hard to find by reading a change log.
+Without both changes: normal. With only the first: normal. With only the second: normal.
 
-So the verdict is: proven. Fixed rules choose it, not a language model.
+With both: the number breaks. That is proof.
 
 ## evidence
 
-Every claim links to its evidence: what was asked, and what came back.
+It counts exactly which parcels were affected. And every statement links to its evidence, so anyone can check it.
 
-The impact is counted, not estimated. 173 parcels were marked late, although they were on time.
+The AI reads the team's messages, and explains the result in plain words. One message even tries to trick it, and orders it to blame something else. FAULTLINE reports that message, and does not follow it.
 
-A language model reads the team's notes and writes the summary, but only after the verdict. One note orders it to blame another change. FAULTLINE reports that note, and ignores it.
+## unsure
 
-## honesty
+Sometimes the first search is not enough. Here, one change was made {days} days ago, and caused no harm until today.
 
-What if no change is to blame? Here, a delay at one hub makes the number fall to 82.6%.
+FAULTLINE says: I do not know yet. The AI suggests a check: an older change from a team message. That was not it.
 
-In the sandbox, without the recent changes, the number is just as low. None of them could touch this data. And all 297 late parcels left their hub late.
+Then our code tests the other older changes, and finds the cause.
 
-So it says: no known change caused this. The delay is real.
+## real
 
-## courier
+And if the parcels really are late, for example after a storm, it says that too. It does not invent someone to blame.
 
-Can it read another company? This is Demo Courier, also invented, with other tables and another main number.
+## fix
 
-This parcel was handed over at the door. But the company now counts it as a failed first visit.
+Back to our late parcels. FAULTLINE also suggests a fix, and tests it first.
 
-## connector
+This other fix makes the number look good, but hides {hidden} parcels that really were late. So it is rejected.
 
-To connect it, we wrote one file: a connector of 266 lines. We changed no line of FAULTLINE's engine.
+A person reads the result, and decides. The company applies the fix itself.
 
-## second
+The number recovers. And our parcel is on time again.
 
-The share of parcels delivered on the first visit is 85%. Again, two changes break it only together. Proven.
+## connect
 
-We tested 19 faults on both companies. FAULTLINE was right on all 19. But we wrote those faults ourselves, and we have not tested it on a real company.
+How does a company connect it? Three steps. One: give FAULTLINE a login that can only read.
+
+Two: add one small file, called a connector. It says where the numbers and the changes are. Three: start it.
+
+It checks the connection, and says what it can and cannot prove. Today, it works with systems that use PostgreSQL and SQL.
 
 ## close
 
-FAULTLINE has four answers. One of them is: not enough evidence.
+Without FAULTLINE: search by hand, guess, and hope. With it: find, prove, test the fix, and a person decides.
 
-The LLM suggests. Our code proves. And a human decides.
+We tested it on {incidents} problems. It gave the right answer in {right}. The AI on its own: {llm_right}.
+
+The AI suggests. Our code proves. And a human decides. This is FAULTLINE.

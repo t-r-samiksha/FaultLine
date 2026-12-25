@@ -95,7 +95,7 @@ def main() -> None:
         ffmpeg(*video, "-b:v", f"{room}k", "-maxrate", f"{room * 2}k", "-bufsize", f"{room * 4}k", "-preset", "slow", "-pass", step, *extra)
     # A silent preview: the investigation as it happens, then the four boxes.
     starts = {text: begins for begins, _, text in captions}
-    live, proof = starts[split(scenes()["notice"][0])[0]] - 0.5, starts[split(scenes()["proof"][0])[0]] + 0.5
+    live, proof = starts[split(scenes()["with"][0])[0]] - 0.5, starts[split(scenes()["proof"][1])[0]]
     ffmpeg("-ss", f"{live:.2f}", "-t", 6.5, "-i", MEDIA / "demo.mp4", "-ss", f"{proof:.2f}", "-t", 7.5, "-i", MEDIA / "demo.mp4", "-filter_complex",
            "[0:v][1:v]concat=n=2,fps=8,scale=1100:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=none", "-an", MEDIA / "demo-preview.gif")
     print(f"{int(at // 60)}:{at % 60:04.1f}", *[f"{p.name} {p.stat().st_size / 1e6:.1f} MB" for p in sorted(MEDIA.glob("demo*"))], sep="  ")

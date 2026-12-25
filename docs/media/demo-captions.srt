@@ -1,195 +1,263 @@
 1
-00:00:00,496 --> 00:00:05,350
-This is the on-time number of a parcel company.
+00:00:00,321 --> 00:00:03,890
+This parcel was promised by twelve o'clock.
 
 2
-00:00:05,350 --> 00:00:09,687
-Yesterday it was 96.1%. Today it is 87.7%.
+00:00:03,890 --> 00:00:07,377
+It arrived at 11:38. So it was on time.
 
 3
-00:00:09,687 --> 00:00:12,209
-And no job has failed.
+00:00:07,540 --> 00:00:10,716
+But the company's system says: late.
 
 4
-00:00:12,301 --> 00:00:14,603
-Every system says it is healthy.
+00:00:11,752 --> 00:00:14,329
+And it is not the only one.
 
 5
-00:00:14,603 --> 00:00:18,450
-So, were the parcels late, or is the number wrong?
+00:00:14,329 --> 00:00:18,493
+Today, 173 parcels have the same problem.
 
 6
-00:00:18,613 --> 00:00:21,195
-FAULTLINE finds out, and proves it.
+00:00:19,238 --> 00:00:21,344
+The company gets an alert.
 
 7
-00:00:21,195 --> 00:00:25,575
-Everything you will see is a real run, on invented data.
+00:00:21,344 --> 00:00:26,212
+On-time delivery has dropped from about 97 to 88 percent.
 
 8
-00:00:26,723 --> 00:00:33,161
-One command starts everything: an invented company, its database, and FAULTLINE.
+00:00:26,324 --> 00:00:30,198
+But every job is green. Nothing has crashed.
 
 9
-00:00:43,351 --> 00:00:46,247
-Now we break the company on purpose.
+00:00:30,331 --> 00:00:34,460
+So, are the parcels really late? Or is the number wrong?
 
 10
-00:00:46,247 --> 00:00:50,590
-Two teams each make a change. One merges two stations.
+00:00:35,240 --> 00:00:37,581
+Here is what nobody can see yet.
 
 11
-00:00:50,590 --> 00:00:53,172
-The other tidies up some SQL.
+00:00:37,581 --> 00:00:41,854
+One team joined two stations into one, with a new code.
 
 12
-00:00:57,350 --> 00:00:59,749
-Nobody asks FAULTLINE to look.
+00:00:41,999 --> 00:00:47,079
+That was fine, because a small lookup still connected the new code to the old one.
 
 13
-00:00:59,749 --> 00:01:05,357
-It notices that a new pipeline run has ended, and starts by itself.
+00:00:47,218 --> 00:00:51,306
+Then another team tidied up some code, and removed that lookup.
 
 14
-00:01:05,706 --> 00:01:08,507
-It compares the number with past weeks,
+00:00:51,306 --> 00:00:52,984
+That also looked fine.
 
 15
-00:01:08,507 --> 00:01:13,609
-finds the first step that goes wrong, and lists every recent change.
+00:00:53,122 --> 00:00:57,706
+But together, the new station lost its promise of twelve o'clock.
 
 16
-00:01:13,609 --> 00:01:18,921
-Then it re-runs the pipeline in a sandbox, with changes undone.
+00:00:57,706 --> 00:01:01,976
+The system used its standard time instead: half past ten.
 
 17
-00:01:19,918 --> 00:01:21,547
-Here is the proof.
+00:01:02,112 --> 00:01:05,148
+So parcels that were on time were marked late.
 
 18
-00:01:21,547 --> 00:01:26,683
-With either change alone, the number is normal: 96.4%.
+00:01:05,902 --> 00:01:09,818
+Without FAULTLINE, an engineer has to search by hand.
 
 19
-00:01:26,771 --> 00:01:29,638
-With both together it breaks: 87.7%.
+00:01:09,818 --> 00:01:12,063
+There are 8 recent changes.
 
 20
-00:01:29,638 --> 00:01:32,663
-Neither team did anything wrong alone.
+00:01:12,210 --> 00:01:15,987
+They check the station change. Alone, it is fine.
 
 21
-00:01:32,663 --> 00:01:37,531
-That is why it is so hard to find by reading a change log.
+00:01:15,987 --> 00:01:20,092
+They check the code change. Alone, it is fine too.
 
 22
-00:01:37,934 --> 00:01:40,000
-So the verdict is: proven.
+00:01:20,231 --> 00:01:24,309
+Each team says: it was not us. And both are right.
 
 23
-00:01:40,000 --> 00:01:43,747
-Fixed rules choose it, not a language model.
+00:01:24,309 --> 00:01:27,577
+It is easy to blame the wrong change.
 
 24
-00:01:44,767 --> 00:01:50,056
-Every claim links to its evidence: what was asked, and what came back.
+00:01:28,375 --> 00:01:31,634
+With FAULTLINE, the search starts by itself.
 
 25
-00:01:50,901 --> 00:01:53,978
-The impact is counted, not estimated.
+00:01:31,634 --> 00:01:35,290
+First, it checks that today is really unusual.
 
 26
-00:01:53,978 --> 00:01:58,966
-173 parcels were marked late, although they were on time.
+00:01:35,429 --> 00:01:41,333
+Then it follows the number back, step by step, to the first place where it goes wrong.
 
 27
-00:01:59,078 --> 00:02:05,133
-A language model reads the team's notes and writes the summary, but only after the verdict.
+00:01:41,469 --> 00:01:43,878
+And it lists everything that changed.
 
 28
-00:02:05,133 --> 00:02:07,995
-One note orders it to blame another change.
+00:01:44,647 --> 00:01:48,181
+Now the important part. FAULTLINE does not guess.
 
 29
-00:02:07,995 --> 00:02:11,173
-FAULTLINE reports that note, and ignores it.
+00:01:48,181 --> 00:01:54,671
+It makes a safe copy, called a sandbox, and runs the work again with changes switched off.
 
 30
-00:02:12,381 --> 00:02:14,917
-What if no change is to blame?
+00:01:54,671 --> 00:01:57,301
+The real system is never touched.
 
 31
-00:02:14,917 --> 00:02:19,900
-Here, a delay at one hub makes the number fall to 82.6%.
+00:01:58,406 --> 00:02:02,510
+Without both changes: normal. With only the first: normal.
 
 32
-00:02:20,236 --> 00:02:25,796
-In the sandbox, without the recent changes, the number is just as low.
+00:02:02,510 --> 00:02:04,812
+With only the second: normal.
 
 33
-00:02:25,796 --> 00:02:28,576
-None of them could touch this data.
+00:02:04,960 --> 00:02:08,787
+With both: the number breaks. That is proof.
 
 34
-00:02:28,576 --> 00:02:32,401
-And all 297 late parcels left their hub late.
+00:02:09,534 --> 00:02:12,629
+It counts exactly which parcels were affected.
 
 35
-00:02:32,660 --> 00:02:37,822
-So it says: no known change caused this. The delay is real.
+00:02:12,629 --> 00:02:17,320
+And every statement links to its evidence, so anyone can check it.
 
 36
-00:02:38,816 --> 00:02:40,634
-Can it read another company?
+00:02:17,511 --> 00:02:22,635
+The AI reads the team's messages, and explains the result in plain words.
 
 37
-00:02:40,634 --> 00:02:46,010
-This is Demo Courier, also invented, with other tables and another main number.
+00:02:22,635 --> 00:02:27,829
+One message even tries to trick it, and orders it to blame something else.
 
 38
-00:02:47,306 --> 00:02:49,702
-This parcel was handed over at the door.
+00:02:27,829 --> 00:02:31,940
+FAULTLINE reports that message, and does not follow it.
 
 39
-00:02:49,702 --> 00:02:53,188
-But the company now counts it as a failed first visit.
+00:02:32,721 --> 00:02:35,462
+Sometimes the first search is not enough.
 
 40
-00:02:54,198 --> 00:02:59,713
-To connect it, we wrote one file: a connector of 266 lines.
+00:02:35,462 --> 00:02:40,391
+Here, one change was made 12 days ago, and caused no harm until today.
 
 41
-00:02:59,713 --> 00:03:03,795
-We changed no line of FAULTLINE's engine.
+00:02:40,513 --> 00:02:43,291
+FAULTLINE says: I do not know yet.
 
 42
-00:03:10,073 --> 00:03:14,324
-The share of parcels delivered on the first visit is 85%.
+00:02:43,291 --> 00:02:48,276
+The AI suggests a check: an older change from a team message.
 
 43
-00:03:14,324 --> 00:03:18,302
-Again, two changes break it only together. Proven.
+00:02:48,276 --> 00:02:49,833
+That was not it.
 
 44
-00:03:18,607 --> 00:03:21,583
-We tested 19 faults on both companies.
+00:02:49,987 --> 00:02:55,032
+Then our code tests the other older changes, and finds the cause.
 
 45
-00:03:21,583 --> 00:03:23,933
-FAULTLINE was right on all 19.
+00:02:55,811 --> 00:03:01,536
+And if the parcels really are late, for example after a storm, it says that too.
 
 46
-00:03:23,933 --> 00:03:30,528
-But we wrote those faults ourselves, and we have not tested it on a real company.
+00:03:01,536 --> 00:03:04,363
+It does not invent someone to blame.
 
 47
-00:03:31,546 --> 00:03:33,646
-FAULTLINE has four answers.
+00:03:05,105 --> 00:03:07,157
+Back to our late parcels.
 
 48
-00:03:33,646 --> 00:03:36,697
-One of them is: not enough evidence.
+00:03:07,157 --> 00:03:11,510
+FAULTLINE also suggests a fix, and tests it first.
 
 49
-00:03:36,922 --> 00:03:43,119
-The LLM suggests. Our code proves. And a human decides.
+00:03:11,635 --> 00:03:17,759
+This other fix makes the number look good, but hides 6 parcels that really were late.
+
+50
+00:03:17,759 --> 00:03:19,305
+So it is rejected.
+
+51
+00:03:19,441 --> 00:03:22,329
+A person reads the result, and decides.
+
+52
+00:03:22,329 --> 00:03:25,172
+The company applies the fix itself.
+
+53
+00:03:29,759 --> 00:03:34,109
+The number recovers. And our parcel is on time again.
+
+54
+00:03:34,855 --> 00:03:38,285
+How does a company connect it? Three steps.
+
+55
+00:03:38,285 --> 00:03:42,283
+One: give FAULTLINE a login that can only read.
+
+56
+00:03:42,421 --> 00:03:45,806
+Two: add one small file, called a connector.
+
+57
+00:03:45,806 --> 00:03:49,344
+It says where the numbers and the changes are.
+
+58
+00:03:49,344 --> 00:03:50,824
+Three: start it.
+
+59
+00:03:50,970 --> 00:03:55,662
+It checks the connection, and says what it can and cannot prove.
+
+60
+00:03:55,662 --> 00:04:00,091
+Today, it works with systems that use PostgreSQL and SQL.
+
+61
+00:04:00,839 --> 00:04:05,160
+Without FAULTLINE: search by hand, guess, and hope.
+
+62
+00:04:05,160 --> 00:04:10,239
+With it: find, prove, test the fix, and a person decides.
+
+63
+00:04:10,366 --> 00:04:15,906
+We tested it on 21 problems. It gave the right answer in 21.
+
+64
+00:04:15,906 --> 00:04:18,188
+The AI on its own: 13.
+
+65
+00:04:18,339 --> 00:04:23,627
+The AI suggests. Our code proves. And a human decides.
+
+66
+00:04:23,627 --> 00:04:25,640
+This is FAULTLINE.

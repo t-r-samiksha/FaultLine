@@ -14,7 +14,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:37:25.999180Z"
+    "at": "2026-12-25T12:37:21.558309Z"
    },
    {
     "step_id": 2,
@@ -32,8 +32,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 53,
-    "at": "2026-12-24T22:37:26.051984Z"
+    "duration_ms": 36,
+    "at": "2026-12-25T12:37:21.593978Z"
    },
    {
     "step_id": 3,
@@ -51,8 +51,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 9,
-    "at": "2026-12-24T22:37:26.064522Z"
+    "duration_ms": 8,
+    "at": "2026-12-25T12:37:21.604499Z"
    },
    {
     "step_id": 4,
@@ -68,7 +68,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:37:26.068245Z"
+    "at": "2026-12-25T12:37:21.607259Z"
    },
    {
     "step_id": 5,
@@ -92,7 +92,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:37:26.068595Z"
+    "at": "2026-12-25T12:37:21.607505Z"
    },
    {
     "step_id": 6,
@@ -110,8 +110,8 @@
     ],
     "tokens_in": 0,
     "tokens_out": 0,
-    "duration_ms": 62,
-    "at": "2026-12-24T22:37:26.130608Z"
+    "duration_ms": 53,
+    "at": "2026-12-25T12:37:21.660643Z"
    },
    {
     "step_id": 7,
@@ -130,7 +130,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": 52,
-    "at": "2026-12-24T22:37:26.184926Z"
+    "at": "2026-12-25T12:37:21.716301Z"
    },
    {
     "step_id": 8,
@@ -146,7 +146,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:37:26.187718Z"
+    "at": "2026-12-25T12:37:21.719078Z"
    },
    {
     "step_id": 9,
@@ -170,7 +170,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:37:26.188016Z"
+    "at": "2026-12-25T12:37:21.719296Z"
    },
    {
     "step_id": 10,
@@ -181,7 +181,7 @@
     "tokens_in": 0,
     "tokens_out": 0,
     "duration_ms": null,
-    "at": "2026-12-24T22:37:26.188119Z"
+    "at": "2026-12-25T12:37:21.719363Z"
    }
   ],
   "totals": {
