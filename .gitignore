@@ -6,5 +6,6 @@ injector/answers/*.json
 injector/answers/secret.md
 injector/secret_faults.py
 runs/*.json
+runs/packages/
 bench/runs/
 video/work/

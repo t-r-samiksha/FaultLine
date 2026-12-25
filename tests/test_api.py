@@ -221,7 +221,12 @@ def test_no_endpoint_changes_the_platform(merged, quick):
         assert {(path.removeprefix("/api/v1"), method) for path, item in paths.items() for method in item} == {
             ("/health", "get"), ("/signals", "post"), ("/incidents", "get"), ("/incidents/{incident_id}", "get"),
             ("/incidents/{incident_id}/events", "get"), ("/incidents/{incident_id}/trace", "get"),
-            ("/events", "get"), ("/usage", "get")}
+            ("/events", "get"), ("/usage", "get"),
+            # Level 2. They write only to FAULTLINE's own folder: tests/test_fixes.py checks that too.
+            ("/incidents/{incident_id}/fixes", "get"), ("/incidents/{incident_id}/package", "get"),
+            ("/incidents/{incident_id}/package/patch", "get"), ("/incidents/{incident_id}/verification", "get"),
+            ("/incidents/{incident_id}/package", "post"), ("/incidents/{incident_id}/decision", "post"),
+            ("/incidents/{incident_id}/applied", "post")}
         assert api.signal()[0] == 202
         for path in ("/health", "/incidents", f"/incidents/{incident_id}", f"/incidents/{incident_id}/trace"):
             api.get(path)

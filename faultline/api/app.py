@@ -4,8 +4,9 @@ import hmac
 import json
 import re
 import secrets
+import threading
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
@@ -21,12 +22,14 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown, usage_of
 from faultline.api.worker import Live, Worker
-from faultline.connectors.base import PlatformUnavailable
+from faultline.connectors.base import PlatformError, PlatformUnavailable
 from faultline.connectors import MiniFedexConnector
-from faultline.formats import Trace
+from faultline.formats import Investigation, Trace
+from faultline.fixes import CannotFix, Decision, Package, Packages, as_markdown, check_recovery, propose
 from faultline.investigate import RUNS
 from faultline.llm.client import LLMClient
-from faultline.sandbox import SANDBOX_URL
+from faultline.security.masking import mask
+from faultline.sandbox import SANDBOX_URL, SandboxError
 
 BASE = "/api/v1"
 PAGE = Path(__file__).parents[2] / "web" / "dist"       # made by `npm --prefix web run build`
@@ -47,6 +50,14 @@ class Signal(BaseModel):
     observed_at: datetime
     value: float | None = None
     source: str = Field(max_length=100)
+
+
+class Choice(BaseModel):
+    """What the engineer decides. The version and the hash say exactly which patch they have read."""
+    decision: Literal["approve", "reject", "send_back"]
+    package_version: int
+    patch_sha256: str | None = Field(None, max_length=64)
+    note: str | None = Field(None, max_length=2000)
 
 
 def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str | None = None,
@@ -165,10 +176,107 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
         return StreamingResponse(stream(live, after, lambda: status_of(find(incident_id))),
                                  media_type="text/event-stream", headers={"Cache-Control": "no-store"})
 
+    add_fixes(api, find, Packages(folder), lambda: connector(platform_url), sandbox_url)
     app.include_router(api)
     if page and (page / "index.html").exists():
         add_page(app, page)
     return app
+
+
+def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: str) -> None:
+    """Level 2 (sections 14.14 to 14.19). These routes write only to FAULTLINE's own folder. None can apply a patch."""
+    one_at_a_time = threading.Lock()        # for the sandbox, and so that two decisions never cross
+
+    def package_of(incident_id: str) -> Package:
+        find(incident_id)
+        package = packages.read(incident_id)
+        if package is None:
+            raise ApiError(404, "not_found", "No fix was drafted for this incident yet")
+        return package
+
+    def ask_platform(work, incident_id: str):
+        report = Investigation.model_validate(find(incident_id))
+        try:
+            with connect() as platform:
+                if report.platform != platform.name:
+                    raise ApiError(409, "wrong_state", "This incident is about another platform")
+                return work(platform, report)
+        except CannotFix as problem:
+            raise ApiError(409, "wrong_state", str(problem)) from None
+        except (PlatformError, SandboxError):
+            raise ApiError(503, "platform_unavailable", "The platform or the sandbox cannot be used right now. Try again") from None
+
+    @api.post("/incidents/{incident_id}/package", status_code=201)
+    def make_package(incident_id: str) -> Package:
+        """Draft and test fixes. After "send back" this makes the next version."""
+        with one_at_a_time:
+            earlier = packages.read(incident_id)
+            if earlier and earlier.status not in ("sent_back", "no_fix", "not_recovered"):
+                raise ApiError(409, "wrong_state", "There is a package already. Send it back to get a new one")
+            package = ask_platform(lambda platform, report: propose(platform, report, sandbox_url, earlier=earlier), incident_id)
+            packages.save(package)
+            return package
+
+    @api.get("/incidents/{incident_id}/fixes")
+    def fixes(incident_id: str) -> dict:
+        return {"items": package_of(incident_id).fixes}
+
+    @api.get("/incidents/{incident_id}/package")
+    def read_package(incident_id: str, format: Literal["json", "md"] = "json"):
+        package = package_of(incident_id)
+        if format == "md":
+            return PlainTextResponse(as_markdown(package), media_type="text/markdown", headers={"X-Content-Type-Options": "nosniff"})
+        return package
+
+    @api.get("/incidents/{incident_id}/package/patch")
+    def patch(incident_id: str):
+        chosen = package_of(incident_id).chosen()
+        if chosen is None:
+            raise ApiError(404, "not_found", "No fix passed the tests, so there is no patch")
+        return PlainTextResponse(chosen.patch, media_type="text/x-diff", headers={
+            "X-Patch-SHA256": chosen.patch_sha256, "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": f'attachment; filename="{incident_id}.patch"'})
+
+    @api.post("/incidents/{incident_id}/decision")
+    def decide(incident_id: str, choice: Choice) -> dict:
+        with one_at_a_time:
+            package = package_of(incident_id)
+            if package.status != "awaiting_approval":
+                raise ApiError(409, "wrong_state", f"This package is not waiting for a decision. It is: {package.status}")
+            if choice.package_version != package.version or choice.patch_sha256 != package.chosen().patch_sha256:
+                raise ApiError(409, "stale_package", "The package has changed since you opened it. Read the new version first")
+            if choice.decision != "approve" and not (choice.note or "").strip():
+                raise ApiError(422, "invalid_input", "Missing or wrong: note")
+            package.decisions.append(Decision(**choice.model_dump() | {"note": mask(choice.note)}, at=datetime.now(timezone.utc)))
+            package.status = {"approve": "approved", "reject": "rejected", "send_back": "sent_back"}[choice.decision]
+            packages.save(package)
+        return {"incident_id": incident_id, "status": package.status, "next": {
+            "approved": "Apply the patch yourself, then report it as applied", "rejected": "Nothing. The reason is saved",
+            "sent_back": "Draft again to get a new version"}[package.status]}
+
+    @api.post("/incidents/{incident_id}/applied", status_code=202)
+    def applied(incident_id: str) -> dict:
+        """A person says that they applied the patch. This only starts a read-only check."""
+        with one_at_a_time:
+            package = package_of(incident_id)
+            if package.status != "approved":
+                raise ApiError(409, "wrong_state", "Only an approved patch can be reported as applied")
+            package.status = "verifying"
+            packages.save(package)
+        return {"incident_id": incident_id, "status": package.status, "waiting_for": "A pipeline run that used the approved SQL"}
+
+    @api.get("/incidents/{incident_id}/verification")
+    def verification(incident_id: str) -> dict:
+        with one_at_a_time:
+            package = package_of(incident_id)
+            if package.status == "verifying":
+                package.recovery = ask_platform(lambda platform, report: check_recovery(platform, report, package, sandbox_url), incident_id)
+                if package.recovery.result != "waiting":
+                    package.status = package.recovery.result
+                packages.save(package)
+        if package.recovery is None:
+            raise ApiError(409, "wrong_state", "Nobody has reported this patch as applied")
+        return {"status": package.status} | package.recovery.model_dump(mode="json")
 
 
 def add_page(app: FastAPI, folder: Path) -> None:
@@ -179,7 +287,7 @@ def add_page(app: FastAPI, folder: Path) -> None:
 
     def show():
         return FileResponse(folder / "index.html", headers=only_here)
-    for path in ("/", "/live", "/saved", "/incidents/{incident_id}", "/saved/incidents/{incident_id}"):
+    for path in ("/", "/live", "/saved", "/incidents/{incident_id}", "/incidents/{incident_id}/approval", "/saved/incidents/{incident_id}"):
         app.get(path, include_in_schema=False)(show)
 
 

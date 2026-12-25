@@ -3,14 +3,16 @@
 python manage.py setup                 create healthy data and run the pipeline
 python manage.py break station_merge   reset, then break it
 python manage.py status                show the dashboard number
+python manage.py apply fix.patch       deploy a patch that a person approved, and run the pipeline again
 """
 import argparse
 import sys
+from pathlib import Path
 
 import psycopg
 
 from injector import faults
-from mini_fedex import generate, pipeline, settings
+from mini_fedex import apply_patch, generate, pipeline, settings
 
 try:                    # kept out of Git, so a fresh copy of the project may not have it
     from injector import secret_faults
@@ -37,6 +39,7 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("setup").add_argument("--if-empty", action="store_true", help="do nothing if there is data")
     commands.add_parser("status")
+    commands.add_parser("apply").add_argument("patch", type=Path)
     breaker = commands.add_parser("break")
     breaker.add_argument("fault", choices=sorted(FAULTS))
     breaker.add_argument("--seed", type=int, default=1)
@@ -63,6 +66,13 @@ def main() -> None:
             pipeline.run(conn)
         elif not ready:
             sys.exit("No data yet. Run: python manage.py setup")
+        elif args.command == "apply":
+            try:
+                step = apply_patch.apply_patch(conn, args.patch.read_bytes().decode("utf-8"))
+            except ValueError as problem:
+                sys.exit(str(problem))
+            print(f"Deployed a new version of {step}. Running the pipeline...")
+            pipeline.run(conn)
         show(conn)
 
 

@@ -42,7 +42,7 @@ function toRow(report: Report): IncidentRow {
   };
 }
 
-async function get<T>(path: string): Promise<T> {
+export async function get<T>(path: string): Promise<T> {
   const answer = await fetch(API + path, { cache: "no-store" });
   if (answer.status === 404) throw new NotFound(path);
   if (!answer.ok) throw new Error(`The API answered ${answer.status}`);

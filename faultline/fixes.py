@@ -1,0 +1,375 @@
+"""Level 2: draft fixes for a proven cause, test each one in the sandbox, and put the result in a package for a person.
+
+python -m faultline.fixes INC-0007                                draft, test and save a package
+python -m faultline.fixes INC-0007 --try fct_on_time=my_fix.sql   also test your own SQL for a step
+
+FAULTLINE never applies a fix. It hands over a patch file, and afterwards it only looks whether the number recovered.
+"""
+import argparse
+import difflib
+import hashlib
+import re
+import sys
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel
+
+from faultline.connectors import CONNECTORS
+from faultline.connectors.base import Fact, PlatformError
+from faultline.engine.detect import PAST_CHANGE, detect, same_weekdays
+from faultline.engine.evidence import FILE_LOCK, EvidenceLog
+from faultline.engine.locate import steps_in_order
+from faultline.engine.replay import MAX_GAP, Runner
+from faultline.engine.suspects import list_suspects
+from faultline.formats import DetectionStatus, Evidence, Investigation, ReplayOutcome
+from faultline.investigate import RUNS
+from faultline.sandbox import SANDBOX_URL, Sandbox, SandboxError, pipeline_with
+from faultline.security.masking import mask
+
+# COALESCE(x, TIME '10:30') AS name: the fixed value that a step uses when it finds nothing.
+DEFAULT = re.compile(r"(?:SELECT|,)\s*COALESCE\(\s*[\w.]+\s*,\s*((?:TIME|DATE)?\s*'[^']*'|\d+(?:\.\d+)?)\s*\)\s+AS\s+(\w+)", re.IGNORECASE)
+OTHER_DEFAULTS = 2      # how many other values to try for each fixed value
+
+
+class CannotFix(Exception):
+    """There is nothing to draft or test. The message says why."""
+
+
+class Test(BaseModel):
+    passed: bool
+    text: str
+    records: int | None = None
+
+
+class Fix(BaseModel):
+    fix_id: str
+    title: str
+    drafted_by: Literal["faultline", "person"]
+    step: str
+    file: str
+    patch: str
+    patch_sha256: str
+    after_sha256: str       # the SQL as it must be after the patch, so the recovery check knows what ran
+    risks: list[str] = []
+    value: float | None = None
+    tests: dict[str, Test] = {}
+    result: Literal["pass", "reject"] = "reject"
+    evidence_id: str | None = None
+
+
+class Decision(BaseModel):
+    decision: Literal["approve", "reject", "send_back"]
+    package_version: int
+    patch_sha256: str | None
+    note: str | None
+    at: datetime
+
+
+class Recovery(BaseModel):
+    result: Literal["waiting", "resolved", "not_recovered"]
+    text: str
+    checks: dict[str, Test] = {}
+    evidence: list[Evidence] = []
+
+
+class Package(BaseModel):
+    incident_id: str
+    platform: str
+    version: int = 1
+    created_at: datetime
+    status: Literal["no_fix", "awaiting_approval", "approved", "rejected", "sent_back", "verifying", "resolved", "not_recovered"]
+    summary: str
+    causes: list[str]
+    causal_chain: list[dict]            # the claims of the verdict, each with its evidence IDs
+    fixes: list[Fix]
+    recommended: str | None = None      # a fix_id
+    not_drafted: list[str] = []         # causes for which no patch makes sense, and why
+    rollback: list[str] = []
+    past_data: str = ""
+    unknowns: list[str] = []
+    evidence: list[Evidence] = []       # what was retrieved to test the fixes
+    decisions: list[Decision] = []      # also those of earlier versions
+    run_key: str | None = None          # the newest pipeline run when the fixes were tested
+    recovery: Recovery | None = None
+
+    def chosen(self) -> Fix | None:
+        return next((fix for fix in self.fixes if fix.fix_id == self.recommended), None)
+
+
+def sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def make_patch(step: str, before: str, after: str) -> str:
+    """A normal diff, which `git apply` understands."""
+    lines = difflib.unified_diff(before.splitlines(True), after.splitlines(True), f"a/models/{step}.sql", f"b/models/{step}.sql")
+    return "".join(line if line.endswith("\n") else line + "\n\\ No newline at end of file\n" for line in lines)
+
+
+class Bench:
+    """The sandbox, loaded with the platform's inputs as they are now. Use it with `with`."""
+
+    def __init__(self, connector, report: Investigation, sandbox_url: str):
+        self.connector, self.sandbox_url = connector, sandbox_url
+        self.folder = tempfile.TemporaryDirectory()
+        self.log = EvidenceLog(Path(self.folder.name))      # goes on with the evidence numbers of the report
+        self.log.run.evidence, self.known = list(report.evidence), len(report.evidence)
+        self.metric, self.day = report.detection.metric, report.detection.day
+        self.numbers = [detect(connector, self.log, name) for name in connector.watched_metrics(self.metric)]
+        self.live = next(n for n in self.numbers if n.metric == self.metric)
+        if self.live.day != self.day:
+            raise CannotFix(f"The platform's newest day is now {self.live.day}, and this incident is about {self.day}")
+        lineage = connector.lineage(all_versions=True)
+        self.log.record(lineage)
+        self.order = steps_in_order(lineage.result, connector.metric_step(self.metric))
+        self.tables = sorted({source for source, step in lineage.result if step in self.order} - set(self.order))
+        suspects, self.undos = list_suspects(connector, self.log, self.metric, self.day, report.location, lineage.result, self.order)
+        blamed = {s.change_ref: s.summary for s in report.suspects if s.suspect_id in report.verdict.cause_ids}
+        self.causes = [s for s in suspects if s.change_ref in blamed]
+        if {s.change_ref for s in self.causes} != set(blamed) or any(s.suspect_id not in self.undos for s in self.causes):
+            raise CannotFix("The platform no longer has the changes that caused this incident")
+        self.code = connector.code_that_ran()
+        self.others = [n for n in self.numbers if n is not self.live]
+
+    def __enter__(self):
+        self.sandbox = Sandbox(self.sandbox_url).__enter__()
+        try:
+            self.log.record(self.sandbox.load(self.connector, self.tables, same_weekdays(self.day) + [self.day]))
+            self.good = self.run("Every cause undone: the comparison for every fix", undone=[s.suspect_id for s in self.causes])
+            if self.good["error"] or self.good["records"] is None:
+                raise CannotFix("The sandbox cannot run the pipeline with the causes undone")
+        except BaseException:
+            self.__exit__()
+            raise
+        return self
+
+    def __exit__(self, *_):
+        self.sandbox.__exit__()
+        self.folder.cleanup()
+
+    def run(self, purpose: str, undone: list[str] = (), change: dict[str, str] | None = None, ask: str | None = None) -> dict:
+        """Run the pipeline once, with some changes undone, or with other SQL for a step."""
+        steps, repairs = pipeline_with(self.order, self.code, self.undos, set(self.undos) - set(undone))
+        steps = [(step, (change or {}).get(step, text)) for step, text in steps]
+        try:
+            histories, records = self.sandbox.run(steps, repairs, {n.metric: self.connector.metric_sql(n.metric) for n in self.numbers},
+                                                  ask or self.connector.record_results_sql(), self.day)
+        except SandboxError as problem:
+            return {"value": None, "is_bad": None, "error": mask(problem.error or str(problem)), "records": None, "histories": {},
+                    "evidence_id": self.save(purpose, {"error": problem.error or str(problem)})}
+        same_rule = Runner(None, [], self.live, self.log, ReplayOutcome(), self.others)
+        values = {name: history.get(self.day) for name, history in histories.items()}
+        return {"value": values[self.metric], "is_bad": same_rule.judge(histories), "error": None, "records": records,
+                "histories": histories, "evidence_id": self.save(purpose, {"values": values})}
+
+    def save(self, purpose: str, result: dict) -> str:
+        return self.log.record(Fact("sandbox", f"Run the pipeline. {purpose}", result))
+
+    def new_evidence(self) -> list[Evidence]:
+        return self.log.run.evidence[self.known:]
+
+
+def results_of(run: dict) -> dict[str, str]:
+    """What happened to each record. A run that lists a record twice is wrong, so it cannot be compared."""
+    if run["records"] is None or len({row[0] for row in run["records"]}) != len(run["records"]):
+        raise CannotFix("The records of this run cannot be compared")
+    return {record: result for record, _, result in run["records"]}
+
+
+def compare(run: dict, good: dict, words: dict, before: dict | None = None) -> dict[str, Test]:
+    """Four of the five tests in section 11.1. `good` is the same data without the causes, `before` is the broken run."""
+    if run["error"]:
+        return {"recovered": Test(passed=False, text=f"The pipeline failed: {run['error']}")}
+    now, right = results_of(run), results_of(good)
+    broken = results_of(before) if before else {}
+    wrong = [r for r in right if right[r] != "bad" and now.get(r) != right[r]]
+    hidden = [r for r in right if right[r] == "bad" and now.get(r) != "bad"]
+    harmed = [r for r in wrong + hidden if broken.get(r) == right[r]] + sorted(set(now) - set(right))
+    past = sorted(day for name, history in good["histories"].items() for day, value in history.items()
+                  if day != max(history) and abs(run["histories"][name].get(day, value + 100) - value) > PAST_CHANGE)
+    normal = {True: "is still wrong", False: "is normal again", None: "cannot be judged, because it is missing or another number is wrong"}
+    contained = f"{len(harmed)} other {words['records']} changed" + (f", and the number of {len(set(past))} past days" if past else "")
+    return {
+        "recovered": Test(passed=run["is_bad"] is False, text=f"The number is {run['value']} and {normal[run['is_bad']]}"),
+        "repaired": Test(passed=not wrong, records=len(wrong), text=f"{len(wrong)} {words['records']} still have a wrong result"),
+        "honest": Test(passed=not hidden, records=len(hidden), text=f"{len(hidden)} {words['records']} that really were {words['bad']} are hidden"),
+        "contained": Test(passed=not harmed and not past, records=len(harmed), text=contained),
+    }
+
+
+def draft(bench: Bench, report: Investigation) -> tuple[list[tuple[str, str, str, list[str]]], list[str]]:
+    """(title, step, SQL, risks) for each draft, and the causes for which there is no patch.
+
+    Two kinds, both without knowing the incident: put the earlier SQL back, and change a fixed value, as a hurried person would."""
+    drafts, none = [], []
+    for cause in bench.causes:
+        undo = bench.undos[cause.suspect_id]
+        if undo.version is None:
+            none.append(f"{cause.change_ref} ({cause.summary}): not a change of SQL. Whether to take it back is the company's decision")
+        else:
+            drafts.append((f"Put back the SQL of {undo.name} from before {cause.change_ref}", undo.name, undo.sql,
+                           [f"What {cause.change_ref} ({cause.summary}) was meant to improve is lost"]))
+    steps = list(dict.fromkeys([d[1] for d in drafts] + [report.location.first_bad_step]))
+    for step in [s for s in steps if s in bench.code]:
+        for found in DEFAULT.finditer(bench.code[step]):
+            old, column = found[1], found[2]
+            used = bench.run(f"Which values does {step}.{column} have?", undone=[s.suspect_id for s in bench.causes],
+                             ask=f"SELECT {column}::text, count(*), %s FROM {step} WHERE {column} IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1")
+            values = [row[0] for row in used["records"] or [] if not same_value(row[0], old)]
+            for value in values[:OTHER_DEFAULTS]:
+                new = re.sub(r"'[^']*'|\d+(?:\.\d+)?$", lambda _: f"'{value}'" if "'" in old else value, old)
+                drafts.append((f"Use {value} instead of {old.strip()} when {column} is not found", step, bench.code[step].replace(old, new),
+                               ["It treats every record without a value the same, also where the old value was right"]))
+    return drafts, none
+
+
+def same_value(value: str, literal: str) -> bool:
+    """10:30:00 and TIME '10:30' are the same."""
+    text = literal.split("'")[1] if "'" in literal else literal
+    return value == text or value == f"{text}:00"
+
+
+def propose(connector, report: Investigation, sandbox_url: str = SANDBOX_URL, own: list[tuple[str, str]] = (),
+            earlier: Package | None = None) -> Package:
+    """Draft and test. `own` holds (step, SQL) from a person, which must pass the same tests."""
+    if not report.verdict or report.verdict.verdict != "PROVEN":
+        raise CannotFix("Only a proven cause gets a fix, because otherwise we would be guessing")
+    if report.detection.actual is None:
+        raise CannotFix("Fixes for a failed job are not built. The report names the change to look at")
+    words, newest = connector.record_words, connector.last_run()
+    with Bench(connector, report, sandbox_url) as bench:
+        if bench.good["is_bad"] is not False:
+            raise CannotFix("The number is not normal any more with the causes undone, so there is nothing to compare a fix with")
+        before = bench.run("As it is now, without a fix")
+        if before["is_bad"] is not True or abs(before["value"] - bench.live.actual) > MAX_GAP:
+            raise CannotFix(f"The problem is not there any more: the platform shows {bench.live.actual}")
+        drafts, none = draft(bench, report)
+        for step, sql in own:
+            if step not in bench.code:
+                raise CannotFix(f"The pipeline has no step called {step}")
+            drafts.append((f"Your own SQL for {step}", step, sql, ["Written by a person. Only the five tests were done"]))
+        fixes = []
+        for title, step, sql, risks in drafts:
+            patch = make_patch(step, bench.code[step], sql)
+            if not patch or mask(patch) != patch:
+                none.append(f"{title}: " + ("it changes nothing" if not patch else "the patch holds something that looks secret, so it is not saved"))
+                continue
+            fix = Fix(fix_id=f"FIX-{chr(65 + len(fixes))}", title=title, drafted_by="person" if title.startswith("Your own") else "faultline",
+                      step=step, file=f"models/{step}.sql", patch=patch, patch_sha256=sha(patch), after_sha256=sha(sql), risks=risks)
+            fixes.append(test_fix(bench, fix, sql, before, words))
+        passed = [fix for fix in fixes if fix.result == "pass"]
+        good = next((fix for fix in passed if fix.drafted_by == "person"), passed[0] if passed else None)
+        names = [f"{s.change_ref} ({s.summary})" for s in bench.causes]
+        return Package(
+            incident_id=report.incident_id, platform=connector.name, version=earlier.version + 1 if earlier else 1,
+            created_at=datetime.now(timezone.utc), status="awaiting_approval" if good else "no_fix", causes=names,
+            summary=f"{report.detection.metric} shows {bench.live.actual} for {bench.day}. Without the causes it is {round(bench.good['value'], 2)}",
+            causal_chain=[claim.model_dump() for claim in report.verdict.causal_chain], fixes=fixes,
+            recommended=good and good.fix_id, not_drafted=none,
+            rollback=[f"Take the patch back: git apply -R, or deploy the SQL of {good.step} that runs now again", "Run the pipeline again"] if good else [],
+            past_data=past_data(report), decisions=earlier.decisions if earlier else [],
+            unknowns=["The sandbox used copies of the days that the check needs, not the whole history",
+                      "Nobody has checked whether another team depends on the changed SQL"], evidence=bench.new_evidence(), run_key=newest and newest.key)
+
+
+def test_fix(bench: Bench, fix: Fix, sql: str, before: dict, words: dict) -> Fix:
+    """All five tests must pass. They are the same for every fix, and never loosened."""
+    if bench.connector.uses_current_time(sql):
+        fix.tests = {"recovered": Test(passed=False, text="It uses the current time, so the sandbox cannot test it")}
+        return fix
+    run = bench.run(f"With {fix.fix_id}: {fix.title}", change={fix.step: sql})
+    fix.value, fix.evidence_id = run["value"], run["evidence_id"]
+    fix.tests = compare(run, bench.good, words, before)
+    again = bench.run(f"After {fix.fix_id} was taken back")
+    fix.tests["reversible"] = Test(passed=again["value"] == before["value"], text=f"Without it the number is {again['value']} again")
+    fix.result = "pass" if len(fix.tests) == 5 and all(test.passed for test in fix.tests.values()) else "reject"
+    return fix
+
+
+def past_data(report: Investigation) -> str:
+    changed = report.impact.past_days if report.impact else []
+    since = min([day.day for day in changed] + [report.detection.day])
+    return f"Run the pipeline again for every day since {since}. The fix corrects only the days that are built again"
+
+
+def check_recovery(connector, report: Investigation, package: Package, sandbox_url: str = SANDBOX_URL) -> Recovery:
+    """Read-only. Has a new pipeline run used exactly the approved SQL, and are the number and the records right again?"""
+    newest, fix = connector.last_run(), package.chosen()
+    if newest is None or not newest.finished or newest.key == package.run_key:
+        return Recovery(result="waiting", text="Waiting for a pipeline run that uses the approved SQL")
+    if sha(connector.code_that_ran().get(fix.step, "")) != fix.after_sha256:
+        return Recovery(result="waiting", text=f"A new pipeline run has ended, but the SQL of {fix.step} is not the approved one")
+    with Bench(connector, report, sandbox_url) as bench:
+        run = bench.run("The SQL that runs now")
+        checks = compare(run, bench.good, connector.record_words)
+        live, wrong = bench.live.actual, [n.metric for n in bench.numbers if n.status != DetectionStatus.NORMAL]
+        checks["recovered"] = Test(passed=not wrong, text=f"The platform shows {live}" + (f". Not normal: {', '.join(wrong)}" if wrong else ", which is normal"))
+        gap = None if live is None or run["value"] is None else round(abs(live - run["value"]), 2)
+        checks["matches_sandbox"] = Test(passed=gap is not None and gap <= MAX_GAP, text=f"The platform and the sandbox differ by {gap} points")
+        good = all(check.passed for check in checks.values())
+        return Recovery(result="resolved" if good else "not_recovered", checks=checks, evidence=bench.new_evidence(),
+                        text="The number and the records are right again" if good else "Take the patch back and investigate again")
+
+
+class Packages:
+    """One file for each incident, next to the reports."""
+
+    def __init__(self, runs: Path):
+        self.folder = runs / "packages"
+
+    def read(self, incident_id: str) -> Package | None:
+        path = self.folder / f"{incident_id}.json"
+        with FILE_LOCK:
+            return Package.model_validate_json(path.read_text(encoding="utf-8")) if path.exists() else None
+
+    def save(self, package: Package) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        with FILE_LOCK:
+            (self.folder / f"{package.incident_id}.json").write_text(package.model_dump_json(indent=2), encoding="utf-8")
+
+
+def as_markdown(package: Package) -> str:
+    """The same package for a person. Text from the platform is escaped, so it cannot change the page."""
+    clean = lambda text: re.sub(r"([\\`*_\[\]<>|#])", r"\\\1", str(text)).replace("\n", " ")
+    chosen = package.chosen()
+    lines = [f"# Fix for {package.incident_id}, version {package.version}", "", f"Status: {package.status}. {clean(package.summary)}", "",
+             "FAULTLINE has changed nothing. A person decides, and a person applies the patch.", "", "## Cause: PROVEN", ""]
+    lines += [f"- {clean(cause)}" for cause in package.causes] + ["", "## Evidence", ""]
+    lines += [f"- {clean(claim['text'])} ({', '.join(claim['evidence_ids'])})" for claim in package.causal_chain]
+    lines += ["", "## Fixes that were tested", "", "| Fix | Number | Result | Tests that failed | Evidence |", "| --- | --- | --- | --- | --- |"]
+    for fix in package.fixes:
+        failed = "; ".join(f"{name}: {test.text}" for name, test in fix.tests.items() if not test.passed)
+        lines.append(f"| {fix.fix_id} {clean(fix.title)} | {fix.value} | {'RECOMMENDED' if fix is chosen else fix.result} | {clean(failed) or 'none'} | {fix.evidence_id} |")
+    if chosen:
+        lines += ["", f"## Patch of {chosen.fix_id}", "", f"SHA-256: `{chosen.patch_sha256}`", "", "````diff", chosen.patch.rstrip("\n"), "````"]
+    for title, items in (("Risks", chosen.risks if chosen else []), ("How to take it back", package.rollback), ("Past data", [package.past_data]),
+                         ("No patch for", package.not_drafted), ("Unknown", package.unknowns)):
+        lines += ["", f"## {title}", ""] + [f"- {clean(item)}" for item in items] if items else []
+    return "\n".join(lines) + "\n"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Draft and test fixes for a proven incident")
+    parser.add_argument("incident_id")
+    parser.add_argument("--try", dest="own", action="append", default=[], metavar="STEP=FILE", help="test your own SQL for a step")
+    args = parser.parse_args()
+    path = RUNS / f"{args.incident_id}.json"
+    if not re.fullmatch(r"INC-\d{4,9}", args.incident_id) or not path.exists():
+        sys.exit("No such incident in runs/")
+    report, packages = Investigation.model_validate_json(path.read_text(encoding="utf-8")), Packages(RUNS)
+    own = [(step, Path(file).read_text(encoding="utf-8")) for step, _, file in (text.partition("=") for text in args.own)]
+    try:
+        with CONNECTORS[report.platform]() as connector:
+            package = propose(connector, report, own=own, earlier=packages.read(args.incident_id))
+    except (CannotFix, PlatformError, SandboxError) as error:
+        sys.exit(str(error))
+    packages.save(package)
+    print(as_markdown(package))
+    print(f"Saved to runs/packages/{package.incident_id}.json")
+
+
+if __name__ == "__main__":
+    main()

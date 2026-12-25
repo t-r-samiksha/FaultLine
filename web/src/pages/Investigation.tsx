@@ -121,7 +121,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
             <div className="board">
               <div className="stack"><MetricChart report={report} /><Where location={report.location} /></div>
               <Suspects report={report} />
-              <div className="stack"><Proof report={report} /><Impact impact={report.impact} running={running} /></div>
+              <div className="stack"><Proof report={report} />{!isSaved && !running && report.verdict?.verdict === "PROVEN" && <p className="panel"><a href={`/incidents/${report.incident_id}/approval`}>Draft and review a fix</a></p>}<Impact impact={report.impact} running={running} /></div>
             </div>
             <div className="columns"><Why report={report} /><OtherNumbers report={report} /></div>
             <div className="columns"><Written report={report} /><Assistant report={report} /></div>

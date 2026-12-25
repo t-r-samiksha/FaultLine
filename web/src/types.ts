@@ -199,3 +199,16 @@ export interface Report {
   trace?: Trace;
   evidence: Evidence[];
 }
+
+// Level 2: a tested fix that waits for a person.
+export interface FixTest { passed: boolean; text: string; records: number | null }
+export interface Fix {
+  fix_id: string; title: string; drafted_by: "faultline" | "person"; file: string; patch: string; patch_sha256: string;
+  risks: string[]; value: number | null; tests: Record<string, FixTest>; result: "pass" | "reject"; evidence_id: string | null;
+}
+export interface Recovery { result?: string; status?: string; text: string; checks: Record<string, FixTest> }
+export interface Package {
+  incident_id: string; version: number; status: string; summary: string; causes: string[]; fixes: Fix[]; recommended: string | null;
+  not_drafted: string[]; rollback: string[]; past_data: string; unknowns: string[]; recovery: Recovery | null;
+  decisions: { decision: string; note: string | null; at: string; package_version: number }[];
+}

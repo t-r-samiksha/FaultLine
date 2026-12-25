@@ -167,3 +167,16 @@ dialog pre { background: var(--ground); padding: .8rem; max-height: 34vh; overfl
   .log code { grid-column: 1 / -1; }
   .tag { padding: .3rem .5rem; }
 }
+
+.scroll { overflow-x: auto; }
+.fixes { border-collapse: collapse; min-width: 64rem; }
+.fixes th, .fixes td { text-align: left; vertical-align: top; padding: .5rem .8rem .5rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.fixes tbody th { min-width: 13rem; }
+.patch { overflow-x: auto; overflow-wrap: normal; padding: .6rem; border: 1px solid var(--line); }
+.patch span { display: block; min-width: max-content; }
+.added { background: var(--ok-soft); } .removed { background: var(--bad-soft); }
+.ok-text { color: var(--ok); }
+.plain li { margin: .35rem 0; }
+textarea { display: block; width: 100%; max-width: 40rem; min-height: 4rem; font: inherit; margin: .3rem 0 .8rem; }
+.buttons { display: flex; flex-wrap: wrap; gap: .6rem; }
+button:disabled { opacity: .55; cursor: default; }
