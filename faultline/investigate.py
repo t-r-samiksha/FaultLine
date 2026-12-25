@@ -155,6 +155,7 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
             copied = sandbox.load(connector, sorted(inputs - set(order)), same_weekdays(day) + [day])
             copied_id = log.record(copied)
             log.trace.add("tool_call", "sandbox_load", {"tables": copied.result}, began).saved_as.append(copied_id)
+            more_ids = [log.record(fact) for fact in sandbox.load_needed(undos.values())]
 
             def run_with(on: set[str]) -> dict:
                 histories, results[frozenset(on)] = sandbox.run(
@@ -164,7 +165,7 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
 
             search = Search(run.suspects, run_with, run.detection, log, others)
             run.replay = search.outcome
-            run.replay.evidence_ids = [lineage_id, copied_id]
+            run.replay.evidence_ids = [lineage_id, copied_id, *more_ids]
             due = settle(connector, log, metric, jobs, llm, search)
     except (SandboxError, NotAvailable) as error:
         log.trace.add("tool_call", "sandbox", {"error": str(error)})
@@ -178,6 +179,7 @@ def settle(connector, log, metric: str, jobs: dict, llm: LLMClient, search: Sear
 
     An open case gets up to three further checks. A proof, or "no known change", is final only after the older changes were tested."""
     run, due = log.run, None
+    run.replay.not_read = list(getattr(connector, "not_read", ()))
     if not run.replay.proven:
         log.trace.state("investigating", step="checks")
         run.checks = run_checks(connector, log, metric, jobs)

@@ -200,7 +200,7 @@ def test_the_story_of_one_parcel_with_one_alert_and_one_investigation(tmp_path, 
         path = f"/incidents/{incident}"
         package = api.ask(f"{path}/package", {})[1]
         fix = next(f for f in package["fixes"] if f["fix_id"] == package["recommended"])
-        assert api.ask(f"{path}/decision", {"decision": "approve", "package_version": 1, "patch_sha256": fix["patch_sha256"]})[0] == 200
+        assert api.ask(f"{path}/decision", {"decision": "approve", "package_version": 1, "name": "Asha", "patch_sha256": fix["patch_sha256"]})[0] == 200
         assert ours.post("/pipeline/patch", data={"patch": "hello"}).status_code == 303
         wait_for(lambda: not work.busy, 60)
         assert "not a patch" in work.error and "87.7%" in words("/")

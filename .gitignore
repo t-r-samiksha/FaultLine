@@ -12,3 +12,5 @@ runs/packages/
 bench/runs/
 video/work/
 runs/earlier/
+runs/files/
+runs/dbt/

@@ -8,6 +8,10 @@ from typing import Iterator
 from psycopg import sql
 
 from .base import Check, DomainCheck, Fact, NotAvailable, PlatformError, SettingFix, Undo
+from .bookings import BookingSystem
+from .code_history import CodeHistory
+from .others import WithOtherSystems
+from .scanners import ScannerPlatform
 from .postgres import PostgresConnector, describe_error, in_utc
 
 READER_URL = os.getenv("PLATFORM_DB_URL",
@@ -74,10 +78,10 @@ GROUP BY x.day, d.on_time_pct ORDER BY 1"""
 # succeed in its last run, the number for that day is left over from an earlier run and does not count.
 HISTORY = """
 WITH clock AS (
-    SELECT (greatest({newest_scan}, (SELECT max(started_at) FROM job_runs)) AT TIME ZONE 'UTC')::date AS today
+    SELECT (greatest({newest_scan}, {newest_job}) AT TIME ZONE 'UTC')::date AS today
 ), due AS ({due}
 ), numbers AS ({numbers}
-), last_run AS (SELECT status FROM job_runs WHERE job = '{step}' ORDER BY run_id DESC LIMIT 1
+), last_run AS ({last_run}
 ), all_days AS (
     SELECT coalesce(n.day, d.day) AS day,
            CASE WHEN d.day IS NULL OR (SELECT status FROM last_run) = 'success' THEN n.value END AS value
@@ -289,7 +293,8 @@ def read_error(log: str | None) -> dict | None:
     return describe_error(line, account and account[1])
 
 
-class MiniFedexConnector(PostgresConnector):
+class MiniFedexConnector(WithOtherSystems, PostgresConnector):
+    other_systems = (ScannerPlatform, BookingSystem, CodeHistory)
     name, schema, default_url, raw_table = "mini_fedex", "platform", READER_URL, "shipments"
     title = "Demo Parcel Network"
     newest_run_sql, ended = NEWEST_RUN, {"success", "failed", "skipped"}
@@ -300,6 +305,7 @@ class MiniFedexConnector(PostgresConnector):
     history_tables = HISTORY_TABLES
 
     def _opened(self) -> None:
+        super()._opened()
         self._renamed = self._find_old_names()
 
     def _prepare(self, query: str) -> str:
@@ -349,7 +355,10 @@ class MiniFedexConnector(PostgresConnector):
                else "SELECT today AS day FROM clock")
         numbers = chosen.value if dated or "shipments" not in chosen.value else "SELECT NULL::date AS day, 0 AS value"
         newest_scan = "(SELECT max(received_at) FROM raw_scans)" if self._has("raw_scans", "received_at") else "NULL"
-        return self._ask(HISTORY.format(newest_scan=newest_scan, due=due, numbers=numbers, step=chosen.step), (days,))
+        return self._ask(HISTORY.format(newest_scan=newest_scan, due=due, numbers=numbers, **self._history_parts(chosen.step)), (days,))
+
+    def _history_parts(self, step: str) -> dict[str, str]:
+        return {"newest_job": "(SELECT max(started_at) FROM job_runs)", "last_run": f"SELECT status FROM job_runs WHERE job = '{step}' ORDER BY run_id DESC LIMIT 1"}
 
     def published_history(self, metric: str, days: int) -> Fact:
         chosen = METRICS[metric]
@@ -441,6 +450,15 @@ JOIN raw_scans r ON r.tracking_no = s.tracking_no
 WHERE s.promise_date = %s AND {chosen.bad} {group}""", (day, value) if field else (day,))
 
     def changes(self, since: datetime, until: datetime) -> Fact:
+        fact = self._logged(since, until)
+        self._find_late_entries(fact.result)
+        for more in (self._add_settings(fact.result, since, until), self._add_broken_rules(fact.result, since, until)):
+            fact.request += f"\n-- and:\n{more}"
+        fact.result.sort(key=lambda row: (datetime.fromisoformat(row["effective_at"]), row["ref"]))
+        return fact
+
+    def _logged(self, since: datetime, until: datetime) -> Fact:
+        """The change log, new SQL that nobody logged, and whether the newest run used each version."""
         fact = self._ask(LOGGED, (since, until, since, until))
         last_run = dict(self.conn.execute(LAST_RUNS).fetchall())
         for row in fact.result:
@@ -449,10 +467,6 @@ WHERE s.promise_date = %s AND {chosen.bad} {group}""", (day, value) if field els
             known = row["layer"] == "code" and version is not None and step in last_run
             row["ran"] = version <= last_run[step] if known else None
         fact.request += f"\n-- ran: compared with{LAST_RUNS}"
-        self._find_late_entries(fact.result)
-        for more in (self._add_settings(fact.result, since, until), self._add_broken_rules(fact.result, since, until)):
-            fact.request += f"\n-- and:\n{more}"
-        fact.result.sort(key=lambda row: (datetime.fromisoformat(row["effective_at"]), row["ref"]))
         return fact
 
     def _find_late_entries(self, rows: list[dict]) -> None:
@@ -512,6 +526,10 @@ WHERE s.promise_date = %s AND {chosen.bad} {group}""", (day, value) if field els
             row["clean"] = row["layer"] == "source" and "rule" not in row
         return "\n-- and:\n".join(f.request for f in (batches, types, stations))
 
+    def sql_of(self, step: str, version: str | None) -> str | None:
+        row = self.conn.execute("SELECT sql_text FROM deployed_models WHERE model = %s AND version = %s", (step, version_number(version))).fetchone()
+        return row and row[0]
+
     def kept_versions(self) -> Fact:
         code = self._ask("SELECT 'code' AS kind, count(DISTINCT model) AS things, count(*) AS versions FROM deployed_models")
         settings = self._ask("SELECT 'config' AS kind, count(DISTINCT (table_name, key, setting)) AS things, count(*) AS versions FROM settings_history")
@@ -544,6 +562,8 @@ WHERE s.promise_date = %s AND {chosen.bad} {group}""", (day, value) if field els
                       for column, (kind, says, finding) in JOURNEY_CHECKS.items()]
 
     def undo(self, change: dict, days: list[date]) -> tuple[Undo | None, str, Fact | None]:
+        if change.get("system"):
+            return super().undo(change, days)
         if change["layer"] == "code":
             return self._undo_code(change)
         if change["layer"] == "network" and change["target"] == "raw_scans.station_code":

@@ -7,7 +7,7 @@ from datetime import timedelta
 
 from psycopg import sql
 
-from . import generate, pipeline, publish, settings
+from . import bookings, devices, generate, pipeline, publish, settings
 
 PRIVATE = "company_private"
 SMALL = ["stations", "station_alias", "delivery_promise", "settings_history", "components", "deployed_models", "change_log",
@@ -37,6 +37,8 @@ def build(conn, tell=lambda text: None) -> None:
         at = settings.day_start(settings.TODAY) + timedelta(minutes=rng.randint(-600, 300))
         conn.execute("INSERT INTO change_log VALUES (%s, %s, %s, %s, NULL, NULL, %s)", (f"CHG-{number}", layer, target, summary, at))
     save(conn)
+    devices.start_again(conn)
+    bookings.start_again(conn)
 
 
 def values() -> dict[str, object]:
@@ -76,4 +78,6 @@ def restore(conn) -> None:
     for table, column in (("job_runs", "run_id"), ("ops_notes", "note_id")):       # go on counting after the copied rows
         conn.execute(f"SELECT setval(pg_get_serial_sequence('{table}', '{column}'), (SELECT max({column}) FROM {table}))")
     conn.execute(f"TRUNCATE {PRIVATE}.problems")
+    devices.start_again(conn)
+    bookings.start_again(conn)
     pipeline.grant_job_access(conn, generate.TABLES)

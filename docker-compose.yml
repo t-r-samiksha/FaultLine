@@ -1,5 +1,6 @@
 # Everything:            docker compose up --build            then open http://127.0.0.1:8010 (the company) and http://127.0.0.1:8000/live (FAULTLINE)
 # Break the platform:    docker compose run --rm platform break station_merge
+# With the company's other systems (MongoDB and more):  docker compose --env-file connectors.env up --build
 # Only the databases:    docker compose up -d --wait platform-db sandbox-db
 #
 # Every port is open to this computer only, and no container can control Docker.
@@ -47,23 +48,35 @@ services:
 
   # Creates healthy data the first time and then stops. Also used to break the platform.
   platform:
-    build: {context: ., target: platform}
+    build: {context: ., target: platform, args: {REQUIREMENTS: "${REQUIREMENTS:-requirements.txt}"}}
     command: setup --if-empty
     environment:
       PIPELINE_DB_URL: postgresql://pipeline:pipeline@platform-db:5432/platform
+      COMPANY_SCANNERS: ${COMPANY_SCANNERS:-}
+      COMPANY_BOOKINGS: ${COMPANY_BOOKINGS:-}
+      COMPANY_CODE: ${COMPANY_CODE:-}
     depends_on:
       platform-db: {condition: service_healthy}
+      scanner-db: {condition: service_healthy, required: false}
+      booking-db: {condition: service_healthy, required: false}
+    volumes:
+      - code:/code
 
   # The demo company's website. It has the company's own login, and tells FAULTLINE about a bad number like any monitoring tool.
   company:
-    build: {context: ., target: platform}
+    build: {context: ., target: platform, args: {REQUIREMENTS: "${REQUIREMENTS:-requirements.txt}"}}
     entrypoint: ["python", "-m", "mini_fedex_site", "--host", "0.0.0.0"]
     environment:
       PIPELINE_DB_URL: postgresql://pipeline:pipeline@platform-db:5432/platform
+      COMPANY_SCANNERS: ${COMPANY_SCANNERS:-}
+      COMPANY_BOOKINGS: ${COMPANY_BOOKINGS:-}
+      COMPANY_CODE: ${COMPANY_CODE:-}
       FAULTLINE_URL: http://faultline:8000
       MONITOR_TOKEN: ${MONITOR_TOKEN:-local-demo-only}      # see the same line below
     ports:
       - "127.0.0.1:8010:8010"
+    volumes:
+      - code:/code
     depends_on:
       platform: {condition: service_completed_successfully}
     healthcheck:
@@ -75,10 +88,13 @@ services:
 
   # The API, the watcher and the web page. It has only the read-only login. Without LLM_API_KEY the LLM is off.
   faultline:
-    build: {context: ., target: faultline}
+    build: {context: ., target: faultline, args: {REQUIREMENTS: "${REQUIREMENTS:-requirements.txt}"}}
     environment:
       PLATFORM_DB_URL: postgresql://faultline_reader:reader@platform-db:5432/platform
       SANDBOX_DB_URL: postgresql://sandbox:sandbox@sandbox-db:5432/sandbox
+      CONNECT_SCANNERS: ${CONNECT_SCANNERS:-}         # empty: not connected
+      CONNECT_BOOKINGS: ${CONNECT_BOOKINGS:-}
+      CONNECT_CODE: ${CONNECT_CODE:-}
       LLM_ENABLED: ${LLM_ENABLED:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-}
       LLM_MODEL: ${LLM_MODEL:-}
@@ -90,6 +106,7 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - runs:/app/runs
+      - code:/code:ro
     networks:
       - default
       - sandbox
@@ -103,8 +120,45 @@ services:
       retries: 20
     init: true
 
+  # --- The company's other systems. They start only with connectors.env ---
+
+  # The scanner platform: how each scanner is set, and what it recorded.
+  scanner-db:
+    image: mongo:7
+    profiles: [connectors]
+    command: --wiredTigerCacheSizeGB 0.25
+    mem_limit: 512m
+    environment: {MONGO_INITDB_ROOT_USERNAME: admin, MONGO_INITDB_ROOT_PASSWORD: admin}
+    ports:
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - ./mini_fedex/db/scanners.js:/docker-entrypoint-initdb.d/scanners.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "mongodb://faultline_reader:reader@127.0.0.1:27017/scanners", "--eval", "db.runCommand({ping: 1})"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  # The booking system: the services of each station, and every booking.
+  booking-db:
+    image: mysql:8.4
+    profiles: [connectors]
+    command: --innodb-buffer-pool-size=64M --performance-schema=OFF --skip-log-bin --max-connections=30
+    mem_limit: 512m
+    environment: {MYSQL_ROOT_PASSWORD: admin, MYSQL_DATABASE: bookings, MYSQL_USER: booking_owner, MYSQL_PASSWORD: booking_owner}
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - ./mini_fedex/db/bookings.sql:/docker-entrypoint-initdb.d/bookings.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "faultline_reader", "-preader"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
 networks:
   sandbox:
 
 volumes:
+  code:         # the company's Git repository, when connectors.env is used. FAULTLINE can only read it
   runs:

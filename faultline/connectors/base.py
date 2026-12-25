@@ -1,5 +1,5 @@
 """What the engine needs from any platform. A new platform means a new connector."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Iterator, Protocol
 
@@ -49,10 +49,19 @@ class Check:
 @dataclass
 class SettingFix:
     """The earlier value of a setting, as a small file that a person can apply. A connector that has none gets no such fix."""
-    file: str                   # such as settings/stations/S01/timezone
+    file: str                   # such as settings/TABLE/KEY/SETTING
     now: str
     earlier: str
     since: str                  # from when the wrong value applies, and so also the correction
+
+
+@dataclass
+class NeededRows:
+    """Rows of another system that a repair joins, such as the times that a device kept. Record IDs are replaced already."""
+    source: str                 # for the evidence
+    name: str                   # the table that the repair's SQL names
+    columns: list[tuple[str, str]]
+    rows: list[tuple]
 
 
 @dataclass
@@ -65,6 +74,7 @@ class Undo:
     params: tuple = ()
     changes_shape: bool = False     # undone first, because the other repairs expect the old shape
     setting: SettingFix | None = None
+    needs: list[NeededRows] = field(default_factory=list)
 
 
 @dataclass
@@ -183,6 +193,15 @@ class Connector(Protocol):
 
     def records_due(self, day: date) -> Fact:
         """Rows of {priority, records}: how many records the metric should cover that day."""
+
+    not_read: list[str]             # other systems of the company that have an address and do not answer. Leave this out if there are none
+
+    def other_changes(self, since: datetime, until: datetime) -> list[Fact]:
+        """The same rows as `changes`, one answer for each other system of the company. Leave this out if there is none. See others.py."""
+
+    def code_behind(self, change: dict) -> Fact | None:
+        """One row about the commit behind a change of SQL: {found, commit, author, at, message, file, diff, link}, or {found: False, why}.
+        None when there is no repository, or no SQL to compare. Leave this out if there is no repository."""
 
     def why_no_replay(self) -> str | None:
         """Why the sandbox has nothing to run, or None. Leave this out if the platform keeps its SQL."""

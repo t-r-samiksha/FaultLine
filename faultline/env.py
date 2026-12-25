@@ -1,9 +1,9 @@
-"""Read the LLM settings from a .env file in the project folder. Only the commands do this, never the tests."""
+"""Read the LLM settings and the addresses of connected systems from a .env file in the project folder. Only the commands do this, never the tests."""
 import os
 from pathlib import Path
 
 FILE = Path(__file__).parent.parent / ".env"
-WANTED = ("LLM_", "MONITOR_TOKEN")
+WANTED = ("LLM_", "MONITOR_TOKEN", "CONNECT_")
 
 
 def load_env(path: Path = FILE, env=os.environ) -> None:

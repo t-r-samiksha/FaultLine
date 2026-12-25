@@ -11,8 +11,11 @@ RUN npm run build
 FROM python:3.12-slim AS python
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home app
+# connectors.env chooses requirements-connectors.txt, with the libraries for the other systems.
+ARG REQUIREMENTS=requirements.txt
+COPY requirements.txt requirements-connectors.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -r $REQUIREMENTS && useradd --create-home app && mkdir /code && chown app /code \
+    && if [ "$REQUIREMENTS" != requirements.txt ]; then apt-get update -q && apt-get install -qy --no-install-recommends git && rm -rf /var/lib/apt/lists/*; fi
 
 # 2. The platform we break. Its image holds the fault injector, and FAULTLINE's does not.
 FROM python AS platform

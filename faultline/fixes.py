@@ -173,6 +173,8 @@ class Bench:
         self.sandbox = Sandbox(self.sandbox_url).__enter__()
         try:
             self.log.record(self.sandbox.load(self.connector, self.tables, same_weekdays(self.day) + [self.day]))
+            for fact in self.sandbox.load_needed(self.undos.values()):
+                self.log.record(fact)
             self.good = self.run("Every cause undone: the comparison for every fix", undone=[s.suspect_id for s in self.causes])
             if self.good["error"] or self.good["records"] is None:
                 raise CannotFix("The sandbox cannot run the pipeline with the causes undone")

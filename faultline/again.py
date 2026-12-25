@@ -63,7 +63,8 @@ def prepare(connector, report: Investigation, note: str, name: str) -> tuple[Sen
         raise CannotLookAgain("The pipeline has run again since. That run has its own investigation")
     start = midnight(report.detection.day)
     fact = connector.changes(start - LOOK_BACK_FOR_A_NOTE, start + timedelta(days=2))
-    rows = pointed_to(note, fact.result)
+    more = getattr(connector, "other_changes", lambda *_: [])(start - LOOK_BACK_FOR_A_NOTE, start + timedelta(days=2))
+    rows = pointed_to(note, [row for one in [fact, *more] for row in one.result])
     if not rows:
         raise CannotLookAgain("The note points to no change in the company's records, so there is nothing new to test. "
                               "Name a change ID, a step, a table or a setting")

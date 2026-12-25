@@ -45,9 +45,7 @@ class Sandbox:
         counts = []
         for table in tables:
             columns, blocks = connector.copy_table(table, days)
-            name = sql.Identifier(self.inputs, table)
-            self.conn.execute(sql.SQL("CREATE TABLE {} ({})").format(name, sql.SQL(", ").join(
-                sql.SQL("{} {}").format(sql.Identifier(column), sql.SQL(kind)) for column, kind in columns)))
+            name = self._create(table, columns)
             with self.conn.cursor() as cursor:
                 with cursor.copy(sql.SQL("COPY {} FROM STDIN").format(name)) as copy:
                     for block in blocks:
@@ -58,6 +56,26 @@ class Sandbox:
         return Fact(f"{connector.title} database",
                     f"Copy raw tables to the sandbox for {[d.isoformat() for d in days]}, record IDs replaced",
                     counts)
+
+    def _create(self, table: str, columns: list[tuple[str, str]]) -> sql.Identifier:
+        name = sql.Identifier(self.inputs, table)
+        self.conn.execute(sql.SQL("CREATE TABLE {} ({})").format(name, sql.SQL(", ").join(
+            sql.SQL("{} {}").format(sql.Identifier(column), sql.SQL(kind)) for column, kind in columns)))
+        return name
+
+    def load_needed(self, undos) -> list[Fact]:
+        """Rows of the company's other systems that a repair joins. One fact for each, with only the row count."""
+        facts = []
+        for need in [need for undo in undos for need in undo.needs]:
+            name = self._create(need.name, need.columns)
+            with self.conn.cursor() as cursor:
+                with cursor.copy(sql.SQL("COPY {} FROM STDIN").format(name)) as copy:
+                    for row in need.rows:
+                        copy.write_row(row)
+            self.conn.execute(sql.SQL("ANALYZE {}").format(name))
+            facts.append(Fact(need.source, f"Copy {need.name} to the sandbox, for undoing a change of this system", [{"table": need.name, "rows": len(need.rows)}]))
+        self.conn.commit()
+        return facts
 
     def run(self, steps: list[tuple[str, str]], repairs: list[Undo],
             metrics: dict[str, str], records: str, day: date) -> tuple[dict[str, dict[date, float]], list | None]:

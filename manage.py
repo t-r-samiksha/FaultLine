@@ -14,7 +14,7 @@ from pathlib import Path
 
 import psycopg
 
-from injector import faults
+from injector import connected_faults, faults
 from mini_fedex import apply_patch, healthy, pipeline, settings
 
 try:                    # kept out of Git, so a fresh copy of the project may not have it
@@ -22,6 +22,7 @@ try:                    # kept out of Git, so a fresh copy of the project may no
     FAULTS, EXPECTED = faults.FAULTS | secret_faults.FAULTS, faults.EXPECTED | secret_faults.EXPECTED
 except ImportError:
     FAULTS, EXPECTED = faults.FAULTS, faults.EXPECTED
+FAULTS, EXPECTED = FAULTS | connected_faults.FAULTS, EXPECTED | connected_faults.EXPECTED
 
 
 def show(conn) -> None:
@@ -49,6 +50,8 @@ def main() -> None:
     breaker.add_argument("--seed", type=int, default=1)
     args = parser.parse_args()
 
+    if args.command == "break" and args.fault in connected_faults.NEEDS and not connected_faults.NEEDS[args.fault]():
+        sys.exit("This fault needs one of the company's other systems. See docs/INTEGRATION.md, or use connectors.env")
     try:
         conn = settings.connect()
     except psycopg.OperationalError as error:

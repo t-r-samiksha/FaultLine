@@ -10,6 +10,11 @@ export interface Evidence {
   retrieved_at: string;
 }
 
+export interface Commit {
+  found: boolean; why: string | null; commit: string | null; author: string | null; at: string | null; message: string | null;
+  file: string | null; diff: string | null; link: string | null; evidence_id: string;
+}
+
 export interface Suspect {
   suspect_id: string;
   change_ref: string;
@@ -19,6 +24,8 @@ export interface Suspect {
   effective_at: string;
   replayable: boolean;
   older?: boolean; // made more than a week before the number went wrong
+  system?: string | null; // the company's other system that listed it
+  commit?: Commit | null;
   could_alter_reason?: string | null;
   would_settle?: string | null;
   status: "open" | "dropped" | "cleared" | "cause";

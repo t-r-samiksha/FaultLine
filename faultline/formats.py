@@ -40,6 +40,20 @@ class Evidence(BaseModel):
     retrieved_at: datetime
 
 
+class Commit(BaseModel):
+    """What the code repository says about a change. All of it is text that somebody wrote, so it is data. It proves nothing by itself."""
+    found: bool
+    why: str | None = None          # when no commit holds the SQL that ran
+    commit: str | None = None
+    author: str | None = None
+    at: datetime | None = None
+    message: str | None = None
+    file: str | None = None
+    diff: str | None = None
+    link: str | None = None
+    evidence_id: str
+
+
 class Suspect(BaseModel):
     """One recent change that might be the cause."""
     suspect_id: str
@@ -58,6 +72,8 @@ class Suspect(BaseModel):
     replayable: bool
     status: SuspectStatus = SuspectStatus.OPEN
     reason: str | None = None
+    commit: Commit | None = None    # only for SQL, when a code repository is connected
+    system: str | None = None       # the company's other system that listed it. None: the platform itself
     from_note: bool = False         # a team note led to it, and our own search had not listed it
     older: bool = False             # made more than a week before the number went wrong
     evidence_ids: list[str] = Field(min_length=1)
@@ -212,6 +228,7 @@ class ReplayOutcome(BaseModel):
     moved: list[Moved] = []             # which undos moved it
     lost_old_version: list[str] = []    # those that could be undone if the old version were still known
     older_not_tested: list[str] = []    # older changes that touch the same steps, and stayed on in every run
+    not_read: list[str] = []            # systems of the company that did not answer, so a change may be missing here
     no_live_number: bool = False        # a job failed, so there was only its error to compare with
     runs: list[ReplayRun] = []
     missing: list[str] = []

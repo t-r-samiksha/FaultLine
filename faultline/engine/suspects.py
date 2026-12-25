@@ -4,7 +4,7 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from faultline.connectors.base import Undo
 from faultline.engine.detect import same_weekdays
-from faultline.formats import Layer, Location, Suspect, SuspectStatus
+from faultline.formats import Commit, Layer, Location, Suspect, SuspectStatus
 
 LOOK_BACK = timedelta(days=7)
 LOOK_BACK_FURTHER = timedelta(days=30)      # for changes to the same steps that were harmless when they were made
@@ -28,8 +28,7 @@ def list_suspects(connector, log, metric: str, day: date, location: Location,
     history = set(getattr(connector, "history_tables", ()))
     components = {row["name"]: [table for table in row["can_alter"] if table not in history] for row in inventory.result}
     start = datetime.combine(day, time(), timezone.utc)
-    fact = connector.changes(start - LOOK_BACK, start + timedelta(days=2))
-    changes_id = log.record(fact)
+    changes, changes_ids = read_changes(connector, log, start - LOOK_BACK, start + timedelta(days=2))
 
     group = location.shared_by_affected[0] if location.shared_by_affected else None
     first = connector.first_bad_at(metric, day, group and group.field, group and group.value)
@@ -37,15 +36,15 @@ def list_suspects(connector, log, metric: str, day: date, location: Location,
     first_bad = first.result[0]["first_bad_at"] if first.result else None
     first_bad = datetime.fromisoformat(first_bad) if first_bad else None
     location.first_bad_at, location.first_bad_evidence = first_bad, first_id
-    location.evidence_ids += [changes_id, first_id, inventory_id]     # cited even when nothing changed
+    location.evidence_ids += [*changes_ids, first_id, inventory_id]     # cited even when nothing changed
 
     suspects, undos = [], {}
-    for number, change in enumerate(fact.result, start=1):
+    for number, (change, changes_id) in enumerate(changes, start=1):
         suspect = Suspect(
             suspect_id=f"SUS-{number:02d}", change_ref=change["ref"], summary=change["summary"],
             layer=change["layer"], target=change["target"], effective_at=change["effective_at"],
             before_ref=change["before_ref"], after_ref=change["after_ref"],
-            feeds_metric=feeds(change, upstream), replayable=False, evidence_ids=[changes_id])
+            feeds_metric=feeds(change, upstream), replayable=False, evidence_ids=[changes_id], system=change.get("system"))
         suspects.append(suspect)
         suspect.could_alter, suspect.could_alter_reason, suspect.would_settle = could_alter(change, sources, set(steps), unrelated, components)
         suspect.evidence_ids.append(inventory_id)
@@ -69,7 +68,28 @@ def list_suspects(connector, log, metric: str, day: date, location: Location,
         else:
             suspect.reason = why_not
     add_older(connector, log, suspects, undos, start, upstream, same_weekdays(day) + [day], set(noted))
+    link_commits(connector, log, suspects)
     return suspects, undos
+
+
+def read_changes(connector, log, since: datetime, until: datetime) -> tuple[list[tuple[dict, str]], list[str]]:
+    """Every change with the evidence that names it. Each system of the company gives its own list, and so its own evidence."""
+    facts = [connector.changes(since, until), *getattr(connector, "other_changes", lambda *_: [])(since, until)]
+    ids = [log.record(fact) for fact in facts]
+    return [(change, evidence_id) for fact, evidence_id in zip(facts, ids) for change in fact.result], ids
+
+
+def link_commits(connector, log, suspects: list[Suspect]) -> None:
+    """Who wrote the SQL of each change, when and why. This never decides anything: only replay shows what a change does."""
+    ask = getattr(connector, "code_behind", None)
+    for suspect in suspects if ask else ():
+        if suspect.layer != Layer.CODE or suspect.status == SuspectStatus.DROPPED:
+            continue
+        fact = ask({"ref": suspect.change_ref, "layer": "code", "target": suspect.target, "before_ref": suspect.before_ref, "after_ref": suspect.after_ref})
+        if fact:
+            evidence_id = log.record(fact)
+            saved = next(e for e in log.run.evidence if e.evidence_id == evidence_id)       # masked
+            suspect.commit = Commit(**saved.result[0], evidence_id=evidence_id)
 
 
 def add_older(connector, log, suspects: list[Suspect], undos: dict[str, Undo], start: datetime, upstream: set[str] | None, days: list[date],
@@ -77,19 +97,18 @@ def add_older(connector, log, suspects: list[Suspect], undos: dict[str, Undo], s
     """Changes from 7 to 30 days ago that touch what feeds the number. Each was harmless when it was made, because the number
     was still right a week ago. A newer change may have made it harmful."""
     known = {s.change_ref for s in suspects}
-    fact = connector.changes(start - (LOOK_BACK_FOR_A_NOTE if noted - known else LOOK_BACK_FURTHER), start - LOOK_BACK)
+    since, until = start - (LOOK_BACK_FOR_A_NOTE if noted - known else LOOK_BACK_FURTHER), start - LOOK_BACK
+    facts = [connector.changes(since, until), *getattr(connector, "other_changes", lambda *_: [])(since, until)]
     recent = lambda row: datetime.fromisoformat(row["effective_at"]) >= start - LOOK_BACK_FURTHER       # noqa: E731
-    rows = [row for row in fact.result if row["ref"] not in known and (row["ref"] in noted or (
+    rows = [(row, fact) for fact in facts for row in fact.result if row["ref"] not in known and (row["ref"] in noted or (
         recent(row) and feeds(row, upstream) and row["ran"] is not False and not row.get("clean")))]
-    log.trace.rule("older_changes", found=len(fact.result), touch_the_same_steps=[row["ref"] for row in rows])
-    if not rows:
-        return
-    changes_id = log.record(fact)
-    for number, change in enumerate(rows, start=len(suspects) + 1):
+    log.trace.rule("older_changes", found=sum(len(fact.result) for fact in facts), touch_the_same_steps=[row["ref"] for row, _ in rows])
+    ids = {id(fact): log.record(fact) for fact in facts if any(fact is used for _, used in rows)}
+    for number, (change, fact) in enumerate(rows, start=len(suspects) + 1):
         suspect = Suspect(suspect_id=f"SUS-{number:02d}", change_ref=change["ref"], summary=change["summary"], layer=change["layer"],
                           target=change["target"], effective_at=change["effective_at"], before_ref=change["before_ref"],
                           after_ref=change["after_ref"], feeds_metric=feeds(change, upstream), older=True, replayable=False,
-                          from_note=change["ref"] in noted, evidence_ids=[changes_id])
+                          from_note=change["ref"] in noted, evidence_ids=[ids[id(fact)]], system=change.get("system"))
         undo, why_not, undo_fact = connector.undo(change, days)
         if undo_fact:
             suspect.evidence_ids.append(log.record(undo_fact))
@@ -109,7 +128,9 @@ def could_alter(change: dict, sources: set[str], steps: set[str], unrelated: set
     target = change["target"]
     if change["ran"] is False:
         return False, "this version was not used by the run that produced the number", None
-    named = set(re.split(r"[./]", target))
+    named = names_of(change)
+    if change.get("fills") == []:
+        return False, f"the system that {target} belongs to says that it changes nothing the pipeline reads", None
     if named & (sources | steps):
         settle = (f"A copy of {target} from before the change, or the sender's own record of what it sent"
                   if change.get("layer") in DATA_LAYERS else f"What {target} was before the change")
@@ -126,12 +147,19 @@ def could_alter(change: dict, sources: set[str], steps: set[str], unrelated: set
     return False, f"{target} cannot alter the source data", None
 
 
+def names_of(change: dict) -> set[str]:
+    """What the change touches: the names in its target and, for another system, the source tables that this system fills."""
+    return set(re.split(r"[./]", change["target"])) | set(change.get("fills") or ())
+
+
 def feeds(change: dict, upstream: set[str] | None) -> bool | None:
     """Does the change touch something that feeds the metric? None when we cannot tell."""
     if upstream is None:
         return None
-    if set(re.split(r"[./]", change["target"])) & upstream:
+    if names_of(change) & upstream:
         return True
+    if change.get("fills") == []:
+        return False
     return False if change["layer"] in NAMED_LAYERS else None
 
 

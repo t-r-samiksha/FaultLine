@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 import psycopg
 from psycopg import sql
 
-from . import services, settings
+from . import code_repo, services, settings
 from .publish import PUBLISHED, publish
 
 # The jobs use this limited account. The main login owns the database, so no permission can stop it.
@@ -118,6 +118,7 @@ def run(conn, day: date = settings.TODAY, tell=lambda text: None) -> None:
     skipped, and nothing is published. tell hears what is happening, for a page that shows it."""
     began, evening = time.monotonic(), settings.day_start(day) + timedelta(hours=RUN_HOUR)
     start = max(evening, now(conn) or evening)
+    code_repo.write(conn)
     conn.execute(services.TABLE)            # a database from an older version of this project has none
 
     def clock() -> datetime:

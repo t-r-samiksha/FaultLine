@@ -16,7 +16,7 @@ def decide_verdict(replay: ReplayOutcome, checks: list[CheckResult]) -> tuple[Ve
     if replay.ran and replay.proven:
         return VerdictType.PROVEN, replay.cause_ids
     if stayed_bad(replay):
-        hidden = replay.could_not_undo or replay.not_ruled_out
+        hidden = replay.could_not_undo or replay.not_ruled_out or replay.not_read
         if replay.undone_matches_live and not hidden and explanations(checks):
             return VerdictType.NOT_CAUSED_BY_KNOWN_CHANGE, []
         return VerdictType.INSUFFICIENT_EVIDENCE, []
@@ -60,7 +60,11 @@ def conclude(run: Investigation) -> None:
     verdict, cause_ids = decide_verdict(run.replay, run.checks)
     chain, missing, finding = what_happened(run), list(run.replay.missing), None
     causes = [s for s in run.suspects if s.suspect_id in cause_ids]
-    chain += [Claim(text=f"{s.suspect_id}: {s.summary}", evidence_ids=s.evidence_ids[:1]) for s in causes]
+    for s in causes:
+        chain.append(Claim(text=f"{s.suspect_id}: {s.summary}", evidence_ids=s.evidence_ids[:1]))
+        if s.commit:
+            chain.append(Claim(text=f"{s.suspect_id} is commit {s.commit.commit[:8]} of {s.commit.author}. The pipeline ran exactly this SQL" if s.commit.found
+                               else f"{s.suspect_id} has no commit in the code repository. {s.commit.why}", evidence_ids=[s.commit.evidence_id]))
     runs = [r.evidence_id for r in run.replay.runs]
 
     if verdict == VerdictType.PROVEN:
@@ -90,6 +94,7 @@ def conclude(run: Investigation) -> None:
                        else f"No change is supported by {MIN_CHECKS} independent checks")
         if stopped := what_stopped_it(run):
             missing.append(f"No recorded change explains why {stopped}")
+    missing += run.replay.not_read
     run.verdict = Verdict(verdict=verdict, finding=finding, cause_ids=cause_ids, causal_chain=chain, missing=missing,
                           would_settle=what_would_settle(run) if verdict == VerdictType.INSUFFICIENT_EVIDENCE else [])
 
@@ -140,6 +145,8 @@ def what_we_know(run: Investigation) -> tuple[list[Claim], list[str]]:
                f"{'were' if len(hidden) > 1 else 'was'} not ruled out"] if hidden else [])
     if not replay.undone_matches_live:
         doubts.append("undoing changes also moved the number")
+    if replay.not_read:
+        doubts.append("not every system of the company could be asked")
     chain = [Claim(text=f"{c.text}, but {' and '.join(doubts)}",
                    evidence_ids=c.evidence_ids + ids_of(hidden) + ([] if replay.undone_matches_live else
                                                                    [r.evidence_id for r in replay.runs])) for c in clues]
@@ -164,7 +171,8 @@ def what_we_know(run: Investigation) -> tuple[list[Claim], list[str]]:
 
 def what_would_settle(run: Investigation) -> list[str]:
     """The information that would turn "we cannot tell" into an answer. Never empty."""
-    replay, needed = run.replay, []
+    replay = run.replay
+    needed = [f"The changes that {text.split(' could not be read')[0]} holds" for text in replay.not_read]
     doubtful = set(replay.not_ruled_out + replay.could_not_undo + replay.lost_old_version)
     for suspect in run.suspects:
         if suspect.suspect_id in doubtful:
