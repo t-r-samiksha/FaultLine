@@ -5,6 +5,9 @@ import type { Connection } from "./types";
 
 const found: Connection = {
   platform: "a_platform", platform_title: "A Company", can_start: true, best: ["PROVEN for changes of SQL"],
+  systems: [{ name: "Files", kind: "ZIP", state: "connected", text: "Always ready", tested: "Real files", best: "PROVEN" },
+    { name: "Bookings", kind: "MySQL", state: "not connected", text: "Put an address in .env", tested: "A real server", best: "PROVEN for one setting" },
+    { name: "Scanners", kind: "MongoDB", state: "cannot be read", text: "No answer", tested: "A real server", best: "SUPPORTED" }],
   items: [{ name: "Read-only login", state: "ready", text: "A write was refused" }, { name: "Change log", state: "missing", text: "Not found" }, { name: "Sandbox", state: "not possible", text: "Same server" }],
 };
 const html = (shown: Connection | null, problem = "") => renderToStaticMarkup(<Connect found={shown} problem={problem} busy={false} check={() => {}} />);
@@ -12,6 +15,14 @@ const html = (shown: Connection | null, problem = "") => renderToStaticMarkup(<C
 it("shows what the check found, in words and not only in colour", () => {
   expect(html(found)).toMatch(/Ready[\s\S]*A write was refused[\s\S]*Missing[\s\S]*Not found[\s\S]*Not possible[\s\S]*Same server/);
   expect(html(found)).toContain("PROVEN for changes of SQL");
+});
+
+it("lists every connector with how it was tested, and one that is not connected does not look like an error", () => {
+  const rows = html(found).split("Every connector")[1].split("<tr>").slice(2);
+  expect(rows[0]).toMatch(/ok-text">Connected[\s\S]*Real files[\s\S]*PROVEN/);
+  expect(rows[1]).toMatch(/quiet">Not connected[\s\S]*MySQL[\s\S]*A real server/);
+  expect(rows[1]).not.toMatch(/bad-text|warn-text/);
+  expect(rows[2]).toMatch(/bad-text">Cannot be read[\s\S]*No answer/);
 });
 
 it("never asks for a login, and claims no connection without code", () => {

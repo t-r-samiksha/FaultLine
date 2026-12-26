@@ -297,6 +297,8 @@ class MiniFedexConnector(WithOtherSystems, PostgresConnector):
     other_systems = (ScannerPlatform, BookingSystem, CodeHistory)
     name, schema, default_url, raw_table = "mini_fedex", "platform", READER_URL, "shipments"
     title = "Demo Parcel Network"
+    role, kind, tested = "Main database", "PostgreSQL", "A real PostgreSQL 16 server in Docker"      # these and the next are for the Connect page
+    can_prove = "PROVEN for changes of SQL, settings, column names and some source data"
     newest_run_sql, ended = NEWEST_RUN, {"success", "failed", "skipped"}
     run_every, run_grace, time_now_sql = timedelta(days=1), timedelta(hours=1), TIME_NOW
     priority_limit = PRIORITY_LIMIT

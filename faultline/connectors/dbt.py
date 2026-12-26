@@ -82,6 +82,8 @@ def read_runs(folder: str) -> list[DbtRun]:
 
 class DbtConnector(MiniFedexConnector):
     name = "mini_fedex_dbt"
+    role, kind, tested = "Pipeline in dbt", "dbt on PostgreSQL", "A real dbt 1.10 project, run by dbt in Docker"
+    can_prove = "PROVEN for changes of SQL that dbt's own files show, and of settings"
     newest_run_sql = "SELECT 'see dbt' AS status"       # never asked
 
     def _opened(self) -> None:

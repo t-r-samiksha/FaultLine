@@ -91,6 +91,8 @@ FROM bookings b LEFT JOIN visit_results v ON v.parcel_ref = b.parcel_ref WHERE b
 class DemoCourierConnector(PostgresConnector):
     name, schema, default_url, raw_table = "demo_courier", "courier", COURIER_URL, "bookings"
     title = "Demo Courier"
+    role, kind, tested = "A second company, only for tests", "PostgreSQL", "A real PostgreSQL 16 server in Docker"
+    can_prove = "PROVEN for changes of SQL and business rules"
     newest_run_sql = "SELECT DISTINCT ON (step) step, run_no, build, state AS status, began, ended, xmin::text FROM run_log ORDER BY step, run_no DESC"
     ended = set(STATES)
     run_every, run_grace = timedelta(days=1), timedelta(hours=2)

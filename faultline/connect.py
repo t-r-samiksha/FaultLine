@@ -5,6 +5,7 @@ python -m faultline.connect --platform mini_fedex
 It only reads. Every line comes from a real question to the platform or the sandbox. The login comes from .env, never from a page.
 """
 import argparse
+import os
 import sys
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal
@@ -14,6 +15,10 @@ from pydantic import BaseModel
 
 from faultline.connectors import CONNECTORS
 from faultline.connectors.base import Fact, NotAvailable, PlatformError
+from faultline.connectors.bookings import BookingSystem
+from faultline.connectors.code_history import CodeHistory
+from faultline.connectors.scanners import ScannerPlatform
+from faultline.connectors.storage import Storage
 from faultline.engine.detect import MIN_PAST_VALUES, same_weekdays
 from faultline.engine.locate import steps_in_order
 from faultline.env import load_env
@@ -30,12 +35,23 @@ class Item(BaseModel):
     text: str
 
 
+class System(BaseModel):
+    """One connector that exists, used now or not."""
+    name: str
+    kind: str                   # the product it reads
+    state: Literal["connected", "not connected", "cannot be read"]
+    text: str
+    tested: str                 # what we tested it against
+    best: str                   # the best verdict it can lead to
+
+
 class Connection(BaseModel):
     platform: str
     platform_title: str
     items: list[Item] = []
     best: list[str] = []        # the best verdict that is possible, for each kind of change
     can_start: bool = False
+    systems: list[System] = []
 
 
 class Missing(Exception):
@@ -48,7 +64,7 @@ class NotPossible(Exception):
 
 def check_connection(connector, url: str | None = None, sandbox_url: str = SANDBOX_URL) -> Connection:
     """connector is a class. Every question gets its own connection, so one that fails cannot spoil the next."""
-    found, facts = Connection(platform=connector.name, platform_title=connector.title), {}
+    found, facts = Connection(platform=connector.name, platform_title=connector.title, systems=all_systems(connector)), {}
 
     def ask(name: str, question) -> bool:
         try:
@@ -76,6 +92,29 @@ def check_connection(connector, url: str | None = None, sandbox_url: str = SANDB
     sandbox = ask("Sandbox", lambda p: separate_sandbox(p, sandbox_url))
     found.can_start = number and steps
     found.best = best_verdicts(found.can_start, sandbox, kept, runs and log)
+    return found
+
+
+def all_systems(watched) -> list[System]:
+    """Every connector we have. One without an address is simply not connected, which is no problem."""
+    found = [System(name=c.role, kind=c.kind, state="connected" if c.name == watched.name else "not connected", tested=c.tested, best=c.can_prove,
+                    text="FAULTLINE watches it now. The check above shows each part" if c.name == watched.name else f"To use it: python -m faultline.api --platform {c.name}")
+             for c in CONNECTORS.values()]
+    for system in (ScannerPlatform, BookingSystem, CodeHistory, Storage):
+        used = system is Storage or system in getattr(watched, "other_systems", ())
+        state, text = "not connected", f"To use it: put {system.address} in .env" if used else "The platform that is watched now does not use it"
+        if used and (address := os.getenv(system.address)):
+            try:
+                opened = system(address) if system is Storage else system(address, lambda record: record)
+                try:
+                    state, text = "connected", opened.about()
+                finally:
+                    opened.close()
+            except PlatformError as problem:
+                state, text = "cannot be read", str(problem)
+        found.append(System(name=system.title, kind=system.kind, state=state, text=text, tested=system.tested, best=system.can_prove))
+    found.append(System(name="Incident files", kind="Folder or ZIP", state="connected", text="Always ready, on the page Open files", tested="A real export of a broken run, two logs, and a messy folder",
+                        best="PROVEN when the files hold the SQL and the input tables"))
     return found
 
 
@@ -212,6 +251,9 @@ def show(found: Connection) -> None:
     print("\n  Best verdict that is possible")
     for text in found.best:
         print(f"    {text}")
+    print("\n  Every connector")
+    for system in found.systems:
+        print(f"  {system.state.upper():<15} {system.name} ({system.kind}): {system.text}\n{'':<18}Tested with: {system.tested}. Best: {system.best}")
     print()
 
 

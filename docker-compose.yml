@@ -168,6 +168,17 @@ services:
     volumes:
       - ./mini_fedex/db/storage.json:/etc/storage.json:ro
 
+  # Puts the example incidents in the storage, and then stops. It tries again until the server answers.
+  storage-setup:
+    build: {context: ., target: platform, args: {REQUIREMENTS: "${REQUIREMENTS:-requirements.txt}"}}
+    profiles: [connectors]
+    entrypoint: ["python", "-m", "mini_fedex.storage"]
+    environment: {COMPANY_STORAGE: "s3+http://company:company-secret@file-storage:8333/incidents-and-archive"}
+    volumes:
+      - ./incident_files:/app/incident_files:ro
+    depends_on: [file-storage]
+    restart: on-failure:10
+
 networks:
   sandbox:
 

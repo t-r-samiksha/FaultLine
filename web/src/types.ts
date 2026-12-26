@@ -242,6 +242,8 @@ export interface Opened {
 export interface Connection {
   platform: string; platform_title: string; can_start: boolean; best: string[];
   items: { name: string; state: "ready" | "missing" | "not possible"; text: string }[];
+  /** Every connector that exists, used now or not. */
+  systems: { name: string; kind: string; state: "connected" | "not connected" | "cannot be read"; text: string; tested: string; best: string }[];
 }
 
 // Level 2: a tested fix that waits for a person.

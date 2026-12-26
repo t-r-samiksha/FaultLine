@@ -6,6 +6,7 @@ import pytest
 
 from faultline import connect
 from faultline.connect import best_verdicts, check_connection
+from faultline.connectors import CONNECTORS
 from faultline.connectors.mini_fedex import READER_URL, MiniFedexConnector
 from faultline.sandbox import SANDBOX_URL
 from mini_fedex import healthy, pipeline, settings
@@ -112,3 +113,15 @@ def test_the_page_and_the_command_show_the_same_and_no_login(tmp_path, capsys, m
     printed = capsys.readouterr().out
     assert ended.value.code == 0 and all(item["text"] in printed for item in shown["items"])
     assert READER_URL not in printed
+
+
+def test_every_connector_is_listed_and_not_connected_is_no_error(monkeypatch):
+    for name in ("CONNECT_SCANNERS", "CONNECT_BOOKINGS", "CONNECT_CODE", "CONNECT_STORAGE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("CONNECT_BOOKINGS", "mysql://faultline_reader:a-secret@127.0.0.1:1/bookings")
+    listed = {system.name: system for system in check_connection(MiniFedexConnector).systems}
+    assert len(listed) == len(CONNECTORS) + 5
+    assert [name for name, system in listed.items() if system.state == "connected"] == ["Main database", "Incident files"]
+    assert listed["Booking system"].state == "cannot be read" and "a-secret" not in listed["Booking system"].text
+    assert listed["Scanner platform"].state == "not connected" and "CONNECT_SCANNERS" in listed["Scanner platform"].text
+    assert all(system.tested and system.best for system in listed.values())

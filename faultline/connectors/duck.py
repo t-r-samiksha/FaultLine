@@ -88,6 +88,7 @@ class Database:
 
 class DuckDbConnector(MiniFedexConnector):
     name, default_url, other_systems = "mini_fedex_duckdb", FILE, ()
+    role, kind, tested = "Pipeline in DuckDB", "DuckDB", "A real DuckDB 2.0 file, replayed in a second one"
     newest_run_sql = MiniFedexConnector.newest_run_sql.replace(", xmin::text AS written_by", "")     # PostgreSQL's own column
 
     def __init__(self, url: str | None = None, hold: bool = False):
