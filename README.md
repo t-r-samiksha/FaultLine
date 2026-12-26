@@ -106,7 +106,7 @@ Real packages, as FAULTLINE wrote them, are in [`docs/packages/`](docs/packages/
 
 ## Incidents given as files
 
-For a system that you may not connect, open a folder or a ZIP: the page "Open files", or `python -m faultline.open_files incident_files/complete.zip`. With the SQL and the input tables FAULTLINE replays them in its sandbox, so a cause can be PROVEN. Without them it says which files would settle it. [`incident_files/template`](incident_files/template/README.md) shows the layout. If your files have other names, the AI or fixed rules suggest which file is what, and a person confirms it.
+For a system that you may not connect, open a folder or a ZIP: the page "Open files", or `faultline open-files incident_files/complete.zip`. With the SQL and the input tables FAULTLINE replays them in its sandbox, so a cause can be PROVEN. Without them it says which files would settle it. [`incident_files/template`](incident_files/template/README.md) shows the layout. If your files have other names, the AI or fixed rules suggest which file is what, and a person confirms it.
 
 | Example | What it holds | Verdict |
 | --- | --- | --- |
@@ -128,19 +128,28 @@ The language model is a small, free one, and its answers change: an earlier run 
 
 Five incidents that were added later are reported apart from these: FAULTLINE has 4 of 5. The miss has a cause that is 40 days old, and an engineer's note leads to it. The incidents with MongoDB, MySQL, dbt, DuckDB and files are there too.
 
-## Connect another system
+## Use it for your own company
 
-Everything about a platform is in one file, its connector: how to read its numbers, steps, changes and jobs, and how to undo a change in the sandbox. The engine knows no platform.
+FAULTLINE is a Python package. This installs the framework and its web page, and none of our demo companies. It needs Python 3.12 or newer, Git, and Docker for the sandbox:
 
-We tried this with a second invented company, **Demo Courier**. Its connector has about 280 lines, and no line of the engine changed. [docs/INTEGRATION.md](docs/INTEGRATION.md) has the steps, what was hard, and what that connector cannot do.
+```
+python -m pip install "git+https://github.com/t-r-samiksha/FaultLine"
+faultline new-connector        a starter connector, its test, a sandbox and a .env in this folder
+faultline check                what is ready, what is missing, and the best verdict that is possible
+faultline start                the watcher and the page, on this computer only
+```
+
+Until the branch `package` is merged, put `@package` after `FaultLine` in the address. Always use the full address: the short name on PyPI may belong to somebody else.
+
+Everything about a platform is in one file that stays in your own code, its connector: how to read its numbers, steps, changes and jobs, and how to undo a change in the sandbox. The setting `FAULTLINE_CONNECTOR=company_connector:Connector` loads it. The engine knows no platform. [docs/INTEGRATION.md](docs/INTEGRATION.md) has every step, and what does not work yet.
+
+Our two demo companies are loaded in the same way, from [`demo_connectors/`](demo_connectors). The second one, **Demo Courier**, is only here to prove that the engine is not tied to one company. With the [development setup](#develop):
 
 ```
 docker compose -f demo_courier/docker-compose.yml up -d --wait
 python manage_demo_courier.py break double_tap
-python -m faultline.investigate --platform demo_courier
+faultline investigate --connector demo_connectors.demo_courier:DemoCourierConnector
 ```
-
-This needs the [development setup](#develop). Demo Courier is only here to prove that the engine is not tied to one company. The demo does not use it.
 
 It must be a platform whose steps are SQL that PostgreSQL or DuckDB can run, and which keeps the earlier versions of its SQL and settings. Without those, nothing can be undone.
 
@@ -164,7 +173,7 @@ docker compose --env-file connectors.env up --build
 docker compose --env-file connectors.env run --rm platform break scanners_and_sql
 ```
 
-This needs about 3.5 GB more disk space. The page <http://127.0.0.1:8000/connect> shows what is connected. [docs/INTEGRATION.md](docs/INTEGRATION.md#the-companys-other-systems) has the details.
+This needs about 3.5 GB more disk space. The page <http://127.0.0.1:8000/connect> shows what is connected. [docs/INTEGRATION.md](docs/INTEGRATION.md#other-databases-and-systems) has the details.
 
 ## Safety
 
@@ -183,7 +192,7 @@ This needs about 3.5 GB more disk space. The page <http://127.0.0.1:8000/connect
 - Every other system was tested with a small local server and our own data, never with a real company's system or a paid cloud service.
 - It looks at the last 30 days of changes. It needs at least four earlier values for the same weekday.
 - Two investigations never run at the same time.
-- The page has no login, so do not open it to a network.
+- The page and the approval of a fix have no login, so do not open them to a network.
 
 ## The faults
 
@@ -218,17 +227,26 @@ Python 3.12 or newer, and Node 22 or newer for the page.
 python -m venv .venv
 .venv\Scripts\Activate.ps1                          (Windows)   or   source .venv/bin/activate
 pip install -r requirements.txt
+pip install -e .                                    (the command `faultline`, from this folder)
 docker compose up -d --wait platform-db sandbox-db
 python manage.py setup
 python -m mini_fedex_site                           (the company's website, port 8010)
-python -m faultline.api                             (API and watcher, port 8000)
-npm --prefix web install && npm --prefix web run dev      (page, port 5173)
+faultline start                                     (API, watcher and page, port 8000)
+npm --prefix web install && npm --prefix web run dev      (page while you change it, port 5173)
 ```
+
+Put this line in a file `.env` first. There is no default company:
+
+```
+FAULTLINE_CONNECTOR=demo_connectors.mini_fedex:MiniFedexConnector
+```
+
+After a change in `web/`, run `npm --prefix web run build:package`. It builds the page that is installed with the package.
 
 | Command | Does |
 | --- | --- |
-| `python -m faultline.investigate` | One investigation in the terminal |
-| `python -m faultline.connect` | Check the connection to a platform, and say which verdicts are possible |
+| `faultline investigate` | One investigation in the terminal |
+| `faultline check` | Check the connection to a platform, and say which verdicts are possible |
 | `python -m pytest` | All tests. Stop the API first, because they reset the data |
 | `npm --prefix web test` | The page's tests |
 | `python -m bench.run` | The benchmark |

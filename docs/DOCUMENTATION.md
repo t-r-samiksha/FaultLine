@@ -245,7 +245,7 @@ An engineer may know something that FAULTLINE did not test, such as a change fro
 
 - the decision **Send back** on the approval page
 - **Send it back with a note** on the investigation page, when there is no fix waiting
-- `python -m faultline.again INC-0007 --note "The lookup in fct_on_time was removed about six weeks ago" --name "Asha"`
+- `faultline again INC-0007 --note "The lookup in fct_on_time was removed about six weeks ago" --name "Asha"`
 
 What happens:
 
@@ -386,13 +386,13 @@ Most functions that read the platform return a `Fact`: the source, the exact req
 
 `metric_history` gives an empty value for a day that is due but has no number. `job_runs` keeps only the error from each job log, not the whole log. `lineage` can include old versions of the SQL, because an old version may need a table that the new one no longer uses. If a query cannot run, for example because a column was renamed, the answer is an empty "not available" fact and the investigation continues. `copy_table` refuses to copy a table when it cannot tell which column holds the record IDs.
 
-The main connectors are `mini_fedex`, `mini_fedex_dbt`, `mini_fedex_duckdb` and `demo_courier`. There is one for files (section 6.5), and `starter.py` to copy. `postgres.py` holds what connectors to PostgreSQL platforms share. Section 6.6 has the company's other systems. [INTEGRATION.md](INTEGRATION.md) explains how to add a platform.
+A company keeps its connector in its own code. `FAULTLINE_CONNECTOR=module:Class` loads it (`faultline/load.py`), and there is no default. If it is missing or a function is not there, the message names exactly what is wrong. `faultline new-connector` writes a starter. FAULTLINE itself holds only bases without any company's tables: `postgres.py`, `dbt.py`, `duck.py`, `mongo.py` and `mysql.py`, and one for files (section 6.5). Our demo companies are in `demo_connectors/`, outside the package, and are loaded by the same setting. Section 6.6 has the company's other systems. [INTEGRATION.md](INTEGRATION.md) explains how to add a platform.
 
-`python -m faultline.connect --platform mini_fedex` asks the platform and the sandbox real questions. It prints what is ready, missing or not possible, and the best verdict that is possible. It only reads.
+`faultline check` asks the platform and the sandbox real questions. It prints what is ready, missing or not possible, and the best verdict that is possible. It only reads.
 
 ### 6.5 Incidents given as files
 
-Sometimes there is no system to connect to, only a folder or a ZIP with exports and logs. `python -m faultline.open_files <folder or ZIP>` reads it with a connector for files, `faultline/connectors/files.py`. The engine and the verdict rules are the same.
+Sometimes there is no system to connect to, only a folder or a ZIP with exports and logs. `faultline open-files <folder or ZIP>` reads it with a connector for files, `faultline/connectors/files.py`. The engine and the verdict rules are the same.
 
 1. Our code reads the files into memory. Unsafe paths and files that are too large are refused. Nothing is extracted or run at this point.
 2. A plan says what each file is. For the standard layout (`metric.csv`, `runs.csv`, `changes.csv`, `records.csv`, `steps.csv`, `settings.csv`, `notes.csv`, `sql/<step>/<version>.sql`, `tables/<table>.csv`, `logs/`, `incident.json`) our rules write the plan and the investigation starts.
@@ -405,14 +405,14 @@ The page `/files` does the same: choose a ZIP or an example, check the suggestio
 
 ### 6.6 The company's other systems
 
-One investigation can read several systems. `faultline/connectors/others.py` opens each one that has an address: MongoDB (`scanners.py`), MySQL (`bookings.py`) and Git or GitHub (`code_history.py`). It adds their changes to the same list of suspects, and the same replay and rules decide.
+One investigation can read several systems. `faultline/connectors/others.py` opens each one that has an address: MongoDB (built on `mongo.py`), MySQL (built on `mysql.py`) and Git or GitHub (`code_history.py`). It adds their changes to the same list of suspects, and the same replay and rules decide.
 
 - Each system gives its own `Fact`, so each piece of evidence names its own source, request and time.
 - A change of another system says which source tables it fills. To undo it, the connector gives the rows that the repair joins, with record IDs replaced in the same way as in the main copy.
 - A system without an address is not connected, and nothing is different. A system that does not answer is named in the report, and the others go on.
 - A commit is never evidence that code ran. It is linked only if its file is exactly the SQL that the pipeline used.
 
-`dbt.py` reads the versions, lineage and runs from dbt's own files. `duck.py` reads a DuckDB file and replays in a second one; the sandbox comes from the connector, so the engine does not know the database. `storage.py` gives the files of an S3-compatible bucket to the connector for files. [INTEGRATION.md](INTEGRATION.md#the-companys-other-systems) says what each one can and cannot do.
+`dbt.py` reads the versions, lineage and runs from dbt's own files. `duck.py` reads a DuckDB file and replays in a second one; the sandbox comes from the connector, so the engine does not know the database. `storage.py` gives the files of an S3-compatible bucket to the connector for files. [INTEGRATION.md](INTEGRATION.md#other-databases-and-systems) says what each one can and cannot do.
 
 ---
 
@@ -465,7 +465,12 @@ FaultLine/
 │   ├── faults.py, connected_faults.py, demo_courier_faults.py
 │   └── answers/                # true causes, used only for scoring. Not in Git
 ├── demo_courier/               # a second invented company, on its own database
+├── demo_connectors/            # the connectors of our demo companies. Not in the installed package
+├── pyproject.toml              # what `pip install` takes: only faultline/
 ├── faultline/
+│   ├── cli.py, load.py         # the command `faultline`, and loading the company's connector
+│   ├── new_connector.py, templates/    # the starter files for a company
+│   ├── page/                   # the built web page, so a company needs no Node
 │   ├── investigate.py          # one investigation from start to end
 │   ├── again.py                # another round, after an engineer sent it back with a note
 │   ├── assistant.py            # reads notes and writes the report with the LLM
@@ -475,7 +480,7 @@ FaultLine/
 │   ├── connect.py              # checks a connection, and says which verdicts are possible
 │   ├── formats.py, sandbox.py, env.py
 │   ├── api/                    # endpoints, saved reports, queue and watcher
-│   ├── connectors/             # base.py lists the functions; one file for each platform
+│   ├── connectors/             # base.py lists the functions; bases for each kind of system, without any company
 │   ├── engine/                 # detect, locate, suspects, replay, checks, verdict, impact, advice, evidence, trace
 │   ├── llm/                    # client, prompts, answer formats, tasks, fix_writer, file_reader, safety
 │   ├── security/masking.py
@@ -896,7 +901,7 @@ A sandbox has other permissions, limits and services than the live platform. So 
 
 ## 11. Fixing, approval and verification
 
-The code is `faultline/fixes.py`, the endpoints are in `faultline/api/app.py`, and the page is `web/src/pages/Approval.tsx`. Nothing happens until a person clicks **Draft and test fixes** or runs `python -m faultline.fixes INC-0007`. Only a `PROVEN` cause gets a fix, because otherwise we would be guessing.
+The code is `faultline/fixes.py`, the endpoints are in `faultline/api/app.py`, and the page is `web/src/pages/Approval.tsx`. Nothing happens until a person clicks **Draft and test fixes** or runs `faultline fix INC-0007`. Only a `PROVEN` cause gets a fix, because otherwise we would be guessing.
 
 ### 11.1 Five tests for a fix
 
@@ -920,7 +925,7 @@ The comparison is the same data with every cause undone. All five tests must pas
 | `faultline` | For each cause that is a setting: put the earlier value back (11.4) |
 | `faultline` | For each fixed value in the changed step or the first wrong step, such as `COALESCE(x, TIME '10:30')`: up to 2 other values that the column already has. This is what a hurried person would do, and it can give a better number for the wrong reason |
 | `ai` | Up to 2 drafts of SQL (11.3) |
-| `person` | An engineer's own SQL: `python -m faultline.fixes INC-0007 --try fct_on_time=my_fix.sql` |
+| `person` | An engineer's own SQL: `faultline fix INC-0007 --try fct_on_time=my_fix.sql` |
 
 None of them uses knowledge of a known incident. A cause that is neither SQL nor a setting, such as the station merge itself, gets no patch. The package says that taking it back is the company's decision.
 
@@ -1646,7 +1651,7 @@ Every port is bound to `127.0.0.1`. No container can use the Docker socket.
 
 ### 17.4 Environment variables
 
-All are optional. FAULTLINE's commands read `LLM_*`, `MONITOR_TOKEN` and the addresses of the other systems from a file `.env` in the project folder. Set the others in the terminal.
+Only `FAULTLINE_CONNECTOR` is needed, and in Docker it is already set. FAULTLINE reads `FAULTLINE_CONNECTOR`, `PLATFORM_DB_URL`, `SANDBOX_DB_URL`, `LLM_*`, `MONITOR_TOKEN` and the addresses of the other systems from a file `.env` in the folder where it starts. Set the others in the terminal.
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
@@ -1660,7 +1665,7 @@ All are optional. FAULTLINE's commands read `LLM_*`, `MONITOR_TOKEN` and the add
 | `LLM_TIMEOUT_SECONDS` | For one call, from 1 to 120 | `30` |
 | `CONNECT_SCANNERS`, `CONNECT_BOOKINGS`, `CONNECT_CODE`, `CONNECT_STORAGE` | Read-only addresses of the other systems (section 6.6) | None: not connected |
 | `CONNECT_DBT`, `CONNECT_DUCKDB` | Where dbt's files and the DuckDB file are. Set these in the terminal | Folders in `runs/` |
-| `PLATFORM` | The platform the API watches: `mini_fedex`, `mini_fedex_dbt`, `mini_fedex_duckdb` or `demo_courier` | `mini_fedex` |
+| `FAULTLINE_CONNECTOR` | The company's connector, as `module:Class`. For the demo: `demo_connectors.mini_fedex:MiniFedexConnector` | None. The page then shows the next step |
 | `COURIER_DB_URL` | Read-only login of Demo Courier | The local database |
 | `MONITOR_TOKEN` | Token for `POST /signals`. Without it, alerts are refused and the watcher still works | None. `docker-compose.yml` sets `local-demo-only`, for the demo on this computer only |
 
@@ -1679,12 +1684,14 @@ The company's own programs use `PIPELINE_DB_URL` and, for the website, `FAULTLIN
 | `python manage.py missing_run` | Let the next evening pass without a pipeline run |
 | `python manage.py apply INC-0007.patch` | Apply an approved patch as the company, and run the pipeline |
 | `python -m mini_fedex_site` | Start the company's website |
-| `python -m faultline.investigate` | One investigation in the terminal. Add `--platform demo_courier` for the second company |
-| `python -m faultline.again INC-0007 --note ... --name ...` | Investigate again with a note |
-| `python -m faultline.fixes INC-0007` | Draft and test fixes. Add `--try STEP=FILE` for your own SQL |
-| `python -m faultline.open_files <folder or ZIP>` | Investigate an incident that was given as files |
-| `python -m faultline.connect` | Check the connection to a platform, and say which verdicts are possible |
-| `python -m faultline.api` | Start the API and the watcher. Add `--port <n>` for another port |
+| `pip install -e .` | The command `faultline`, from this folder |
+| `faultline new-connector` | Starter connector, test, sandbox and `.env` for a new company |
+| `faultline investigate` | One investigation in the terminal. Add `--connector demo_connectors.demo_courier:DemoCourierConnector` for the second company |
+| `faultline again INC-0007 --note ... --name ...` | Investigate again with a note |
+| `faultline fix INC-0007` | Draft and test fixes. Add `--try STEP=FILE` for your own SQL |
+| `faultline open-files <folder or ZIP>` | Investigate an incident that was given as files |
+| `faultline check` | Check the connection to a platform, and say which verdicts are possible |
+| `faultline start` | Start the API, the watcher and the page, on this computer only. Add `--port <n>` for another port |
 | `npm --prefix web run dev` | The page, on port 5173 |
 | `python -m pytest`, `npm --prefix web test` | The tests. Stop the API first, or it investigates the test data |
 | `python -m bench.run --seed <n>`, `python -m bench.report <results>` | Run the benchmark, and write the tables |
