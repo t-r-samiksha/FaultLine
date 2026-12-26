@@ -2,7 +2,8 @@
 
 It is written for an invented tiny shop, so it is a complete example. The shop's number is the share of orders that were shipped on the day they
 were made, and its pipeline has two SQL steps: orders > order_results > daily. Change every query to your own tables. Each place marked CHANGE is
-about the shop and not about FAULTLINE. docs/INTEGRATION.md in FAULTLINE's repository says what each function must return.
+about the shop and not about FAULTLINE. The guide says what each function must
+return: https://github.com/t-r-samiksha/FaultLine/blob/main/docs/INTEGRATION.md
 
 The login must be one that can only read. It comes from PLATFORM_DB_URL in the file .env, never from this file.
 FAULTLINE finds this class by the setting FAULTLINE_CONNECTOR=company_connector:Connector
@@ -48,7 +49,9 @@ class Connector(PostgresConnector):
         return NUMBER
 
     def metric_history(self, metric: str, days: int) -> Fact:
-        return self._ask(f"SELECT day, value FROM ({NUMBER}) n WHERE day > (SELECT max(ordered_on) FROM orders) - %s ORDER BY 1", (days,))
+        # Every day that a finished run should have counted. One without a number is null, and not left out.
+        return self._ask(f"""SELECT d.day, n.value FROM (SELECT DISTINCT ordered_on AS day FROM orders) d LEFT JOIN ({NUMBER}) n ON n.day = d.day
+WHERE d.day > (SELECT max(ordered_on) FROM orders) - %s AND d.day <= (SELECT max(finished_at)::date FROM runs) ORDER BY 1""", (days,))
 
     # 2. The steps. _lineage reads the inputs of each step from its SQL.
 

@@ -117,7 +117,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/signals -H "Authorization: Bearer $MON
 
 ## Write the connector
 
-`company_connector.py` is a complete example. For PostgreSQL it builds on `PostgresConnector`, which brings the login check, one consistent snapshot, the exact text of every request as evidence, the watcher's look at the newest run, and the table names inside your SQL.
+`company_connector.py` is a working example with one number and SQL changes only. Settings, a second number and unlogged changes are explained here. For PostgreSQL it builds on `PostgresConnector`, which brings the login check, one consistent snapshot, the exact text of every request as evidence, the watcher's look at the newest run, and the table names inside your SQL.
 
 Helpers that you get from it:
 
@@ -129,7 +129,8 @@ Helpers that you get from it:
 | `self._columns(table)` | The names and types of a table's columns |
 | `self._copy_rows(query)` | The rows for `copy_table` |
 | `self.uses_current_time(sql)` | True for SQL that uses `now()` or `current_date`. It gives another answer on another day, so it is not replayed |
-| `describe_error(text, account)` | The `error` of a failed job |
+| `describe_error(text, account)` | The `error` of a failed job. `account` is the login that the job ran with, or None |
+| `Fact(source, request, rows)` | An answer that you make yourself, for example `Fact(self.title, "We keep no such record", [])` |
 
 ### The facts about your platform
 
@@ -155,21 +156,21 @@ Helpers that you get from it:
 | --- | --- |
 | `watched_metrics(metric)` | This metric first, and any others that must also be normal. A second number such as "how many records were counted" notices records that disappear |
 | `metric_step(metric)` | The pipeline step that makes it |
-| `metric_history(metric, days)` | Rows `day, value` of the last `days` days, oldest first. A day that is due but has no number has the value null |
+| `metric_history(metric, days)` | Rows `day, value` of the last `days` days, oldest first. A day whose run is over but that has no number has the value null, **and that is an incident if it is the newest day**. Leave out a day whose run has not ended yet |
 | `metric_sql(metric)` | A query for exactly two columns, day and value. **It also runs in the sandbox**, so it may read only steps and copied tables, without a schema in front |
 | `lineage(all_versions)` | Pairs [input, step]. With `all_versions` also those of older SQL |
-| `components()` | Rows `name, can_alter` (a list of tables): your other systems, and what each one can write to. Something that is not listed counts as able to change anything, so it is never dropped wrongly |
-| `step_checks(step, days)` | A list of `(Fact, [Check])` for one step. A `Check` is `Check(name, {day: number}, min_change, floor)`: smaller changes than `min_change` are ignored, and `floor` is the smallest normal variation. They show where it goes wrong first. An empty list means none |
+| `components()` | Rows `name, can_alter` (a list of tables): your other systems, and what each one can write to. Something that is not listed counts as able to change anything, so it is never dropped wrongly. Example: `{"name": "price-importer", "can_alter": ["prices"]}` |
+| `step_checks(step, days)` | A list of `(Fact, [Check])` for one step. A `Check` is `Check(name, {day: number}, min_change, floor)`: smaller changes than `min_change` are ignored, and `floor` is the smallest normal variation. They show where it goes wrong first. An empty list means none. **If every run builds past days again, keep each step's earlier measurements and use them here.** Otherwise a change to all days leaves every step "ok" and the first wrong step unknown. The cause can still be proven |
 | `affected_groups(metric, days)` | Rows `day, field, value, records, bad, priority_bad`: for each descriptive field, such as a product or a machine, how many records are bad |
-| `priority_bad(metrics, day, field, value)` | One row `priority_bad`. A group, if given, limits only the first metric |
-| `first_bad_at(metric, day, field, value)` | One row `first_bad_at`: the time of the earliest event among the bad records |
-| `records_due(day)` | Rows `priority, records`: how many records the number should cover |
-| `record_results_sql()` | A query with the day as its only parameter, for exactly three columns: record, priority, result. The result is `good`, `bad` or `missing`. It also runs in the sandbox |
-| `domain_checks(metric, days, field, value)` | `(None, [])` when you have none. Otherwise a `Fact` and a list of `DomainCheck`: questions that only you can ask, such as "was there really a delay?" |
+| `priority_bad(metrics, day, field, value)` | One row `priority_bad`: priority records that are bad for any of these metrics, each counted once. A group, if given, limits only the first metric |
+| `first_bad_at(metric, day, field, value)` | One row `first_bad_at`: the earliest time among the bad records, at which the event itself happened. A change of kind `source` or `network` that began more than an hour later is dropped. Code and settings are never dropped for this |
+| `records_due(day)` | Rows `priority, records`: how many records the number should cover. The priorities are your own words |
+| `record_results_sql()` | A query with the day as its only parameter, for exactly three columns: record, priority, result, with the same priorities as `records_due`. The result is `good`, `bad` or `missing`. It also runs in the sandbox |
+| `domain_checks(metric, days, field, value)` | `(None, [])` when you have none. Otherwise a `Fact` and a list of `DomainCheck`: questions that only you can ask, such as "was there really a delay?" A `DomainCheck` is `DomainCheck(kind, found, text, finding)`: `found` is true, false, or None when there was nothing to check, and `finding` is what a yes means, such as `"bad source data"` |
 | `changes(since, until)` | See below |
 | `undo(change, days)` | See [Undo a change](#undo-a-change) |
 | `code_that_ran()` | `{step: SELECT}`: the SQL that each step used in its last run |
-| `job_runs(since, until)` | Rows `job, status, started_at, finished_at, error`. `status` is success, failed or skipped. `error` is null, or what `describe_error` gives |
+| `job_runs(since, until)` | Rows `job, status, started_at, finished_at, error`. `status` is success, failed or skipped. A step that never started needs a time too: use the start of its run. `error` is null, or what `describe_error` gives |
 | `copy_table(table, days)` | The columns, and the rows of those days, for the sandbox. **Replace private numbers, or raise `NotAvailable`.** The same number must get the same replacement in every table, so that records still match. Every source table that a step reads is asked for, also settings tables: copy those whole |
 | `last_run`, `newest_run`, `holding`, `time_now` | Come with `PostgresConnector` |
 
@@ -177,10 +178,10 @@ Optional, and better with them:
 
 | Function | Must return |
 | --- | --- |
-| `published_history(metric, days)` | Rows `day, first, now, runs`: the number as first published, the number now, and how many runs have published it |
+| `published_history(metric, days)` | Rows `day, first, now, runs`: the number as first published, the number now, and how many runs have published it. For a number that you do not publish, return a `Fact` without rows |
 | `kept_versions()` | Rows `kind, things, versions` for the connection check. `kind` is `code` or `config` |
 | `notes(since, until)` | Rows `ref, at, author, text`: what the team wrote down |
-| `setting_now(file)` | The value that is in force, for the recovery check of a fixed setting |
+| `setting_now(file)` | The value in force now, as plain text or None, not as a `Fact`. `file` is the name that you gave to `SettingFix` |
 
 ### The changes
 
@@ -190,14 +191,26 @@ This is the list of suspects. Each row of `changes` has:
 | --- | --- |
 | `ref` | Its ID, such as a ticket or commit. It must be the same each time |
 | `layer` | One of `code`, `config`, `schema`, `permission`, `infra`, `source`, `network` |
-| `target` | What was changed: a step for `code`, `table.key.setting` for `config`. **The names are compared with your tables and steps**, split at `.` and `/`. A setting whose table no step reads cannot matter, and one that is read must name that table |
+| `target` | What was changed: a step for `code`, and for `config` the table first, then the key and the name of the setting, such as `price_rules.standard.value`. **The names are compared with your tables and steps**, split at `.` and `/`. A setting whose table no step reads cannot matter, and one that is read must name that table |
 | `summary` | One line, for people |
 | `before_ref`, `after_ref` | The old and new version or value, as text |
-| `effective_at` | When it went live, with a time zone |
+| `effective_at` | When it went live, with a time zone. If the log and the settings table disagree, use the time from which the platform used it |
 | `logged` | Did somebody write it down? |
-| `ran` | For `code`: did the last run use this version? Otherwise null |
+| `ran` | For `code`: true when the last run used this version or a later one, false when it was released but no run has used it. Otherwise null |
 
-Look for changes that nobody logged as well, such as a new row in a settings table or a new version without a release, and add them with `logged` false. Two optional columns: `rewrites` is true for source data that changes earlier records, or that was logged too late; `clean` is true for new source data that breaks no rule of yours.
+Look for changes that nobody logged as well, such as a new row in a settings table or a new version without a release, and add them with `logged` false. Join each new version to its log entry, so that one change is listed once. For a settings table that keeps its old rows:
+
+```sql
+WITH versions AS (
+    SELECT rule, value, valid_from, lag(value) OVER (PARTITION BY rule ORDER BY valid_from) AS before FROM price_rules)
+SELECT coalesce(l.ref, 'price_rules/' || v.rule || '/' || v.valid_from) AS ref, 'config' AS layer, 'price_rules.' || v.rule || '.value' AS target,
+       coalesce(l.summary, 'New value of ' || v.rule || ', not in the log') AS summary, v.before::text AS before_ref, v.value::text AS after_ref,
+       v.valid_from AS effective_at, l.ref IS NOT NULL AS logged, NULL::boolean AS ran, v.rule, v.valid_from::text AS valid_from
+FROM versions v LEFT JOIN change_log l ON l.subject = v.rule AND l.new_value = v.value::text
+WHERE v.valid_from >= %s AND v.valid_from < %s
+```
+
+Two optional columns: `rewrites` is true for source data that changes earlier records, or that was logged too late; `clean` is true for new source data that breaks no rule of yours.
 
 You may add columns of your own, such as the key of a setting. `undo` receives the same row.
 
@@ -221,7 +234,7 @@ return Undo(f"Use {change['before_ref']} instead of {change['after_ref']}", "pri
             setting=SettingFix(f"settings/price_rules/{rule}", change["after_ref"], change["before_ref"], valid_from)), "", None
 ```
 
-`SettingFix` is optional. With it, and with `setting_now`, FAULTLINE can also draft a fix for the setting: a small file with the value. It needs the times and values as text.
+The parts are `SettingFix(file, value_now, earlier_value, valid_from)`, all text. It is optional. With it, and with `setting_now`, FAULTLINE can also draft a fix for the setting: a small file with the value. 
 
 This works only if the platform **keeps the earlier value**, for example with a new row for each value and the time from which it is valid.
 
@@ -271,5 +284,41 @@ class Connector(WithOtherSystems, PostgresConnector):
 
 `changes` returns the same rows as above, and also `fills`: the source tables of your pipeline that the change reaches. If your undo needs rows of the other system, return them in `Undo.needs` as `NeededRows`, with private numbers replaced by `self.disguise`. The connector must then use `self.disguise` for the same numbers in `copy_table`, or make the same text in SQL: `'P' || md5(salt || number)`. For Git, add `sql_of(step, version)`, which returns the text of a version.
 
-`faultline/connectors/base.py` and `others.py` hold the same list with every detail. [`demo_connectors/`](../demo_connectors) in this repository has larger examples: our two demo companies load their connectors by the same setting.
+[`base.py`](https://github.com/t-r-samiksha/FaultLine/blob/main/faultline/connectors/base.py) and [`others.py`](https://github.com/t-r-samiksha/FaultLine/blob/main/faultline/connectors/others.py) hold the same list with every detail. They are also in the installed package. [`demo_connectors/`](https://github.com/t-r-samiksha/FaultLine) in the repository has larger examples: our two demo companies load their connectors by the same setting.
 
+## How it went for three companies
+
+| | Demo Parcel Network | Demo Courier | Waterlab |
+| --- | --- | --- | --- |
+| Business | Parcels | Parcels, first visits | A laboratory that tests drinking water |
+| Main number | On time | Delivered on the first visit | Bottles below the legal limit |
+| Where the connector is | `demo_connectors/` | `demo_connectors/` | In its own folder, beside an installed FAULTLINE |
+| Lines of the connector | 709 | 281 | 241 |
+| Lines of the engine changed | It was built with it | 0 | 0 |
+
+All three are invented and run on PostgreSQL. We made all three, so a real company will be harder.
+
+**Waterlab is the test of this guide.** FAULTLINE was installed from GitHub into an empty folder with a clean Python and no Node. An AI agent wrote the connector from this guide, the starter file and the company's table list, and was told not to read FAULTLINE's code. It reported that it kept to this, but it had seen a short summary of this project. It found 20 gaps in the guide. The ones that matter are corrected above, but nobody has written a connector from the corrected text yet. The results:
+
+| Case | Number | Verdict |
+| --- | --- | --- |
+| The limit for lead is written in mg and not in ug. The same limit | 95.3% | NORMAL |
+| New SQL keeps a safety margin | 59.3% | PROVEN, that change |
+| The limit is written in mg, and new SQL no longer reads the unit | 71.5% | PROVEN, both changes |
+
+For the second case a person approved the fix on the page, the company applied the patch with `git apply` and ran its pipeline, and FAULTLINE showed "Recovered": 95.3%.
+
+**What was hard in Demo Courier:** its SQL builds have hashes and no numbers, so the connector numbers them by time. One change stood in two lists, and had to be joined. A visit on the next day belongs to the same parcel, so counting by date alone would have been wrong.
+
+## What does not work yet
+
+- **No login on the page or the approval.** Use it only on one computer.
+- **You must write Python and SQL.** There is no form or wizard, and no connector without code.
+- **Only numbers on a scale like a percentage**, one value for each day. The limits cannot be set. Hourly numbers and money do not work directly.
+- **Only SQL steps that PostgreSQL or DuckDB can run.** No Python or Spark steps, no BigQuery, Snowflake or Airflow, no streaming. A first BigQuery connector is unfinished on the branch `bigquery-wip`.
+- **Nothing is proven without earlier versions.** If your platform overwrites its SQL or settings, FAULTLINE cannot undo a change.
+- **Permissions, servers and networks cannot be undone.** They end as SUPPORTED at best. SQL that uses the current time is not replayed.
+- **One company for each running FAULTLINE**, and one investigation at a time.
+- **A patch always names `models/STEP.sql`.** With other file names you copy the text yourself.
+- **Never tested** with a real company's data, large tables, a paid cloud service, or on macOS. The clean install was tested on Windows only, and the demo also in Linux containers.
+- **Not on PyPI**, and no promise yet that a later version keeps the same functions. Install a fixed commit if you depend on it: put `@COMMIT` after the address.
