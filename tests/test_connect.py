@@ -29,10 +29,11 @@ def text(found, name: str) -> str:
 
 def test_a_good_connection():
     found = check_connection(MiniFedexConnector)
-    assert set(states(found).values()) == {"ready"} and len(found.items) == 10 and found.can_start
+    assert set(states(found).values()) == {"ready"} and len(found.items) == 11 and found.can_start
     assert found.best == ["PROVEN for changes of SQL and settings", "SUPPORTED at best for permissions and servers"]
     assert "2027-01-12, now 96.4" in text(found, "The number")
     assert "fct_on_time > on_time_daily" in text(found, "Steps and what they read")
+    assert "the same as on the platform" in text(found, "Test run in the sandbox")
 
 
 def test_a_login_that_can_write_stops_everything():

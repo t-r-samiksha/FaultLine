@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import datetime, time, timedelta, timezone
 
 from faultline.engine.detect import same_weekdays
-from faultline.engine.suspects import CLOCK_MARGIN, DATA_LAYERS
+from faultline.engine.suspects import CLOCK_MARGIN, DATA_LAYERS, named_tables
 from faultline.formats import CheckOutcome, CheckResult, Detection, JobError, Layer, Suspect, SuspectStatus
 
 CLOSE = timedelta(hours=24)
@@ -47,8 +47,7 @@ def run_checks(connector, log, metric: str, jobs: dict[str, dict]) -> list[Check
     for suspect in run.suspects:
         if suspect.status == SuspectStatus.DROPPED or suspect.older:       # only replay can say something about an old change
             continue
-        named = set(re.split(r"[./]", suspect.target))
-        users = {job for job in jobs if named & ({job} | inputs[job])}     # jobs that use what was changed
+        users = {job for job in jobs if named_tables({"target": suspect.target}, {job} | inputs[job])}     # jobs that use what was changed
         change_id = suspect.evidence_ids[0]
         started, started_id = problem_start(run, suspect, users, jobs, jobs_id)
         for kind, (result, text), ids in (

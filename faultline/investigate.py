@@ -239,6 +239,8 @@ def show(run: Investigation) -> None:
             result = {True: "BAD", False: "ok ", None: "?  "}[r.is_bad]
             print(f"    {r.run_id} {result} {r.metric_value}  on: {', '.join(r.changes_on) or 'nothing'}"
                   f"  ({r.purpose}, {r.duration_ms} ms)  {r.evidence_id}")
+            if r.error:
+                print(f"           {r.failed_step or 'the result'}: {r.error}")
         print(f"\n  Cause found by replay: {' + '.join(run.replay.cause_ids) or 'none'}")
         separate = "yes, as separate causes" if run.replay.confirmed_separately else "no"
         print(f"  Confirmed both ways: {'yes' if run.replay.confirmed_both_ways else separate}")

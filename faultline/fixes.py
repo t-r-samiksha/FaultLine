@@ -33,6 +33,7 @@ from faultline.llm.client import LLMClient
 from faultline.llm.fix_writer import new_fixed_values, not_one_select, write_fixes
 from faultline.llm.formats import CallRecord, LLMResult
 from faultline.load import ConnectorProblem, connector_of
+from faultline.names import columns_of
 from faultline.sandbox import SANDBOX_URL, SandboxError, open_sandbox, pipeline_with
 from faultline.security.masking import mask
 
@@ -177,7 +178,7 @@ class Bench:
                 self.log.record(fact)
             self.good = self.run("Every cause undone: the comparison for every fix", undone=[s.suspect_id for s in self.causes])
             if self.good["error"] or self.good["records"] is None:
-                raise CannotFix("The sandbox cannot run the pipeline with the causes undone")
+                raise CannotFix(f"The sandbox cannot run the pipeline with the causes undone{': ' + self.good['error'] if self.good['error'] else ''}")
         except BaseException:
             self.__exit__()
             raise
@@ -193,7 +194,7 @@ class Bench:
         for table in sorted({source for source, to in self.lineage if to == step}):
             names = self.run(f"Which columns does {table} have?", undone=[s.suspect_id for s in self.causes],
                              ask="SELECT column_name::text, ordinal_position, %s FROM information_schema.columns "
-                                 f"WHERE table_schema = ANY(current_schemas(false)) AND table_name = '{table}' ORDER BY 2")
+                                 f"WHERE {columns_of(self.sandbox.places, table)} ORDER BY 2")
             found[table] = list(dict.fromkeys(row[0] for row in names["records"] or []))
         return found
 

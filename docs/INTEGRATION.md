@@ -44,10 +44,11 @@ faultline new-connector
 
 Nothing that is already there is replaced. `faultline new-connector other_name` uses another file name.
 
-**3. Give a read-only login**, in `.env`. FAULTLINE tries one harmless write at every start, and refuses a login that can write to any table. For PostgreSQL:
+**3. Give a read-only login**, in `.env`. FAULTLINE tries one harmless write at every start, and refuses a login that can write to any table in your schemas. `faultline check` looks at every table of the database. For PostgreSQL:
 
 ```sql
 CREATE ROLE faultline_reader LOGIN PASSWORD 'choose one';
+-- with several schemas, repeat this for each one
 GRANT USAGE ON SCHEMA your_schema TO faultline_reader;
 GRANT SELECT ON ALL TABLES IN SCHEMA your_schema TO faultline_reader;
 -- if the pipeline drops and creates its tables, so that the new ones can be read too:
@@ -80,6 +81,14 @@ If port 5435 is taken, set `SANDBOX_PORT` before this command, and use the same 
 faultline check        asks real questions and prints ready, missing or not possible, and the best verdict that is possible
 faultline start        runs the watcher and the page, http://127.0.0.1:8000/
 ```
+
+**The test run.** The line "Test run in the sandbox" runs the SQL that your pipeline used last, once, on copies, and compares every watched number with your platform. Only if they are the same does the check say that PROVEN is possible. If not, the line names the step and what the database said, for example:
+
+```
+MISSING       Test run in the sandbox: The sandbox could not run the pipeline. punctual stopped with: ERROR: schema "ops" does not exist
+```
+
+The usual reasons are something that the sandbox does not have (your own functions, types and extensions, or a table that the SQL reads in a way we do not see) or a `copy_table` that leaves rows or columns out. The check shows that the current SQL can be replayed. It does not test your `undo`. An investigation that cannot run a step says the same in its report, and never says PROVEN.
 
 If the connector is missing or incomplete, both say exactly what is wrong: no setting, no such module, no such class, or the names of the missing functions. `faultline start` still shows the page then, with the next step.
 
@@ -127,6 +136,7 @@ Helpers that you get from it:
 | `self.conn.execute(query, params)` | The plain psycopg connection, for reads that are not evidence |
 | `self._lineage(query)` | The pairs [input, step], read from your SQL. The query gives (step, SQL) |
 | `self._columns(table)` | The names and types of a table's columns |
+| `self._table(table)` | The table with its schema, safely quoted, for the query in `copy_table` |
 | `self._copy_rows(query)` | The rows for `copy_table` |
 | `self.uses_current_time(sql)` | True for SQL that uses `now()` or `current_date`. It gives another answer on another day, so it is not replayed |
 | `describe_error(text, account)` | The `error` of a failed job. `account` is the login that the job ran with, or None |
@@ -137,7 +147,7 @@ Helpers that you get from it:
 | Attribute | Meaning |
 | --- | --- |
 | `name`, `title` | A short ID that is saved in reports, and the company's name on the pages |
-| `schema`, `raw_table` | The schema to read, and one source table for the harmless write |
+| `schema`, `raw_table` | The schema to read, or [a list of schemas](#several-schemas), and one source table for the harmless write |
 | `default_url` | From `os.getenv("PLATFORM_DB_URL", "")` |
 | `newest_run_sql` | One row for each step of the newest run, with its state in a column called `status` and, if possible, its start in `started_at`. **Anything in these rows that is new makes the watcher look again**, so include the run's number |
 | `ended` | The states that mean a step is over, such as `{"success", "failed", "skipped"}` |
@@ -157,13 +167,13 @@ Helpers that you get from it:
 | `watched_metrics(metric)` | This metric first, and any others that must also be normal. A second number such as "how many records were counted" notices records that disappear |
 | `metric_step(metric)` | The pipeline step that makes it |
 | `metric_history(metric, days)` | Rows `day, value` of the last `days` days, oldest first. A day whose run is over but that has no number has the value null, **and that is an incident if it is the newest day**. Leave out a day whose run has not ended yet |
-| `metric_sql(metric)` | A query for exactly two columns, day and value. **It also runs in the sandbox**, so it may read only steps and copied tables, without a schema in front |
+| `metric_sql(metric)` | A query for exactly two columns, day and value. **It also runs in the sandbox**, so it may read only steps and copied tables |
 | `lineage(all_versions)` | Pairs [input, step]. With `all_versions` also those of older SQL |
 | `components()` | Rows `name, can_alter` (a list of tables): your other systems, and what each one can write to. Something that is not listed counts as able to change anything, so it is never dropped wrongly. Example: `{"name": "price-importer", "can_alter": ["prices"]}` |
 | `step_checks(step, days)` | A list of `(Fact, [Check])` for one step. A `Check` is `Check(name, {day: number}, min_change, floor)`: smaller changes than `min_change` are ignored, and `floor` is the smallest normal variation. They show where it goes wrong first. An empty list means none. **If every run builds past days again, keep each step's earlier measurements and use them here.** Otherwise a change to all days leaves every step "ok" and the first wrong step unknown. The cause can still be proven |
 | `affected_groups(metric, days)` | Rows `day, field, value, records, bad, priority_bad`: for each descriptive field, such as a product or a machine, how many records are bad |
 | `priority_bad(metrics, day, field, value)` | One row `priority_bad`: priority records that are bad for any of these metrics, each counted once. A group, if given, limits only the first metric |
-| `first_bad_at(metric, day, field, value)` | One row `first_bad_at`: the earliest time among the bad records, at which the event itself happened. A change of kind `source` or `network` that began more than an hour later is dropped. Code and settings are never dropped for this |
+| `first_bad_at(metric, day, field, value)` | One row `first_bad_at`: the earliest time among the bad records, at which the event itself happened. A time without a time zone is read as UTC. A change of kind `source` or `network` that began more than an hour later is dropped. Code and settings are never dropped for this |
 | `records_due(day)` | Rows `priority, records`: how many records the number should cover. The priorities are your own words |
 | `record_results_sql()` | A query with the day as its only parameter, for exactly three columns: record, priority, result, with the same priorities as `records_due`. The result is `good`, `bad` or `missing`. It also runs in the sandbox |
 | `domain_checks(metric, days, field, value)` | `(None, [])` when you have none. Otherwise a `Fact` and a list of `DomainCheck`: questions that only you can ask, such as "was there really a delay?" A `DomainCheck` is `DomainCheck(kind, found, text, finding)`: `found` is true, false, or None when there was nothing to check, and `finding` is what a yes means, such as `"bad source data"` |
@@ -182,6 +192,23 @@ Optional, and better with them:
 | `kept_versions()` | Rows `kind, things, versions` for the connection check. `kind` is `code` or `config` |
 | `notes(since, until)` | Rows `ref, at, author, text`: what the team wrote down |
 | `setting_now(file)` | The value in force now, as plain text or None, not as a `Fact`. `file` is the name that you gave to `SettingFix` |
+
+### Several schemas
+
+Write a list, in the same order as your pipeline's `search_path`:
+
+```python
+schema, raw_table = ["ops", "pipeline"], "ops.scans"
+```
+
+The read-only check, the locks during an investigation, the lineage and the copies then cover all of them. Your SQL may name its schemas, as in `FROM ops.scans JOIN pipeline.clean_scans`, also with one schema. **FAULTLINE never changes your SQL.** What is saved, shown, compared and put into a patch is your text. Only the copy that is sent to the sandbox gets the sandbox's own schema names, and nothing inside quotes or comments is touched.
+
+**One rule for names,** in everything that your functions return and receive (steps, lineage, targets, `copy_table`, `Undo`):
+
+- A table has its plain name, such as `clean_scans`.
+- If two of your schemas have a table with that name, use the schema too: `ops.scans` and `pipeline.scans`. A step that is called only `scans` is then refused, with a message that says so.
+
+In your SQL, a name without a schema means the first schema in your list that has it, as in PostgreSQL. An `Undo` for a table whose name is in two schemas must name the schema in its statement, or the run is refused.
 
 ### The changes
 
@@ -262,7 +289,7 @@ Each of these is a base class without any company's tables in it. Import it, and
 | S3-compatible storage | Nothing to write | `CONNECT_STORAGE=s3://KEY:SECRET@HOST:PORT/BUCKET` | SeaweedFS in Docker, not Amazon S3 |
 | Files | Nothing to write | None. Use `faultline open-files` or the page | Exports and logs of our own |
 
-**dbt.** Versions, lineage, runs and errors come only from dbt's two files, so you do not write `lineage`, `code_that_ran`, `job_runs`, or the undo of SQL. The company must keep both files of every run. The names of the folders must sort by time. `sql_changes(logged, since, until)` joins your change log with the SQL changes that the files show. The replay runs the compiled SQL in PostgreSQL, not dbt itself.
+**dbt.** Versions, lineage, runs and errors come only from dbt's two files, so you do not write `lineage`, `code_that_ran`, `job_runs`, or the undo of SQL. With several schemas, dbt's files say in which one each model is, so a model may have the same name as a source. This was tested only with files that we wrote ourselves. The company must keep both files of every run. The names of the folders must sort by time. `sql_changes(logged, since, until)` joins your change log with the SQL changes that the files show. The replay runs the compiled SQL in PostgreSQL, not dbt itself.
 
 **DuckDB.** The file is opened read-only, and the replay runs in a second, temporary file, so no sandbox server is needed for it. `faultline check` still asks for one. `_copy_rows(query, params)` takes text here.
 
@@ -316,6 +343,7 @@ For the second case a person approved the fix on the page, the company applied t
 - **You must write Python and SQL.** There is no form or wizard, and no connector without code.
 - **Only numbers on a scale like a percentage**, one value for each day. The limits cannot be set. Hourly numbers and money do not work directly.
 - **Only SQL steps that PostgreSQL or DuckDB can run.** No Python or Spark steps, no BigQuery, Snowflake or Airflow, no streaming. A first BigQuery connector is unfinished on the branch `bigquery-wip`.
+- **The sandbox has only tables.** SQL that needs your own functions, types or extensions cannot be replayed. `faultline check` names the step. A schema in front of a table is understood, but not a table in another database.
 - **Nothing is proven without earlier versions.** If your platform overwrites its SQL or settings, FAULTLINE cannot undo a change.
 - **Permissions, servers and networks cannot be undone.** They end as SUPPORTED at best. SQL that uses the current time is not replayed.
 - **One company for each running FAULTLINE**, and one investigation at a time.

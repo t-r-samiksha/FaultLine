@@ -388,7 +388,9 @@ Most functions that read the platform return a `Fact`: the source, the exact req
 
 A company keeps its connector in its own code. `FAULTLINE_CONNECTOR=module:Class` loads it (`faultline/load.py`), and there is no default. If it is missing or a function is not there, the message names exactly what is wrong. `faultline new-connector` writes a starter. FAULTLINE itself holds only bases without any company's tables: `postgres.py`, `dbt.py`, `duck.py`, `mongo.py` and `mysql.py`, and one for files (section 6.5). Our demo companies are in `demo_connectors/`, outside the package, and are loaded by the same setting. Section 6.6 has the company's other systems. [INTEGRATION.md](INTEGRATION.md) explains how to add a platform.
 
-`faultline check` asks the platform and the sandbox real questions. It prints what is ready, missing or not possible, and the best verdict that is possible. It only reads.
+`faultline check` asks the platform and the sandbox real questions. It prints what is ready, missing or not possible, and the best verdict that is possible. It also runs the pipeline's current SQL once in the sandbox, and says that PROVEN is possible only if every watched number is the same as on the platform. On the platform it only reads.
+
+A company can have several schemas, and its SQL may name them. `faultline/names.py` holds the rule: a table has its plain name, or `schema.table` if two schemas have that name. The sandbox makes one schema for each of the company's. Only the SQL that is sent there gets other schema names; what is saved, shown, compared or put into a patch is the company's own text.
 
 ### 6.5 Incidents given as files
 
@@ -468,6 +470,7 @@ FaultLine/
 ├── demo_connectors/            # the connectors of our demo companies. Not in the installed package
 ├── pyproject.toml              # what `pip install` takes: only faultline/
 ├── faultline/
+│   ├── names.py                # tables in several schemas
 │   ├── cli.py, load.py         # the command `faultline`, and loading the company's connector
 │   ├── new_connector.py, templates/    # the starter files for a company
 │   ├── page/                   # the built web page, so a company needs no Node
@@ -775,7 +778,8 @@ An older change that is part of the cause is reported as "harmless when it was m
 **Keeping replay reliable**
 
 - Do not replay models that use the current time.
-- Give every run its own schema, so runs cannot affect each other.
+- Give every run its own schemas, so runs cannot affect each other.
+- If a run fails, save the step and the database's error, and show both in the report.
 - Save results by change set, so no set is run twice.
 - Stop after 60 runs. The incidents of Demo Parcel Network in the benchmark needed 0 to 7.
 - `is_bad` uses the same rule as detection, fixed before the first run.

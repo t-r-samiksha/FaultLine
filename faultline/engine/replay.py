@@ -42,7 +42,7 @@ class Runner:
         if self.seconds > MAX_SECONDS:
             raise LimitReached(f"Stopped after {MAX_SECONDS} seconds of replay")
 
-        began, values, is_bad, error = time.monotonic(), {}, None, None
+        began, values, is_bad, step, error = time.monotonic(), {}, None, None, None
         try:
             histories = self.run(set(key))
             if not self.others:         # with one metric, run returns its history directly
@@ -50,7 +50,7 @@ class Runner:
             values = {name: history.get(self.detection.day) for name, history in histories.items()}
             is_bad = self.judge(histories)
         except SandboxError as problem:
-            error = problem.error or str(problem)
+            step, error = problem.step, mask(problem.error or str(problem))[:300]
             is_bad = True if self.same_failure(problem) else None
         self.seconds += time.monotonic() - began
         value = values.get(self.detection.metric)
@@ -58,14 +58,14 @@ class Runner:
         stay_on = list(self.stay_on)
         result = {"value": value, "is_bad": is_bad, "error": error,
                   "other_values": {d.metric: values.get(d.metric) for d in self.others}, "changes_on": changes_on,
-                  "undone": [i for i in self.ids if i not in key]} | ({"older_on": stay_on} if stay_on else {})
+                  "undone": [i for i in self.ids if i not in key]} | ({"older_on": stay_on} if stay_on else {}) | ({"step": step} if step else {})
         evidence_id = self.log.record(Fact("sandbox", f"Run the pipeline. {purpose}", result))
         replay_run = ReplayRun(run_id=f"RUN-{len(self.done) + 1:02d}", purpose=purpose, changes_on=changes_on, older_on=stay_on,
-                               metric_value=value, is_bad=is_bad, evidence_id=evidence_id,
+                               metric_value=value, is_bad=is_bad, failed_step=step, error=error, evidence_id=evidence_id,
                                duration_ms=round(1000 * (time.monotonic() - began)))
         self.log.trace.add("tool_call", "replay_run", {
             "run_id": replay_run.run_id, "purpose": purpose, "changes_on": changes_on, "value": value,
-            "is_bad": is_bad, "error": error}, began).saved_as.append(evidence_id)
+            "is_bad": is_bad, "error": error} | ({"step": step} if step else {}), began).saved_as.append(evidence_id)
         self.done[key] = replay_run
         self.outcome.runs.append(replay_run)
         return replay_run
@@ -242,7 +242,7 @@ def search(suspects: list[Suspect], ids: list[str], runner: Runner,
            detection: Detection, outcome: ReplayOutcome) -> None:
     everything = runner.try_set(ids, "All replayable changes on")
     if everything.is_bad is None:
-        outcome.missing.append("The sandbox could not run the pipeline")
+        outcome.missing.append(f"The sandbox could not run the pipeline{why_failed(everything)}")
         return
     if not everything.is_bad or not runner.matches_live(everything):
         live = "missing" if detection.actual is None else detection.actual
@@ -254,7 +254,7 @@ def search(suspects: list[Suspect], ids: list[str], runner: Runner,
     undone = runner.try_set([], "All replayable changes undone")
     outcome.still_bad_with_all_undone = undone.is_bad
     if outcome.still_bad_with_all_undone is None:
-        outcome.missing.append("With all replayable changes undone, the run failed or another number was wrong")
+        outcome.missing.append(f"With all replayable changes undone, the run failed or another number was wrong{why_failed(undone)}")
         return
 
     # A change that feeds the number but cannot be undone is present in every run, so it could be all
@@ -265,6 +265,11 @@ def search(suspects: list[Suspect], ids: list[str], runner: Runner,
         measure_moves(ids, everything, runner, outcome)
     if not outcome.could_not_undo and not outcome.still_bad_with_all_undone:
         find_causes(ids, runner, outcome)
+
+
+def why_failed(run: ReplayRun) -> str:
+    """The step and the database's own words, if a run failed."""
+    return "" if run.error is None else f". {run.failed_step or 'A question about the result'} stopped with: {run.error}"
 
 
 def measure_moves(ids: list[str], everything: ReplayRun, runner: Runner, outcome: ReplayOutcome) -> None:

@@ -7,6 +7,7 @@ import psycopg
 from psycopg import sql
 
 from faultline.connectors.base import Fact, Undo
+from faultline.names import Layout, Places, own_schemas
 
 SANDBOX_URL = os.getenv("SANDBOX_DB_URL", "postgresql://sandbox:sandbox@127.0.0.1:5435/sandbox")
 
@@ -25,6 +26,7 @@ class Sandbox:
             self.conn = psycopg.connect(url, connect_timeout=5, options="-c statement_timeout=30000")
         except psycopg.OperationalError as error:
             raise SandboxError(f"Cannot reach the sandbox: {error}") from None
+        self.places = Places()                              # the company's schemas. load asks the connector
         self.inputs = f"inputs_{secrets.token_hex(6)}"      # so two investigations never mix
         self.conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(self.inputs)))
         self.conn.commit()
@@ -35,14 +37,17 @@ class Sandbox:
     def __exit__(self, *_):
         try:
             self.conn.rollback()
-            self.conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(self.inputs)))
+            for schema in {self.inputs, *own_schemas(self.places, self.inputs).values()}:
+                self.conn.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(sql.Identifier(schema)))
             self.conn.commit()
         finally:
             self.conn.close()
 
     def load(self, connector, tables: list[str], days: list[date]) -> Fact:
         """Copy the raw tables. The evidence keeps only the row counts."""
-        counts = []
+        counts, self.places = [], places_of(connector)
+        for schema in own_schemas(self.places, self.inputs).values():
+            self.conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(schema)))
         for table in tables:
             columns, blocks = connector.copy_table(table, days)
             name = self._create(table, columns)
@@ -58,9 +63,13 @@ class Sandbox:
                     counts)
 
     def _create(self, table: str, columns: list[tuple[str, str]]) -> sql.Identifier:
-        name = sql.Identifier(self.inputs, table)
-        self.conn.execute(sql.SQL("CREATE TABLE {} ({})").format(name, sql.SQL(", ").join(
-            sql.SQL("{} {}").format(sql.Identifier(column), sql.SQL(kind)) for column, kind in columns)))
+        schema, plain = self.places.find(table) or (self.places.schemas[0], table)
+        name = sql.Identifier(own_schemas(self.places, self.inputs)[schema], plain)
+        try:
+            self.conn.execute(sql.SQL("CREATE TABLE {} ({})").format(name, sql.SQL(", ").join(
+                sql.SQL("{} {}").format(sql.Identifier(column), sql.SQL(kind)) for column, kind in columns)))
+        except psycopg.Error as error:
+            raise SandboxError(f"The table {table} cannot be copied to the sandbox: {error.diag.message_primary}") from error
         return name
 
     def load_needed(self, undos) -> list[Fact]:
@@ -82,33 +91,50 @@ class Sandbox:
         """Run the pipeline once in its own schema, read each metric and record, then roll everything back.
 
         The records are None when they could not be read. That never makes the run itself fail."""
-        step = None
-        schema = sql.Identifier(f"run_{secrets.token_hex(6)}")
+        step, layout = None, lay_out(self.places, self.inputs, steps, repairs)
         try:
-            self.conn.execute(sql.SQL("CREATE SCHEMA {}").format(schema))
-            self.conn.execute(sql.SQL("SET LOCAL search_path = {}, {}").format(
-                schema, sql.Identifier(self.inputs)))
-            for table in sorted({r.name for r in repairs}):     # change a copy, never the inputs
-                self.conn.execute(sql.SQL("CREATE TABLE {}.{} AS TABLE {}").format(
-                    schema, sql.Identifier(table), sql.Identifier(self.inputs, table)))
+            for schema in layout.run.values():
+                self.conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+            self.conn.execute(sql.SQL("SET LOCAL search_path = {}").format(sql.SQL(", ").join(map(sql.Identifier, layout.path))))
+            for schema, table in sorted({layout.places.find(r.name) for r in repairs}):     # change a copy, never the inputs
+                self.conn.execute(sql.SQL("CREATE TABLE {} AS TABLE {}").format(
+                    sql.Identifier(layout.run[schema], table), sql.Identifier(layout.inputs[schema], table)))
             for repair in repairs:
-                self.conn.execute(repair.sql, repair.params)
+                self.conn.execute(layout.sql(repair.sql), repair.params)
             for step, select in steps:
+                place = layout.places.find(step)
                 # prepare=True makes the database refuse more than one statement.
-                self.conn.execute(sql.SQL("CREATE TABLE {}.{} AS ").format(schema, sql.Identifier(step))
-                                  + sql.SQL(select), prepare=True)
+                self.conn.execute(sql.SQL("CREATE TABLE {} AS ").format(sql.Identifier(layout.schema_of(place), place[1]))
+                                  + sql.SQL(layout.sql(select)), prepare=True)
             step = None
-            histories = {name: {when: float(value) for when, value in self.conn.execute(query) if value is not None}
+            histories = {name: {when: float(value) for when, value in self.conn.execute(layout.sql(query)) if value is not None}
                          for name, query in metrics.items()}
             try:
                 with self.conn.transaction():
-                    return histories, self.conn.execute(records, (day,)).fetchall()
+                    return histories, self.conn.execute(layout.sql(records), (day,)).fetchall()
             except psycopg.Error:
                 return histories, None
         except psycopg.Error as error:
-            raise SandboxError(type(error).__name__, step, f"ERROR: {error.diag.message_primary}") from error
+            raise SandboxError(type(error).__name__, step, f"ERROR: {layout.in_company_words(error.diag.message_primary or str(error))}") from error
         finally:
             self.conn.rollback()
+
+
+def places_of(connector) -> Places:
+    """The company's schemas. A connector without any, such as one in a test, has one schema without a name."""
+    ask = getattr(connector, "table_places", None)
+    return ask() if ask else Places()
+
+
+def lay_out(places: Places, inputs: str, steps: list[tuple[str, str]], repairs: list[Undo]) -> Layout:
+    """The schemas of one run. A repair that would change another table than it says is refused."""
+    places = places.with_steps([step for step, _ in steps], [text for _, text in steps])
+    places = places.with_steps([repair.name for repair in repairs], [repair.sql for repair in repairs])
+    layout = Layout(places, inputs, f"run_{secrets.token_hex(6)}", {places.find(name) for name in [s for s, _ in steps] + [r.name for r in repairs]})
+    for repair in repairs:
+        if not layout.changes(repair.sql, places.find(repair.name)):
+            raise SandboxError(f"The undo of {repair.name} changes a table with the same name in another schema. It must name the schema")
+    return layout
 
 
 def open_sandbox(connector, url: str):

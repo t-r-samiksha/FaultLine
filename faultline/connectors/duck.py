@@ -16,7 +16,8 @@ from typing import Iterator
 
 from psycopg import sql
 
-from ..sandbox import SandboxError
+from ..names import Places, own_schemas
+from ..sandbox import SandboxError, lay_out, places_of
 from .base import Fact, PlatformBusy, PlatformError, PlatformUnavailable, Undo
 from .postgres import PostgresConnector
 
@@ -49,7 +50,7 @@ class Database:
         self.raw = self.duckdb.connect(file, read_only=read_only, config={"memory_limit": MEMORY, "threads": 2})
         self.raw.execute("SET TimeZone = 'UTC'")
         if schema:
-            self.raw.execute(f"SET search_path = '{schema}'")
+            self.raw.execute("SET search_path = '{}'".format(schema.replace("'", "''")))
 
     def lock(self) -> None:
         """From now on no SQL can read or write another file, use the network, or change this setting."""
@@ -98,7 +99,7 @@ class DuckDbConnector(PostgresConnector):
             raise PlatformUnavailable("There is no DuckDB file. Set CONNECT_DUCKDB")
         duckdb = library()
         try:
-            opened = Database(url, cls.schema, read_only=True)
+            opened = Database(url, cls.search_path(), read_only=True)
             opened.lock()
             return opened
         except duckdb.IOException:
@@ -114,8 +115,8 @@ class DuckDbConnector(PostgresConnector):
             if "read-only" in str(error):
                 return
             raise
-        except duckdb.CatalogException:
-            raise PlatformUnavailable(f"There is no table {self.raw_table} in the schema {self.schema}, or the platform has no data yet.") from None
+        except (duckdb.CatalogException, duckdb.BinderException):
+            raise PlatformUnavailable(f"There is no table {self.raw_table} in {self.schema_words()}, or the platform has no data yet.") from None
         raise PlatformError("This DuckDB file is open for writing. FAULTLINE needs it read-only.")
 
     def writable_tables(self) -> list[str]:
@@ -133,7 +134,7 @@ class DuckDbConnector(PostgresConnector):
 
     def _columns(self, table: str) -> list[tuple[str, str]]:
         return self.conn.execute("SELECT column_name, lower(data_type) FROM information_schema.columns WHERE table_schema = %s AND table_name = %s "
-                                 "ORDER BY ordinal_position", (self.schema, table)).fetchall()
+                                 "ORDER BY ordinal_position", self._place(table)).fetchall()
 
     def _copy_rows(self, query: str, params: tuple = ()) -> Iterator[bytes]:
         """For copy_table: the answer as the sandbox wants it. Let the query replace the record IDs, so the real ones never reach this program."""
@@ -158,8 +159,7 @@ class DuckSandbox:
     def __init__(self):
         self.folder = tempfile.TemporaryDirectory(prefix="faultline-", ignore_cleanup_errors=True)
         self.db = Database(str(Path(self.folder.name) / "sandbox.duckdb"), None, read_only=False)
-        self.db.execute("CREATE SCHEMA inputs")
-        self.locked = False
+        self.places, self.locked = Places(), False      # the company's schemas. load asks the connector
 
     def __enter__(self):
         return self
@@ -169,21 +169,25 @@ class DuckSandbox:
         self.folder.cleanup()
 
     def _fill(self, table: str, columns: list[tuple[str, str]], blocks) -> int:
-        quoted = '"' + table.replace('"', '""') + '"'
+        schema, plain = self.places.find(table) or (self.places.schemas[0], table)
+        name = sql.Identifier(own_schemas(self.places, "inputs")[schema], plain).as_string()
         file = Path(self.folder.name) / f"{secrets.token_hex(6)}.csv"
         with file.open("wb") as out:
             for block in blocks:
                 out.write(block)
         try:
-            self.db.execute(f"CREATE TABLE inputs.{quoted} ({', '.join(f'{sql.Identifier(name).as_string()} {kind}' for name, kind in columns)})")
-            self.db.execute(f"COPY inputs.{quoted} FROM '{file.as_posix()}' (FORMAT csv, HEADER false, NULL '\\N', AUTO_DETECT false, QUOTE '\"', ESCAPE '\"')")
-            return self.db.execute(f"SELECT count(*) FROM inputs.{quoted}").fetchone()[0]
+            self.db.execute(f"CREATE TABLE {name} ({', '.join(f'{sql.Identifier(column).as_string()} {kind}' for column, kind in columns)})")
+            self.db.execute(f"COPY {name} FROM '{file.as_posix()}' (FORMAT csv, HEADER false, NULL '\\N', AUTO_DETECT false, QUOTE '\"', ESCAPE '\"')")
+            return self.db.execute(f"SELECT count(*) FROM {name}").fetchone()[0]
         except self.db.duckdb.Error as error:
             raise SandboxError(f"{table} could not be copied ({type(error).__name__})") from None
         finally:
             file.unlink()
 
     def load(self, connector, tables: list[str], days: list[date]) -> Fact:
+        self.places = places_of(connector)
+        for schema in own_schemas(self.places, "inputs").values():
+            self.db.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
         counts = [{"table": table, "rows": self._fill(table, *connector.copy_table(table, days))} for table in tables]
         return Fact(f"{connector.title} database", f"Copy raw tables to a separate DuckDB file for {[d.isoformat() for d in days]}, record IDs replaced", counts)
 
@@ -199,27 +203,29 @@ class DuckSandbox:
         """Run the pipeline once in its own schema, read each metric and record, then roll everything back."""
         if not self.locked:
             raise SandboxError("The sandbox still can read files, so it runs nothing")
-        duckdb, schema, step = self.db.duckdb, f"run_{secrets.token_hex(6)}", None
+        duckdb, step, layout = self.db.duckdb, None, lay_out(self.places, "inputs", steps, repairs)
         self.db.execute("BEGIN")
         try:
-            self.db.execute(f"CREATE SCHEMA {schema}")
-            for table in sorted({repair.name for repair in repairs}):       # change a copy, never the inputs
-                self.db.execute(f'CREATE TABLE {schema}."{table}" AS FROM inputs."{table}"')
-            self.db.execute(f"SET search_path = '{schema},inputs'")
+            for schema in layout.run.values():
+                self.db.execute(f"CREATE SCHEMA {schema}")
+            for schema, table in sorted({layout.places.find(repair.name) for repair in repairs}):       # change a copy, never the inputs
+                self.db.execute(f'CREATE TABLE {layout.run[schema]}."{table}" AS FROM {layout.inputs[schema]}."{table}"')
+            self.db.execute(f"SET search_path = '{','.join(layout.path)}'")
             for repair in repairs:
-                self.db.execute(repair.sql, repair.params)
+                self.db.execute(layout.sql(repair.sql), repair.params)
             for step, select in steps:
                 found = duckdb.extract_statements(select)
                 if len(found) != 1 or found[0].type != duckdb.StatementType.SELECT:
                     raise SandboxError("SyntaxError", step, "ERROR: a step must be one SELECT")
-                self.db.execute(f'CREATE TABLE {schema}."{step}" AS {re.sub(r";\s*$", "", select)}')
+                place = layout.places.find(step)
+                self.db.execute(f'CREATE TABLE {layout.schema_of(place)}."{place[1]}" AS {re.sub(r";\s*$", "", layout.sql(select))}')
             step = None
-            histories = {name: {when: float(value) for when, value in self.db.execute(query) if value is not None} for name, query in metrics.items()}
+            histories = {name: {when: float(value) for when, value in self.db.execute(layout.sql(query)) if value is not None} for name, query in metrics.items()}
             try:
-                return histories, self.db.execute(records, (day,)).fetchall()
+                return histories, self.db.execute(layout.sql(records), (day,)).fetchall()
             except duckdb.Error:
                 return histories, None
         except duckdb.Error as error:
-            raise SandboxError(type(error).__name__, step, f"ERROR: {str(error).splitlines()[0]}") from error
+            raise SandboxError(type(error).__name__, step, f"ERROR: {layout.in_company_words(str(error).splitlines()[0])}") from error
         finally:
             self.db.execute("ROLLBACK")

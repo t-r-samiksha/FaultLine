@@ -23,7 +23,8 @@ BAD = "NOT r.same_day"                                                          
 
 
 class Connector(PostgresConnector):
-    # CHANGE: a short name for saved reports, the database schema to read, and one source table. FAULTLINE tries one harmless write to that table
+    # CHANGE: a short name for saved reports, the database schema to read, and one source table. For several schemas write a list, in the order of
+    # your pipeline's search_path: schema = ["ops", "pipeline"]. FAULTLINE tries one harmless write to the source table
     # at every start, which must be refused.
     name, schema, raw_table = "your_company", "shop", "orders"
     title = "Your company"      # shown on the pages
@@ -136,6 +137,6 @@ JOIN runs r ON r.step = v.step AND r.version = v.version ORDER BY v.step, r.run_
         if table != "orders":       # CHANGE: allow only the tables whose private columns you know
             raise NotAvailable(f"We do not know which columns of {table} are private")
         chosen = sql.SQL(", ").join(sql.SQL("md5({} || order_no)").format(self._salt) if name == "order_no" else sql.Identifier(name) for name, _ in columns)
-        query = sql.SQL("SELECT {} FROM {} WHERE ordered_on = ANY({})").format(chosen, sql.Identifier(table), days)
+        query = sql.SQL("SELECT {} FROM {} WHERE ordered_on = ANY({})").format(chosen, self._table(table), days)
 
         return columns, self._copy_rows(query)

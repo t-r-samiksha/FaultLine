@@ -7,7 +7,7 @@ from faultline.formats import Trace, TraceStep
 from faultline.security.masking import mask
 
 # These connector functions only look something up in our own code. They do not read the platform.
-NOT_A_READ = {"metric_step", "watched_metrics", "metric_sql", "record_results_sql", "uses_current_time", "release", "last_run"}
+NOT_A_READ = {"metric_step", "watched_metrics", "metric_sql", "record_results_sql", "uses_current_time", "release", "last_run", "table_places"}
 
 
 class Tracer:

@@ -9,6 +9,7 @@ import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from ..names import Place, Places
 from .base import Fact, LastRun, PlatformError, PlatformUnavailable, Undo
 from .postgres import PostgresConnector, describe_error, in_utc
 
@@ -20,8 +21,9 @@ STATES = {"success": "success", "error": "failed", "fail": "failed", "runtime er
 class DbtRun:
     """One run, from its two files."""
 
-    def __init__(self, folder: Path):
-        self.name, files = folder.name, {}
+    def __init__(self, folder: Path, schemas: list[str] = ()):
+        """With more than one schema, each table keeps its schema in the SQL. With one, plain names are enough."""
+        self.name, files, self.several = folder.name, {}, len(schemas) > 1
         for file in ("manifest.json", "run_results.json"):
             path = folder / file
             if not path.is_file() or path.stat().st_size > MAX_FILE:
@@ -35,6 +37,13 @@ class DbtRun:
         self.sources = {key: node["name"] for key, node in (manifest.get("sources") or {}).items()} | {
             key: node["name"] for key, node in manifest["nodes"].items() if node["resource_type"] in ("model", "seed", "snapshot")}
         self.tables = {node["relation_name"]: node["name"] for node in [*manifest["nodes"].values(), *(manifest.get("sources") or {}).values()] if node.get("relation_name")}
+        nodes = manifest["nodes"] | (manifest.get("sources") or {})
+        self.places: dict[str, Place] = {key: (node["schema"], node.get("identifier") or node.get("alias") or node["name"]) for key, node in nodes.items()
+                                         if self.several and key in self.sources}
+        self.models_at = {node["name"]: self.places[key] for key, node in nodes.items() if key in self.places and node["resource_type"] == "model"}
+        if self.several:
+            self.tables = {node["relation_name"]: self.places[key] for key, node in nodes.items() if key in self.places and node.get("relation_name")}
+            self.by_name = {(node.get("source_name"), node["name"]): self.places[key] for key, node in nodes.items() if key in self.places}
         self.id, self.results = results["metadata"]["invocation_id"], {row["unique_id"].split(".")[-1]: row for row in results["results"]}
         # dbt keeps every DBT_ENV_CUSTOM_ENV_ value with a run. A company whose test data has a fixed date can write there what day the run was for.
         real = min((at for row in self.results.values() for at in [self._began(row)] if at), default=datetime.fromisoformat(results["metadata"]["generated_at"]))
@@ -60,19 +69,27 @@ class DbtRun:
         return rows
 
     def sql(self, step: str) -> str:
-        """The SQL that dbt sent, with plain table names, because the sandbox has its own schema. A skipped step has no compiled SQL."""
+        """The SQL that dbt sent, without the name of the database, and with plain table names if there is one schema. A skipped step has no compiled SQL."""
         node = self.models[step]
+        if self.several:
+            quoted = lambda place: ".".join(f'"{part}"' for part in place)      # noqa: E731
+            text = node.get("compiled_code") or re.sub(
+                r"\{\{\s*(?:ref|(source))\((?:[\"'](\w+)[\"']\s*,\s*)?[\"'](\w+)[\"']\s*\)\s*\}\}",
+                lambda m: quoted(self.by_name[(m[2] if m[1] else None, m[3])]) if (m[2] if m[1] else None, m[3]) in self.by_name else m[0], node["raw_code"])
+            for relation, place in sorted(self.tables.items(), key=lambda item: -len(item[0])):
+                text = text.replace(relation, quoted(place))
+            return text
         text = node.get("compiled_code") or re.sub(r"\{\{\s*(?:ref|source)\((?:[^()]*,\s*)?[\"'](\w+)[\"']\s*\)\s*\}\}", r'"\1"', node["raw_code"])
         for relation, name in sorted(self.tables.items(), key=lambda item: -len(item[0])):
             text = text.replace(relation, f'"{name}"')
         return text
 
 
-def read_runs(folder: str) -> list[DbtRun]:
+def read_runs(folder: str, schemas: list[str] = ()) -> list[DbtRun]:
     """Oldest first."""
     if not folder or not Path(folder).is_dir():
         raise PlatformUnavailable("There is no folder with dbt's files. Set CONNECT_DBT")
-    runs = [DbtRun(path) for path in sorted(Path(folder).iterdir()) if path.is_dir()][-MOST_RUNS:]
+    runs = [DbtRun(path, schemas) for path in sorted(Path(folder).iterdir()) if path.is_dir()][-MOST_RUNS:]
     if not runs:
         raise PlatformUnavailable("dbt has not run yet")
     return runs
@@ -91,13 +108,18 @@ class DbtConnector(PostgresConnector):
 
     def _opened(self) -> None:
         super()._opened()
-        self.runs = read_runs(self.dbt_folder())
+        self.runs = read_runs(self.dbt_folder(), self.schemas())
         self.versions: dict[str, list[tuple[str, DbtRun]]] = {}     # step -> each version: its checksum, and the first run that used it
         for run in self.runs:
             for step, node in run.models.items():
                 found = self.versions.setdefault(step, [])
                 if not found or found[-1][0] != node["checksum"]["checksum"]:
                     found.append((node["checksum"]["checksum"], run))
+
+    def table_places(self) -> Places:
+        """dbt's files say in which schema each model is, so a model may have the same name as a source."""
+        found = super().table_places()
+        return Places(found.schemas, found.tables, self.runs[-1].models_at)
 
     # --- The runs ---
 
@@ -118,7 +140,9 @@ class DbtConnector(PostgresConnector):
 
     def lineage(self, all_versions: bool = False) -> Fact:
         chosen = self.runs if all_versions else self.runs[-1:]
-        pairs = {(run.sources[key], step) for run in chosen for step, node in run.models.items() for key in node["depends_on"]["nodes"] if key in run.sources}
+        places = self.table_places()
+        named = lambda run, key: places.called(run.places[key]) if run.several else run.sources[key]      # noqa: E731
+        pairs = {(named(run, key), step) for run in chosen for step, node in run.models.items() for key in node["depends_on"]["nodes"] if key in run.sources}
         return self._files_fact("Read depends_on of each model in manifest.json", [list(pair) for pair in sorted(pairs)], chosen)
 
     def step_state(self, step: str) -> str:

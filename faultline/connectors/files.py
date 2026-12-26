@@ -17,6 +17,7 @@ from faultline.llm.fix_writer import not_one_select
 
 from .base import Check, DomainCheck, Fact, LastRun, NotAvailable, PlatformError, Undo
 from .bundle import Bundle, Table
+from ..names import Places, after_from, plain_name
 from .postgres import CURRENT_TIME, describe_error, tables_read, without_comments
 
 Role = Literal["metric", "runs", "changes", "records", "steps", "settings", "notes", "log", "sql", "table", "ignore"]
@@ -469,6 +470,23 @@ class FilesConnector:
 
     # --- Replay ---
 
+    def table_places(self) -> Places:
+        """The schemas that the SQL names, if it names any. Each file in tables/ and sql/ belongs to one table."""
+        named = self._named_schemas()
+        if not named:
+            return Places()
+        return Places(("", *sorted({schema for there in named.values() for schema in there})),
+                      frozenset((schema, name) for name in set(self.sql) | set(self.tables) for schema in named.get(name, {""})))
+
+    def _named_schemas(self) -> dict[str, set[str]]:
+        found, known = {}, set(self.sql) | set(self.tables)
+        for versions in self.sql.values():
+            for item in versions.values():
+                for words in after_from(self.bundle.text(item.file)):
+                    if len(words) > 1 and plain_name(words[-1]) in known:
+                        found.setdefault(plain_name(words[-1]), set()).add(plain_name(words[-2]))
+        return found
+
     def why_no_replay(self) -> str | None:
         """None when the files hold all that the sandbox needs."""
         if missing := [text for text, _ in self._gaps()]:
@@ -486,6 +504,10 @@ class FilesConnector:
             gaps.append(("The files hold no copy of the input tables", "tables/<table>.csv: the inputs for the day and the same weekday of the 8 weeks before"))
         if self.about.records is None:
             gaps.append(("Nothing says where the pipeline keeps the result of each record", "incident.json with `records`, as in the template"))
+        for name, schemas in sorted(self._named_schemas().items()):
+            if len(schemas) > 1:
+                gaps.append((f"The SQL reads {name} in the schemas {' and '.join(sorted(schemas))}, and the files cannot tell these tables apart",
+                             f"tables/<another name>.csv for one of them, with the same name in the SQL"))
         used = {name for versions in self.sql.values() for item in versions.values() for name in tables_read(self.bundle.text(item.file))}
         inside = {name.lower() for versions in self.sql.values() for item in versions.values()
                   for name in re.findall(r"\b(\w+)\s+AS\s+\(", without_comments(self.bundle.text(item.file)), re.IGNORECASE)}

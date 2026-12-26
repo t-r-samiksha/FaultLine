@@ -50,6 +50,7 @@ function RunList({ runs, metric, anyReplayable }: { runs: ReplayRun[]; metric: s
         <li key={r.run_id}>
           <b>{metricValue(r.metric_value, metric)}</b> {resultWord(r.is_bad)}. {r.purpose}.
           {" "}{anyReplayable ? `In place: ${r.changes_on.join(", ") || "none of the replayable changes"}` : "No change could be replayed"}. {r.duration_ms} ms <Tags ids={r.evidence_id ? [r.evidence_id] : []} />
+          {r.error && <div className="bad-text">{r.failed_step ?? "A question about the result"} stopped with: {r.error}</div>}
         </li>
       ))}
     </ul>

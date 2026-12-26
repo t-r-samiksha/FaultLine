@@ -17,9 +17,11 @@ from faultline.connectors.base import Fact, NotAvailable, PlatformError
 from faultline.connectors.storage import Storage
 from faultline.engine.detect import MIN_PAST_VALUES, same_weekdays
 from faultline.engine.locate import steps_in_order
+from faultline.engine.replay import MAX_GAP
 from faultline.env import load_env
 from faultline.load import ConnectorProblem, load_connector
-from faultline.sandbox import SANDBOX_URL, Sandbox, SandboxError
+from faultline.sandbox import SANDBOX_URL, Sandbox, SandboxError, open_sandbox
+from faultline.security.masking import mask
 
 DAYS = 57                       # enough for eight earlier values of the same weekday
 LOOK_BACK = timedelta(days=30)
@@ -88,6 +90,7 @@ def check_connection(connector, url: str | None = None, sandbox_url: str = SANDB
     ask("Team notes", lambda p: team_notes(p, facts))
     sandbox = ask("Sandbox", lambda p: separate_sandbox(p, sandbox_url))
     found.can_start = number and steps
+    sandbox = ask("Test run in the sandbox", lambda p: test_run(p, facts, sandbox_url)) and sandbox
     found.best = best_verdicts(found.can_start, sandbox, kept, runs and log)
     return found
 
@@ -149,7 +152,8 @@ def the_number(platform, facts: dict) -> str:
     values = {date.fromisoformat(row["day"]): row["value"] for row in fact.result}
     if not values:
         raise Missing(f"No values of {platform.main_metric}")
-    facts["day"] = day = max(values)
+    facts["day"], facts["values"] = max(values), values
+    day = facts["day"]
     past = sum(values.get(d) is not None for d in same_weekdays(day))
     if past < MIN_PAST_VALUES:
         raise Missing(f"{platform.main_metric} has only {count(past, 'earlier value')} for the same weekday. {MIN_PAST_VALUES} are needed")
@@ -228,6 +232,35 @@ def separate_sandbox(platform, sandbox_url: str) -> str:
         if ways_out:
             raise NotPossible("The sandbox login could open a connection to another database")
     return "Reached. It is a separate server, and its login cannot open a connection to another database"
+
+
+def test_run(platform, facts: dict, sandbox_url: str) -> str:
+    """Run the SQL that the pipeline used last, once, on copies. If the sandbox cannot repeat the platform's own number, it can prove nothing."""
+    day = max((day for day, value in facts.get("values", {}).items() if value is not None), default=None)
+    if day is None:
+        raise Missing("Not done, because there is no number to compare with")
+    pairs, code = platform.lineage().result, platform.code_that_ran()
+    order = steps_in_order(pairs, platform.metric_step(platform.main_metric))
+    if clock := [step for step in order if step in code and platform.uses_current_time(code[step])]:
+        raise Missing(f"Not done, because the current time is used by {', '.join(clock)}. Such SQL gives another answer on another day")
+    if not (steps := [(step, code[step]) for step in order if step in code]):
+        raise Missing("Not done, because the SQL that ran is not known")
+    metrics = platform.watched_metrics(platform.main_metric)
+    with open_sandbox(platform, sandbox_url) as sandbox:
+        sandbox.load(platform, sorted({source for source, step in pairs if step in order} - set(order)), same_weekdays(day) + [day])
+        sandbox.load_needed([])
+        try:
+            histories, records = sandbox.run(steps, [], {name: platform.metric_sql(name) for name in metrics}, platform.record_results_sql(), day)
+        except SandboxError as problem:
+            raise Missing(f"The sandbox could not run the pipeline. {problem.step or 'A question about the result'} stopped with: {mask(problem.error or str(problem))[:300]}") from None
+    for name in metrics:
+        shown = {row["day"]: row["value"] for row in platform.metric_history(name, DAYS).result}.get(day.isoformat())
+        here = histories[name].get(day)
+        if shown is not None and (here is None or abs(here - shown) > MAX_GAP):
+            raise Missing(f"The sandbox gives {'no value' if here is None else round(here, 2)} for {name} on {day}, but the platform shows {shown}, so a replay could not be trusted")
+    if not records:
+        raise Missing("The numbers are the same, but record_results_sql could not be read in the sandbox, so no fix could be tested")
+    return f"The SQL that ran last was run on copies. {', '.join(metrics)} on {day}: the same as on the platform"
 
 
 def best_verdicts(can_start: bool, sandbox: bool, kept: list[str], can_compare: bool) -> list[str]:
