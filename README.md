@@ -139,7 +139,7 @@ faultline check                what is ready, what is missing, and the best verd
 faultline start                the watcher and the page, on this computer only
 ```
 
-Until the branch `package` is merged, put `@package` after `FaultLine` in the address. Always use the full address: the short name on PyPI may belong to somebody else.
+Always use the full address: the short name on PyPI may belong to somebody else.
 
 Everything about a platform is in one file that stays in your own code, its connector: how to read its numbers, steps, changes and jobs, and how to undo a change in the sandbox. The setting `FAULTLINE_CONNECTOR=company_connector:Connector` loads it. The engine knows no platform. [docs/INTEGRATION.md](docs/INTEGRATION.md) has every step, and what does not work yet.
 

@@ -25,8 +25,6 @@ python -m venv .venv
 python -m pip install "git+https://github.com/t-r-samiksha/FaultLine"
 ```
 
-Until the branch `package` is merged into `main`, add `@package` to the address: `"git+https://github.com/t-r-samiksha/FaultLine@package"`.
-
 This installs only the framework and its web page: no demo company, no test data. Libraries for other systems are extras, for example `"faultline[mongodb,mysql] @ git+https://github.com/t-r-samiksha/FaultLine"`. The extras are `mongodb`, `mysql`, `duckdb` and `s3`.
 
 **2. Make the starter files.**
