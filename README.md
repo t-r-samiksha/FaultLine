@@ -126,11 +126,13 @@ We ran 21 incidents that **we wrote ourselves**: 16 on Demo Parcel Network and 5
 
 The language model is a small, free one, and its answers change: an earlier run on the first 14 Demo Parcel Network incidents gave 7 right, this one 10. Every miss, and what the live model did well and badly, is in [docs/RESULTS.md](docs/RESULTS.md).
 
+Five incidents that were added later are reported apart from these: FAULTLINE has 4 of 5. The miss has a cause that is 40 days old, and an engineer's note leads to it. The incidents with MongoDB, MySQL, dbt, DuckDB and files are there too.
+
 ## Connect another system
 
 Everything about a platform is in one file, its connector: how to read its numbers, steps, changes and jobs, and how to undo a change in the sandbox. The engine knows no platform.
 
-We tried this with a second invented company, **Demo Courier**. Its connector has 266 lines, and no line of the engine changed. [docs/INTEGRATION.md](docs/INTEGRATION.md) has the steps, what was hard, and what that connector cannot do.
+We tried this with a second invented company, **Demo Courier**. Its connector has about 280 lines, and no line of the engine changed. [docs/INTEGRATION.md](docs/INTEGRATION.md) has the steps, what was hard, and what that connector cannot do.
 
 ```
 docker compose -f demo_courier/docker-compose.yml up -d --wait
@@ -140,7 +142,29 @@ python -m faultline.investigate --platform demo_courier
 
 This needs the [development setup](#develop). Demo Courier is only here to prove that the engine is not tied to one company. The demo does not use it.
 
-It must be a platform whose steps are SQL that PostgreSQL can run, and which keeps the earlier versions of its SQL and settings. Without those, nothing can be undone.
+It must be a platform whose steps are SQL that PostgreSQL or DuckDB can run, and which keeps the earlier versions of its SQL and settings. Without those, nothing can be undone.
+
+### The company's other systems
+
+A company rarely keeps everything in one database. FAULTLINE can also read these, each with its own login that can only read:
+
+| System | What it adds | Tested with | Best verdict |
+| --- | --- | --- | --- |
+| MongoDB | Scanner settings with their history, and device events | MongoDB 7 in Docker | PROVEN for the setting that decides when scanners send |
+| MySQL | Service codes of the booking system | MySQL 8.4 in Docker | PROVEN for a service code |
+| Git and GitHub | The commit behind a change of SQL | Real repositories, and a public one on GitHub | None. A commit is no proof that the code ran |
+| dbt | Versions, runs and errors from dbt's own files | A real dbt 1.10 project on PostgreSQL | PROVEN |
+| DuckDB | The same pipeline in a file, replayed in a second file | DuckDB 2.0 | PROVEN |
+| S3-compatible storage | Incident folders and archived scans | SeaweedFS in Docker, not Amazon S3 | PROVEN when the SQL and tables are there |
+
+One investigation can combine them: a scanner setting changed in MongoDB and SQL changed in PostgreSQL that break the number only together. The normal demo does not start these systems. To try them:
+
+```
+docker compose --env-file connectors.env up --build
+docker compose --env-file connectors.env run --rm platform break scanners_and_sql
+```
+
+This needs about 3.5 GB more disk space. The page <http://127.0.0.1:8000/connect> shows what is connected. [docs/INTEGRATION.md](docs/INTEGRATION.md#the-companys-other-systems) has the details.
 
 ## Safety
 
@@ -156,6 +180,7 @@ It must be a platform whose steps are SQL that PostgreSQL can run, and which kee
 - Tested only on synthetic data and on faults that we wrote.
 - It can prove only changes that it can undo: SQL, settings, column names and some source data. Permissions, servers and networks cannot be replayed, so those end as SUPPORTED at best.
 - Pipelines that use the current time cannot be replayed reliably. It says so.
+- Every other system was tested with a small local server and our own data, never with a real company's system or a paid cloud service.
 - It looks at the last 30 days of changes. It needs at least four earlier values for the same weekday.
 - Two investigations never run at the same time.
 - The page has no login, so do not open it to a network.
@@ -177,7 +202,13 @@ It must be a platform whose steps are SQL that PostgreSQL can run, and which kee
 | `fast_clock` | A scanner's clock is 90 minutes fast | NOT_CAUSED_BY_KNOWN_CHANGE |
 | `sleeping_cleanup` | An old, harmless change becomes harmful when two stations merge 12 days later | PROVEN, two causes |
 | `sleeping_unlogged` | The same, but nobody logged the merge | PROVEN for the old change. It adds that an unlogged change may be involved |
+| `forgotten_cleanup` | Half of the cause is 40 days old | PROVEN with the merge only. Send it back with a note to get both |
+| `gateway_down`, `quota_cut` | A service does not answer, or a limit is used up, so a job fails | SUPPORTED |
+| `gateway_down_unlogged`, `quota_cut_unlogged` | The same, but nobody logged it | INSUFFICIENT_EVIDENCE, with the name of the service |
 | `merge_only`, `cleanup_only`, `resend_only`, `newest_only`, `same_sum` | Harmless changes | No incident |
+| `scanners_and_sql` (needs `connectors.env`) | A scanner setting in MongoDB and new SQL, together | PROVEN, two causes |
+| `new_service_code` (needs `connectors.env`) | A new service code in MySQL | PROVEN |
+| `scanners_only`, `server_time_only` (the first needs `connectors.env`) | Either half of `scanners_and_sql` alone | No incident |
 
 ## Develop
 

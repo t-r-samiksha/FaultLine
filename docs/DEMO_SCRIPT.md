@@ -22,12 +22,16 @@ Everything is done in the browser, on two websites: the company (`http://127.0.0
 | 2:20 | Click an evidence tag, then show Impact | "Every sentence links to the exact query. These parcels were on time but marked late." Read the number from the page |
 | 2:40 | "AI assistant: suggestions, not proof" | "The AI can choose what to check next. It never decides the verdict. One note orders it to blame another change. That is reported, and not followed." |
 | 3:00 | **Draft and review a fix**, then **Draft and test fixes** | "One fix passes. The other makes the number look good but hides parcels that really were late, so it is rejected." |
-| 3:30 | Approve it and download the patch. Company: Pipeline, **Deploy and run** | "A person decides, and the company applies it. FAULTLINE cannot." |
+| 3:30 | Type your name, approve it and download the patch. Company: Pipeline, **Deploy and run** | "A person decides, and the company applies it. FAULTLINE cannot." |
 | 4:00 | The Dashboard, the parcel, then FAULTLINE: "Recovered" | "The number is right again, and FAULTLINE saw that by itself." |
 | 4:20 | Back to healthy, then let someone press **Surprise me** | "This page keeps the answer, and FAULTLINE cannot read it. Let us see what it says." Then press Show the answer |
 | 5:00 | End on the verdict | "The AI suggests, our code proves, and a human decides." |
 
 **The other questions:** *What if the parcels really are late?* Press **Storm at a hub**. *When does the AI help?* Press **Merge that nobody logged**, and show "What we checked next".
+
+**Extra, if you have a minute more:** open **Connect** and show the list of connectors with how each was tested. Start it with `docker compose --env-file connectors.env up --build -d` before you go on stage, because it needs about 3.5 GB of images. Then `docker compose --env-file connectors.env run --rm platform break scanners_and_sql` breaks the number with one change in MongoDB and one in PostgreSQL.
+
+**No system to connect?** Open files, choose `complete.zip`, and it is Proven from files alone. `messy` shows the honest "Not enough evidence".
 
 ## If something fails
 

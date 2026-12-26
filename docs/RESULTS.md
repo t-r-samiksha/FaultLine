@@ -119,6 +119,44 @@ A second invented company with other tables, other words and another main number
 
 `tests/test_demo_connector.py` repeats every fault, and a healthy day, with two sets of data, and checks that the platform's data is the same before and after.
 
+## Incidents that were added later
+
+These are not in the 21 above. We wrote them too.
+
+**In the benchmark:**
+
+<!-- new incidents -->
+| Fault | LLM alone | FAULTLINE without replay | FAULTLINE |
+| --- | --- | --- | --- |
+| `forgotten_cleanup` | wrong (said: real_delay) | cannot tell (INSUFFICIENT_EVIDENCE) | wrong (PROVEN) |
+| `gateway_down` | wrong (said: changes) | right (SUPPORTED) | right (SUPPORTED) |
+| `gateway_down_unlogged` | wrong (said: bad_source_data) | right (INSUFFICIENT_EVIDENCE) | right (INSUFFICIENT_EVIDENCE) |
+| `quota_cut` | no answer (said: -) | right (SUPPORTED) | right (SUPPORTED) |
+| `quota_cut_unlogged` | no answer (said: -) | right (INSUFFICIENT_EVIDENCE) | right (INSUFFICIENT_EVIDENCE) |
+| Right | **0 of 5** | **4 of 5** | **4 of 5** |
+<!-- end -->
+
+- **`forgotten_cleanup` is a miss, and we expect it.** Half of its cause is 40 days old, and FAULTLINE looks back 30 days. It proves the merge alone. When an engineer sends it back with a note about the old change, the second round proves both. `tests/test_again.py` checks that.
+- Replay does not change the count here, because outages and limits cannot be replayed.
+- For the two `unlogged` incidents "cannot tell" is the right answer, because nobody wrote down what happened. FAULTLINE names the service that stopped the job.
+- "No answer" means that the free plan's limit for the day was reached. The model was not asked, so this says nothing about it. It answered 3 of these 5 and had none right.
+- We ran the earlier 21 incidents again in the same way, with the final code. FAULTLINE gave the right answer in all 21 again. The free limit was reached during that run, so the AI's part was missing in the later ones and a fixed order was used. The tables above are still from the earlier, complete run.
+- In this second run the model alone answered 6 of the earlier 21 and was right in 1. In the run above it was right in 3 of the same 6. Its answers change from run to run.
+
+**With the company's other systems, on real local servers and files.** The model alone was not measured here. The tests compare the exact set of causes:
+
+| Incident | System | FAULTLINE | Test |
+| --- | --- | --- | --- |
+| `scanners_and_sql` | MongoDB and PostgreSQL | PROVEN, both causes | `tests/test_other_systems.py` |
+| `scanners_only`, `server_time_only` | MongoDB, PostgreSQL | Normal | `tests/test_other_systems.py` |
+| `new_service_code` | MySQL | PROVEN | `tests/test_other_systems.py` |
+| `station_merge` | dbt on PostgreSQL | PROVEN, both causes | `tests/test_dbt.py` |
+| `station_merge`, `wrong_timezone`, `new_scan_code`, `resent_batch` | DuckDB | PROVEN | `tests/test_duckdb.py` |
+| `complete`, from S3-compatible storage | SeaweedFS | PROVEN | `tests/test_storage.py` |
+| `complete` / `logs_only` / `messy` | Files | PROVEN / SUPPORTED / INSUFFICIENT_EVIDENCE | `tests/test_files.py` |
+
+BigQuery is not in this list. That work is not finished.
+
 ## Who chooses the next check
 
 When a case is still open, the AI chooses the next check from a fixed list. The same case was run again with the fixed order. The rules that choose the verdict are the same in both.

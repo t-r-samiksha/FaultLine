@@ -1,6 +1,6 @@
 # Connecting a new system
 
-**What works today:** PostgreSQL-compatible systems whose pipeline steps are SQL. Another database needs its own connector and a sandbox that can run its SQL. **Every system needs one connector file, so a developer has to write some code.**
+**What works today:** pipelines whose steps are SQL, in PostgreSQL, dbt on PostgreSQL, or DuckDB. Another database needs its own connector and a sandbox that can run its SQL. **Every system needs one connector file, so a developer has to write some code.**
 
 ## Check a connection first
 
@@ -8,7 +8,7 @@
 python -m faultline.connect --platform mini_fedex
 ```
 
-It asks the platform and the sandbox real questions, and prints *ready*, *missing* or *not possible* for each part, and then the best verdict that is possible. It only reads. The page <http://127.0.0.1:8000/connect> shows the same result.
+It asks the platform and the sandbox real questions, and prints *ready*, *missing* or *not possible* for each part, and then the best verdict that is possible. It only reads. The page <http://127.0.0.1:8000/connect> shows the same result, and a list of every connector with how it was tested. "Not connected" is no problem: an investigation works without the others.
 
 | Part | If it is missing |
 | --- | --- |
@@ -34,6 +34,46 @@ curl -X POST http://127.0.0.1:8000/api/v1/signals -H "Authorization: Bearer $MON
 
 `MONITOR_TOKEN` comes from `.env`. FAULTLINE measures the number itself, so it trusts nothing else in the signal.
 
+# The company's other systems
+
+The connector of the main platform reads the number and its steps. Other systems only answer "what changed here?" and, where possible, how to undo it in the sandbox. Each answer is saved as its own evidence, with its own source, request and time. If one system is down, the investigation goes on without it, and the report names it.
+
+| System | Address in `.env` | How it stays read-only |
+| --- | --- | --- |
+| MongoDB, the scanner platform | `CONNECT_SCANNERS=mongodb://USER:PASSWORD@HOST:PORT/DATABASE` | Asks for the rights of the login, tries a harmless write, and refuses if one is allowed |
+| MySQL, the booking system | `CONNECT_BOOKINGS=mysql://USER:PASSWORD@HOST:PORT/DATABASE` | The same |
+| Git or GitHub | `CONNECT_CODE=` a folder, or `https://github.com/OWNER/REPOSITORY` | Only commands and requests that read. No key |
+| S3-compatible storage | `CONNECT_STORAGE=s3://KEY:SECRET@HOST:PORT/BUCKET` | Tries a harmless write, and refuses if it is allowed |
+
+`connectors.env` holds these for the local demo, and the example incidents are put in the storage at the start. In Docker, `docker compose --env-file connectors.env up --build` starts the servers too. They need about 1.4 GB of memory at most, and every port is open to this computer only.
+
+**What each one can and cannot do**
+
+- **MongoDB.** Undoes the setting that decides when scanners send their events. For other settings it says that they cannot be replayed. It reads at most 200,000 events.
+- **MySQL.** Undoes a changed service code. Other changes end as SUPPORTED at best.
+- **Git and GitHub.** Finds the commit whose file is exactly the SQL that ran, with author, time, message and diff. If no commit fits, it says so. GitHub without a key allows about 60 questions an hour.
+- **Storage.** Lists incident folders on the page "Open files", and takes missing input tables from the archive.
+
+## The same pipeline in dbt and DuckDB
+
+These two are main platforms, so they are chosen with `--platform`.
+
+```
+python manage_dbt.py setup                          (needs Docker: dbt runs in its own small image)
+python manage_dbt.py break station_merge
+python -m faultline.investigate --platform mini_fedex_dbt
+
+pip install -r requirements-connectors.txt
+python manage.py break station_merge
+python manage_duckdb.py
+python -m faultline.investigate --platform mini_fedex_duckdb
+```
+
+- **dbt.** Versions, lineage, runs and errors come only from `manifest.json` and `run_results.json`. The company must keep both files of every run. The replay runs the compiled SQL in PostgreSQL, not dbt itself.
+- **DuckDB.** The file is opened read-only, and the replay runs in a second, temporary file. The engine does not know which database is used. DuckDB rounds a half to another side than PostgreSQL, so one of our days shows 96.0 and not 96.1.
+
+Not built: BigQuery and Airflow. A first BigQuery connector is on the branch `bigquery-wip`. No investigation has finished on it, so it is not listed as working.
+
 # How the second company went
 
 We tested this with **Demo Courier**, a second invented company. It was built apart from FAULTLINE, with other table names, other words, SQL builds named by a hash instead of a number, and another main number: the share of parcels delivered on the first visit. It is only here to prove that the engine is not tied to one company; the demo does not use it.
@@ -44,8 +84,8 @@ We tested this with **Demo Courier**, a second invented company. It was built ap
 | --- | --- |
 | Lines of the engine (`faultline/engine/`) changed for it | **0** |
 | Lines of Demo Courier changed for it | **0** |
-| Its connector, `faultline/connectors/demo_courier.py` | 266 lines, with comments and empty lines |
-| Code it shares with the Mini FedEx connector, `postgres.py` | 197 lines. Most of it was moved out of the Mini FedEx connector, which became shorter |
+| Its connector, `faultline/connectors/demo_courier.py` | 281 lines, with comments and empty lines |
+| Code it shares with the Mini FedEx connector, `postgres.py` | 229 lines. Most of it was moved out of the Mini FedEx connector, which became shorter |
 | Other files changed | The command, API and watcher now take the platform as a setting. The report and the page name it |
 | Faults with the right answer | See [RESULTS.md](RESULTS.md) |
 

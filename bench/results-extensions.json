@@ -1,0 +1,589 @@
+[
+ {
+  "platform": "mini_fedex",
+  "fault": "forgotten_cleanup",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "CHG-237",
+    "CHG-682"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "CHG-682"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 15.7,
+   "incident_id": "INC-0042",
+   "grade": "wrong"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 2,
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "tokens_in": 2791,
+   "tokens_out": 545,
+   "seconds": 1.3,
+   "waited": 0.0,
+   "leads": [
+    [
+     "Changed the MEM timezone setting from US/Central to America/Chicago",
+     "confirmed",
+     "SUS-08"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "On 2027-01-12, the on_time_pct was 87.7, compared to the normal 96.8, and no job failed.",
+     "The issue occurs at fct_on_time, where the on-time % is 87.7 versus the normal 96.8; with promised_time 10:30:00 the % is 33.3 versus normal 11.1, and with promised_time 12:00:00 the % is 66.7 versus normal 88.9.",
+     "186 of 444 records with station_code = S70 are bad.",
+     "SUS-05 is one of the changes to blame: \"Stations S07 and S08 merged; scans now use S70\".",
+     "The number breaks with SUS-05, and undoing it fixes the number.",
+     "Of 2000 records due on 2027-01-12, 173 were wrongly marked late, 73 were genuinely late in both runs, and 1754 were on time in both runs.",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "on_time_pct was 87.7 on 2027-01-12; normal is 96.8. Jobs: no job failed",
+     "It goes wrong at fct_on_time. on-time %: 87.7, normally 96.8; % with promised_time 10:30:00: 33.3, normally 11.1; % with promised_time 12:00:00: 66.7, normally 88.9",
+     "186 of 444 records with station_code = S70 are bad",
+     "SUS-05: Stations S07 and S08 merged; scans now use S70",
+     "The number breaks with this change, and undoing it fixes the number"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "CHG-682"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 13.2,
+   "incident_id": "INC-0043",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.6,
+   "calls": 1,
+   "tokens": 2308,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "real_delay",
+   "causes": [],
+   "reason": "The on‑time percentage fell sharply to 87.7 % on 2027‑01‑12, with 246 parcels recorded as late in the late_or_missing_by_group data, indicating a genuine delay rather than a data or configuration issue.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.7,
+   "calls": 1,
+   "tokens": 2401,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "real_delay",
+   "causes": [],
+   "reason": "The on‑time percentage fell sharply on 2027‑01‑12 due to a large number of late parcels (e.g., 242 late in priority standard, 246 in PRIORITY_OVERNIGHT), indicating a real delay rather than a data or configuration issue.",
+   "grade": "wrong"
+  }
+ },
+ {
+  "platform": "mini_fedex",
+  "fault": "gateway_down",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "CHG-237"
+   ],
+   "finding": null,
+   "verdict": "SUPPORTED"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "verdict": "SUPPORTED",
+   "seconds": 8.6,
+   "incident_id": "INC-0044",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 3,
+   "outcomes": [
+    "a quote was not an exact copy of text in the evidence it cited",
+    "ok",
+    "ok"
+   ],
+   "tokens_in": 4438,
+   "tokens_out": 932,
+   "seconds": 2.3,
+   "waited": 0.0,
+   "leads": [
+    [
+     "Changed the MEM timezone setting from US/Central to America/Chicago.",
+     "confirmed",
+     "SUS-08"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "The job fct_on_time failed on 2027-01-12 because promise_api was unavailable, causing on_time_pct to have no number; normal value is 96.8.",
+     "The log for fct_on_time shows ERROR: promise_api is unavailable: connection refused, which stopped the job.",
+     "During the failure, rows per 100 input records dropped to 0.0 from the normal 100.0.",
+     "The change SUS-07 moved promise_api to a new server, which pipeline_job calls.",
+     "The change occurred 3.3 hours before the problem started.",
+     "After the change, fct_on_time experienced an outage on promise_api for pipeline_job.",
+     "The verdict is SUPPORTED: at least two independent checks point to the same change and none points away from it, but re-running the pipeline did not prove it."
+    ],
+    "facts": [
+     "on_time_pct has no number on 2027-01-12; normal is 96.8. Jobs: the number is missing or out of date, because fct_on_time failed: ERROR: promise_api is unavailable: connection refused",
+     "The job fct_on_time stopped because promise_api was unavailable for pipeline_job. Its log says: ERROR: promise_api is unavailable: connection refused",
+     "It goes wrong at fct_on_time. rows per 100 input records: 0.0, normally 100.0",
+     "SUS-07: promise_api moved to a new server. pipeline_job calls it",
+     "Timing: The change came 3.3 hours before the problem started",
+     "Audit: fct_on_time had a outage on promise_api for pipeline_job afterwards"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "CHG-237"
+    ],
+    "verdict": "SUPPORTED",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "verdict": "SUPPORTED",
+   "seconds": 6.7,
+   "incident_id": "INC-0045",
+   "grade": "right"
+  },
+  "llm_alone": {
+   "seconds": 0.7,
+   "calls": 1,
+   "tokens": 1983,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-237",
+    "CHG-921"
+   ],
+   "reason": "The on_time_pct for 2027-01-12 is null because the fct_on_time job failed due to the promise_api being unavailable after it moved to a new server (CHG-237). The retry limit was increased (CHG-921), but the job still could not complete, causing the missing value.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.7,
+   "calls": 1,
+   "tokens": 2055,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "reason": "The fct_on_time job failed because promise_api was moved to a new server (CHG-237), causing no on_time_pct data for 2027-01-12.",
+   "grade": "right"
+  }
+ },
+ {
+  "platform": "mini_fedex",
+  "fault": "gateway_down_unlogged",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [],
+   "finding": null,
+   "verdict": "INSUFFICIENT_EVIDENCE"
+  },
+  "faultline": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 16.7,
+   "incident_id": "INC-0046",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "partly",
+   "reason": "Choosing a check: the answer did not fit the required format",
+   "calls": 11,
+   "outcomes": [
+    "ok",
+    "ok",
+    "the answer did not fit the required format",
+    "the provider's limit was reached",
+    "ok",
+    "the provider's limit was reached",
+    "the answer did not fit the required format",
+    "the provider's limit was reached",
+    "the answer did not fit the required format",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 5929,
+   "tokens_out": 1307,
+   "seconds": 6.6,
+   "waited": 52.0,
+   "leads": [
+    [
+     "Changed the MEM timezone setting from US/Central to America/Chicago. Same clock, just the new spelling. Didn't raise a change for it, sorry",
+     "confirmed",
+     "SUS-07"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "On 2027-01-12, the on_time_pct metric had no number; normal is 96.8.",
+     "The job fct_on_time stopped because promise_api was unavailable for pipeline_job, with log ERROR: promise_api is unavailable: connection refused.",
+     "At fct_on_time, rows per 100 input records dropped to 0.0, normally 100.0.",
+     "The verdict is INSUFFICIENT_EVIDENCE: there is not enough evidence to say what caused the problem."
+    ],
+    "facts": [
+     "on_time_pct has no number on 2027-01-12; normal is 96.8. Jobs: the number is missing or out of date, because fct_on_time failed: ERROR: promise_api is unavailable: connection refused",
+     "The job fct_on_time stopped because promise_api was unavailable for pipeline_job. Its log says: ERROR: promise_api is unavailable: connection refused",
+     "It goes wrong at fct_on_time. rows per 100 input records: 0.0, normally 100.0"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "cannot_tell",
+    "causes": [],
+    "verdict": "INSUFFICIENT_EVIDENCE",
+    "checks": [
+     [
+      "job_history",
+      "ai"
+     ],
+     [
+      "records_due",
+      "ai"
+     ],
+     [
+      "older_changes",
+      "fixed order"
+     ]
+    ]
+   },
+   "fixed order": {
+    "said": "cannot_tell",
+    "causes": [],
+    "verdict": "INSUFFICIENT_EVIDENCE",
+    "checks": [
+     [
+      "job_history",
+      "fixed order"
+     ],
+     [
+      "older_changes",
+      "fixed order"
+     ],
+     [
+      "records_due",
+      "fixed order"
+     ]
+    ]
+   }
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 10.5,
+   "incident_id": "INC-0048",
+   "grade": "right"
+  },
+  "llm_alone": {
+   "seconds": 0.5,
+   "calls": 1,
+   "tokens": 1884,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "bad_source_data",
+   "causes": [],
+   "reason": "The fct_on_time job failed and on_time_daily was skipped on 2027-01-12, so no on_time_pct data was produced, indicating a source data issue rather than a change or real delay.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.6,
+   "calls": 1,
+   "tokens": 1965,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "bad_source_data",
+   "causes": [],
+   "reason": "The on_time_pct for 2027-01-12 is null because the fct_on_time job failed due to a promise_api connection error, preventing the calculation of the metric. No listed change caused the issue.",
+   "grade": "wrong"
+  }
+ },
+ {
+  "platform": "mini_fedex",
+  "fault": "quota_cut",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "CHG-237"
+   ],
+   "finding": null,
+   "verdict": "SUPPORTED"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "verdict": "SUPPORTED",
+   "seconds": 8.9,
+   "incident_id": "INC-0057",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "unavailable",
+   "reason": "Writing the report: the provider's limit was reached, and waiting for it would take too long",
+   "calls": 2,
+   "outcomes": [
+    "the provider's limit was reached",
+    "the provider's limit was reached"
+   ],
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.3,
+   "waited": 0.0,
+   "leads": [],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "template",
+    "sentences": [
+     "on_time_pct has no number on 2027-01-12; normal is 96.8. Jobs: the number is missing or out of date, because fct_on_time failed: ERROR: quota exceeded for promise_api: 1000 calls a day are allowed and 2000 are needed.",
+     "The job fct_on_time stopped because the limit for promise_api was used up for pipeline_job. Its log says: ERROR: quota exceeded for promise_api: 1000 calls a day are allowed and 2000 are needed.",
+     "It goes wrong at fct_on_time. rows per 100 input records: 0.0, normally 100.0.",
+     "SUS-07 is one of the changes to blame: \"Daily limit of promise_api for pipeline_job lowered\".",
+     "Timing: The change came 3.3 hours before the problem started.",
+     "Audit: fct_on_time had a quota on promise_api for pipeline_job afterwards.",
+     "The verdict is SUPPORTED: at least two independent checks point to the same change and none points away from it, but re-running the pipeline did not prove it."
+    ],
+    "facts": [
+     "on_time_pct has no number on 2027-01-12; normal is 96.8. Jobs: the number is missing or out of date, because fct_on_time failed: ERROR: quota exceeded for promise_api: 1000 calls a day are allowed and 2000 are needed",
+     "The job fct_on_time stopped because the limit for promise_api was used up for pipeline_job. Its log says: ERROR: quota exceeded for promise_api: 1000 calls a day are allowed and 2000 are needed",
+     "It goes wrong at fct_on_time. rows per 100 input records: 0.0, normally 100.0",
+     "SUS-07: Daily limit of promise_api for pipeline_job lowered",
+     "Timing: The change came 3.3 hours before the problem started",
+     "Audit: fct_on_time had a quota on promise_api for pipeline_job afterwards"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "CHG-237"
+    ],
+    "verdict": "SUPPORTED",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "changes",
+   "causes": [
+    "CHG-237"
+   ],
+   "verdict": "SUPPORTED",
+   "seconds": 6.6,
+   "incident_id": "INC-0058",
+   "grade": "right"
+  },
+  "llm_alone": {
+   "seconds": 0.1,
+   "calls": 1,
+   "tokens": 0,
+   "outcomes": [
+    "the provider's limit was reached"
+   ],
+   "result": "no answer",
+   "why": "the provider's limit was reached, and waiting for it would take too long",
+   "grade": "no answer"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.1,
+   "calls": 1,
+   "tokens": 0,
+   "outcomes": [
+    "the provider's limit was reached"
+   ],
+   "result": "no answer",
+   "why": "the provider's limit was reached, and waiting for it would take too long",
+   "grade": "no answer"
+  }
+ },
+ {
+  "platform": "mini_fedex",
+  "fault": "quota_cut_unlogged",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [],
+   "finding": null,
+   "verdict": "INSUFFICIENT_EVIDENCE"
+  },
+  "faultline": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 9.6,
+   "incident_id": "INC-0059",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "unavailable",
+   "reason": "Writing the report: the provider's limit was reached, and waiting for it would take too long",
+   "calls": 3,
+   "outcomes": [
+    "the provider's limit was reached",
+    "the provider's limit was reached",
+    "the provider's limit was reached"
+   ],
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.2,
+   "waited": 0.0,
+   "leads": [],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "template",
+    "sentences": [
+     "on_time_pct has no number on 2027-01-12; normal is 96.8. Jobs: the number is missing or out of date, because fct_on_time failed: ERROR: quota exceeded for promise_api: 1000 calls a day are allowed and 2000 are needed.",
+     "The job fct_on_time stopped because the limit for promise_api was used up for pipeline_job. Its log says: ERROR: quota exceeded for promise_api: 1000 calls a day are allowed and 2000 are needed.",
+     "It goes wrong at fct_on_time. rows per 100 input records: 0.0, normally 100.0.",
+     "The verdict is INSUFFICIENT_EVIDENCE: there is not enough evidence to say what caused the problem."
+    ],
+    "facts": [
+     "on_time_pct has no number on 2027-01-12; normal is 96.8. Jobs: the number is missing or out of date, because fct_on_time failed: ERROR: quota exceeded for promise_api: 1000 calls a day are allowed and 2000 are needed",
+     "The job fct_on_time stopped because the limit for promise_api was used up for pipeline_job. Its log says: ERROR: quota exceeded for promise_api: 1000 calls a day are allowed and 2000 are needed",
+     "It goes wrong at fct_on_time. rows per 100 input records: 0.0, normally 100.0"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "cannot_tell",
+    "causes": [],
+    "verdict": "INSUFFICIENT_EVIDENCE",
+    "checks": [
+     [
+      "job_history",
+      "fixed order"
+     ],
+     [
+      "older_changes",
+      "fixed order"
+     ],
+     [
+      "records_due",
+      "fixed order"
+     ]
+    ]
+   },
+   "fixed order": {
+    "said": "cannot_tell",
+    "causes": [],
+    "verdict": "INSUFFICIENT_EVIDENCE",
+    "checks": [
+     [
+      "job_history",
+      "fixed order"
+     ],
+     [
+      "older_changes",
+      "fixed order"
+     ],
+     [
+      "records_due",
+      "fixed order"
+     ]
+    ]
+   }
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 9.2,
+   "incident_id": "INC-0061",
+   "grade": "right"
+  },
+  "llm_alone": {
+   "seconds": 0.2,
+   "calls": 1,
+   "tokens": 0,
+   "outcomes": [
+    "the provider's limit was reached"
+   ],
+   "result": "no answer",
+   "why": "the provider's limit was reached, and waiting for it would take too long",
+   "grade": "no answer"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.2,
+   "calls": 1,
+   "tokens": 0,
+   "outcomes": [
+    "the provider's limit was reached"
+   ],
+   "result": "no answer",
+   "why": "the provider's limit was reached, and waiting for it would take too long",
+   "grade": "no answer"
+  }
+ }
+]

@@ -41,7 +41,7 @@ FAULTLINE's own page shows the same kind of totals for the saved runs, at `/api/
 
 | Tool | Used for |
 | --- | --- |
-| Claude Code, with Claude models | Writing and testing much of the code, the documents and the video script, under our direction. We did not record its tokens |
+| Claude Code, with Claude models | Writing and testing much of the code, the connectors, the documents and the video script, under our direction. We did not record its tokens |
 | Piper 1.9.2, voice `en_US-ljspeech-medium` | The spoken text in the demo video. It ran on our computer |
 | Playwright and ffmpeg | Recording and joining the video |
 
@@ -51,6 +51,6 @@ FAULTLINE's own page shows the same kind of totals for the saved runs, at `/api/
 | --- | --- |
 | Groq | Only if a key is set. It receives masked text about synthetic data |
 | Docker Hub, PyPI, npm | Only while installing |
-| GitHub | Holds the code |
+| GitHub | Holds the code. FAULTLINE asks it for commits only if `CONNECT_CODE` names a public repository, without a key |
 
 FAULTLINE sends nothing anywhere else. The page loads no outside fonts, scripts or pictures.

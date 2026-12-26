@@ -1,6 +1,8 @@
 """Write the tables in docs/RESULTS.md and USAGE.md from the saved results, so that no number is typed by hand.
 
     python -m bench.report results-mini_fedex-seed-1.json results-demo_courier-seed-1.json
+
+The incidents that were added later have their own table, from results-extensions.json.
 """
 import json
 import re
@@ -117,6 +119,8 @@ def main() -> None:
     ours, second = [[r for r in rows if r["platform"] == name] for name in ("mini_fedex", "demo_courier")]
     fill(PAGE, {"summary": summary(ours), "table": table(ours), "misses": misses(ours),
                 "courier summary": summary(second), "courier table": table(second), "courier misses": misses(second), "rounds": rounds(rows), "windows": windows(rows), "live": live(rows)})
+    added = json.loads((HERE / "results-extensions.json").read_text(encoding="utf-8"))
+    fill(PAGE, {"new incidents": table(added)})
     fill(HERE.parent / "USAGE.md", {"usage": usage(rows)})
 
 

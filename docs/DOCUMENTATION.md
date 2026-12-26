@@ -386,7 +386,7 @@ Most functions that read the platform return a `Fact`: the source, the exact req
 
 `metric_history` gives an empty value for a day that is due but has no number. `job_runs` keeps only the error from each job log, not the whole log. `lineage` can include old versions of the SQL, because an old version may need a table that the new one no longer uses. If a query cannot run, for example because a column was renamed, the answer is an empty "not available" fact and the investigation continues. `copy_table` refuses to copy a table when it cannot tell which column holds the record IDs.
 
-There are two connectors to databases, `mini_fedex` and `demo_courier`, one for files (section 6.5), and `starter.py` to copy. `postgres.py` holds what connectors to PostgreSQL platforms share. [INTEGRATION.md](INTEGRATION.md) explains how to add a platform.
+The main connectors are `mini_fedex`, `mini_fedex_dbt`, `mini_fedex_duckdb` and `demo_courier`. There is one for files (section 6.5), and `starter.py` to copy. `postgres.py` holds what connectors to PostgreSQL platforms share. Section 6.6 has the company's other systems. [INTEGRATION.md](INTEGRATION.md) explains how to add a platform.
 
 `python -m faultline.connect --platform mini_fedex` asks the platform and the sandbox real questions. It prints what is ready, missing or not possible, and the best verdict that is possible. It only reads.
 
@@ -402,6 +402,17 @@ Sometimes there is no system to connect to, only a folder or a ZIP with exports 
 Replay needs the SQL of the steps, copies of the input tables, and `records` in `incident.json`, which says where the result of each record is. Without them there is no replay, so the verdict is never `PROVEN`. The report then lists what the files leave open and which file would settle it. Every fact names the file and the lines that it was read from.
 
 The page `/files` does the same: choose a ZIP or an example, check the suggestion, and start. A ZIP that is sent to the API stays in memory and is not saved. Such an incident cannot be sent back with a note, and gets no drafted fixes. `python -m mini_fedex.export_files my_incident.zip` lets the demo company hand over its own incident in this form.
+
+### 6.6 The company's other systems
+
+One investigation can read several systems. `faultline/connectors/others.py` opens each one that has an address: MongoDB (`scanners.py`), MySQL (`bookings.py`) and Git or GitHub (`code_history.py`). It adds their changes to the same list of suspects, and the same replay and rules decide.
+
+- Each system gives its own `Fact`, so each piece of evidence names its own source, request and time.
+- A change of another system says which source tables it fills. To undo it, the connector gives the rows that the repair joins, with record IDs replaced in the same way as in the main copy.
+- A system without an address is not connected, and nothing is different. A system that does not answer is named in the report, and the others go on.
+- A commit is never evidence that code ran. It is linked only if its file is exactly the SQL that the pipeline used.
+
+`dbt.py` reads the versions, lineage and runs from dbt's own files. `duck.py` reads a DuckDB file and replays in a second one; the sandbox comes from the connector, so the engine does not know the database. `storage.py` gives the files of an S3-compatible bucket to the connector for files. [INTEGRATION.md](INTEGRATION.md#the-companys-other-systems) says what each one can and cannot do.
 
 ---
 
@@ -437,9 +448,13 @@ FaultLine/
 ├── Dockerfile, docker-compose.yml   # one command starts everything
 ├── manage.py                   # set up, break, check and patch Mini FedEx
 ├── manage_demo_courier.py      # the same for the second company
+├── manage_dbt.py, manage_duckdb.py     # the same pipeline as a dbt project, and in a DuckDB file
+├── connectors.env              # starts the company's other systems too
+├── dbt_project/                # the four steps as a real dbt project
 ├── mini_fedex/                 # the platform: no FAULTLINE code here
 │   ├── generate.py, pipeline.py, publish.py, notes.py, settings.py
 │   ├── services.py             # two services that jobs call before they start
+│   ├── devices.py, bookings.py, code_repo.py, storage.py       # the other systems: MongoDB, MySQL, Git and file storage
 │   ├── export_files.py         # hands over an incident as files
 │   ├── apply_patch.py          # what a person does with an approved patch
 │   ├── healthy.py              # the healthy start of the day, and the quick way back to it
@@ -447,7 +462,7 @@ FaultLine/
 │   └── db/
 ├── mini_fedex_site/            # the company's website, shown as Demo Parcel Network. Not part of FAULTLINE
 ├── injector/                   # not in FAULTLINE's container
-│   ├── faults.py, demo_courier_faults.py
+│   ├── faults.py, connected_faults.py, demo_courier_faults.py
 │   └── answers/                # true causes, used only for scoring. Not in Git
 ├── demo_courier/               # a second invented company, on its own database
 ├── faultline/
@@ -582,6 +597,9 @@ The "clean-up" that helps cause the incident removes the `station_alias` join an
 | `gateway_down_unlogged` | The same, but nobody logged the move | INSUFFICIENT_EVIDENCE |
 | `quota_cut` | The account may make fewer calls a day than it needs, so a job fails | SUPPORTED |
 | `quota_cut_unlogged` | The same, but nobody logged it | INSUFFICIENT_EVIDENCE |
+| `scanners_and_sql` | A scanner setting in MongoDB and new SQL, harmful only together. Needs MongoDB | PROVEN |
+| `scanners_only`, `server_time_only` | Either half alone: harmless | None |
+| `new_service_code` | A new service code in MySQL. Needs MySQL | PROVEN |
 
 Bad source data has no change ID, so it is named after the data itself, such as `batch 20270112-S05`.
 
@@ -1243,11 +1261,15 @@ Asks the platform and the sandbox now. Nothing is saved, and no login or address
     { "name": "Read-only login", "state": "ready", "text": "It can read. A write was tried and refused, and it has no right to write to any table" }
   ],
   "best": ["PROVEN for changes of SQL and settings", "SUPPORTED at best for permissions and servers"],
-  "can_start": true
+  "can_start": true,
+  "systems": [
+    { "name": "Booking system", "kind": "MySQL", "state": "not connected", "text": "To use it: put CONNECT_BOOKINGS in .env",
+      "tested": "A real MySQL 8.4 server in Docker", "best": "PROVEN for the service code of a station" }
+  ]
 }
 ```
 
-`state` is `ready`, `missing` or `not possible`.
+The `state` of an item is `ready`, `missing` or `not possible`. `systems` lists every connector as `connected`, `not connected` or `cannot be read`.
 
 ### 14.10 `GET /usage`
 
@@ -1490,6 +1512,7 @@ All errors use one shape. The message never repeats what was sent.
 | `/incidents/:id` | One investigation, live or finished |
 | `/incidents/:id/approval` | Draft, review and decide on a fix, and see the recovery |
 | `/connect` | What FAULTLINE can read now, and how to connect another system |
+| `/files` | Open an incident that was given as files |
 | `/saved`, `/saved/incidents/:id` | Saved runs, clearly labelled. They need no API |
 
 The page follows the API's event stream. If the line drops, it shows "Connection lost", connects again and continues after the last step it has. There is no button to start an investigation, because that needs a token, and the token must never be in the page.
@@ -1531,7 +1554,7 @@ A table with one row for each incident: the number and what is normal, the sever
 
 ### 15.5 Connect page: `/connect`
 
-Three steps to connect a system, the result of the connection check now, and the best verdict that is possible. No login is typed here.
+Three steps to connect a system, the result of the connection check now, and the best verdict that is possible. Below is every connector, with its state now, how we tested it and its best verdict. No login is typed here.
 
 ### 15.6 Design rules for all pages
 
@@ -1617,11 +1640,13 @@ The page and the API are on `http://127.0.0.1:8000`: `/live`, `/api/v1` and `/do
 | `sandbox-db` | Replay runs. Its data lives in memory, and its network has no route to the platform. Each investigation removes its own copy. If FAULTLINE is killed halfway, that copy stays until `docker compose restart sandbox-db`. Port 5435 |
 | `faultline` | API, watcher and page, with the read-only login. Port 8000. Reports are kept in the volume `runs` |
 
+With `--env-file connectors.env` three more start, each with a small memory limit: `scanner-db` (MongoDB, port 27018), `booking-db` (MySQL, port 3307) and `file-storage` (SeaweedFS, port 8333).
+
 Every port is bound to `127.0.0.1`. No container can use the Docker socket.
 
 ### 17.4 Environment variables
 
-All are optional. FAULTLINE's commands read `LLM_*` and `MONITOR_TOKEN` from a file `.env` in the project folder.
+All are optional. FAULTLINE's commands read `LLM_*`, `MONITOR_TOKEN` and the addresses of the other systems from a file `.env` in the project folder. Set the others in the terminal.
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
@@ -1633,7 +1658,9 @@ All are optional. FAULTLINE's commands read `LLM_*` and `MONITOR_TOKEN` from a f
 | `LLM_ENABLED` | `false` turns the LLM off although there is a key | On if there is a key |
 | `LLM_EFFORT` | How long the model thinks | `low` for Groq, `medium` for Claude |
 | `LLM_TIMEOUT_SECONDS` | For one call, from 1 to 120 | `30` |
-| `PLATFORM` | The platform the API watches: `mini_fedex` or `demo_courier` | `mini_fedex` |
+| `CONNECT_SCANNERS`, `CONNECT_BOOKINGS`, `CONNECT_CODE`, `CONNECT_STORAGE` | Read-only addresses of the other systems (section 6.6) | None: not connected |
+| `CONNECT_DBT`, `CONNECT_DUCKDB` | Where dbt's files and the DuckDB file are. Set these in the terminal | Folders in `runs/` |
+| `PLATFORM` | The platform the API watches: `mini_fedex`, `mini_fedex_dbt`, `mini_fedex_duckdb` or `demo_courier` | `mini_fedex` |
 | `COURIER_DB_URL` | Read-only login of Demo Courier | The local database |
 | `MONITOR_TOKEN` | Token for `POST /signals`. Without it, alerts are refused and the watcher still works | None. `docker-compose.yml` sets `local-demo-only`, for the demo on this computer only |
 
@@ -1647,6 +1674,8 @@ The company's own programs use `PIPELINE_DB_URL` and, for the website, `FAULTLIN
 | `python manage.py setup` | Create healthy data |
 | `python manage.py break <fault> --seed <n>` | Inject a chosen fault |
 | `python manage.py status` | Show the dashboard number |
+| `python manage_dbt.py break <fault>`, `python manage_duckdb.py` | Run the pipeline with dbt, or copy the platform to a DuckDB file (see INTEGRATION.md) |
+| `python -m mini_fedex.storage` | Fill the company's file storage with the example incidents |
 | `python manage.py missing_run` | Let the next evening pass without a pipeline run |
 | `python manage.py apply INC-0007.patch` | Apply an approved patch as the company, and run the pipeline |
 | `python -m mini_fedex_site` | Start the company's website |
@@ -1702,6 +1731,7 @@ The tests also check:
 - A harmful draft of the AI is rejected, and goes back once with the reason
 - A wrong setting is corrected from the draft to the recovery
 - A missing pipeline run is reported, and the demo's fixed date gives no false alarm
+- MongoDB, MySQL, Git, dbt, DuckDB and storage are read on real servers and files, a login that can write is refused, and one that is down does not stop the others
 
 `npm --prefix web test` checks the page with saved reports.
 
@@ -1740,7 +1770,7 @@ We wrote the faults ourselves, so they do not show how FAULTLINE does on inciden
 - **A sandbox that differs from live** can mislead, so the agent must reproduce the problem first.
 - **Next steps for outages, limits and permissions** cannot be tested and are marked "Not tested".
 - **Slow changes** over many weeks can look normal to the detector.
-- **Only PostgreSQL platforms** whose steps are SQL can be replayed.
+- **Only steps in SQL** that PostgreSQL or DuckDB can run can be replayed.
 
 ---
 
@@ -1784,10 +1814,11 @@ We wrote the faults ourselves, so they do not show how FAULTLINE does on inciden
 - Replay of permission, server and service changes.
 - Replay of SQL that uses the current time.
 - An incident for a missing pipeline run. It is only a warning.
-- Connectors for platforms that are not PostgreSQL, such as BigQuery, and streaming with Kafka or Dataflow.
+- Connectors for BigQuery and Airflow, and streaming with Kafka or Dataflow. A first BigQuery connector is on the branch `bigquery-wip`. No investigation has finished on it.
+- A replay by dbt itself. The compiled SQL is replayed in PostgreSQL.
 - A live deployment on Google Cloud.
 - More than one investigation at a time.
-- A page or an endpoint for incidents given as files, and fixes for them.
+- Fixes for incidents given as files.
 - Masking of people's names and addresses in free text.
 
 ---
