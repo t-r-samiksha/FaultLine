@@ -168,6 +168,15 @@ services:
     volumes:
       - ./mini_fedex/db/storage.json:/etc/storage.json:ro
 
+  # Stands in for Google BigQuery. It has no logins. python manage_bigquery.py test
+  bigquery-emulator:
+    image: ghcr.io/goccy/bigquery-emulator:0.8.1
+    profiles: [connectors]
+    command: --project=demo-parcel-network --dataset=company
+    mem_limit: 1g
+    ports:
+      - "127.0.0.1:9050:9050"
+
 networks:
   sandbox:
 

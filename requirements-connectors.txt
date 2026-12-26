@@ -4,3 +4,4 @@ PyMySQL==1.1.2         # MySQL
 cryptography==51.0.1           # the login of MySQL 8 needs it
 duckdb==2.0.1                 # DuckDB
 boto3==1.45.8                  # S3-compatible storage
+google-cloud-bigquery==3.47.2  # BigQuery
