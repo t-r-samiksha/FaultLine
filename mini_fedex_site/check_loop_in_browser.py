@@ -69,7 +69,9 @@ with sync_playwright() as p:
     page.get_by_role("link", name="Draft and review a fix").click()
     incident = re.search(r"INC-\d+", page.url)[0]
     page.get_by_role("button", name="Draft and test fixes").click()
-    page.get_by_role("button", name=re.compile("Approve this patch")).click(timeout=240_000)
+    page.get_by_label("Your name").fill("Browser Check", timeout=240_000)      # the button stays off without a name
+    page.get_by_role("button", name="Approve this patch").click()
+    page.get_by_text("approve by Browser Check").wait_for()
     with page.expect_download() as download:
         page.get_by_role("link", name="Download the approved patch").click()
     patch = OUT / f"{incident}.patch"
