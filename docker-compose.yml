@@ -129,13 +129,15 @@ services:
     profiles: [connectors]
     command: --wiredTigerCacheSizeGB 0.25
     mem_limit: 512m
+    restart: on-failure:5       # at the first start, the image's own set-up server can still hold the port
     environment: {MONGO_INITDB_ROOT_USERNAME: admin, MONGO_INITDB_ROOT_PASSWORD: admin}
     ports:
       - "127.0.0.1:27018:27017"
     volumes:
       - ./mini_fedex/db/scanners.js:/docker-entrypoint-initdb.d/scanners.js:ro
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "mongodb://faultline_reader:reader@127.0.0.1:27017/scanners", "--eval", "db.runCommand({ping: 1})"]
+      # By name and not 127.0.0.1: that set-up server listens only there, and must not count.
+      test: ["CMD", "mongosh", "--quiet", "mongodb://faultline_reader:reader@scanner-db:27017/scanners", "--eval", "db.runCommand({ping: 1})"]
       interval: 5s
       timeout: 10s
       retries: 20
