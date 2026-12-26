@@ -3,7 +3,7 @@ import urllib.error
 
 import pytest
 
-from faultline.connectors.mini_fedex import MiniFedexConnector
+from demo_connectors.mini_fedex import MiniFedexConnector
 from faultline.fixes import DEFAULT, CannotFix, Packages, as_markdown, check_recovery, make_patch, propose, sha
 from mini_fedex import apply_patch, pipeline, settings
 from test_api import Api, platform_contents

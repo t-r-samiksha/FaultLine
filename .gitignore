@@ -15,3 +15,5 @@ runs/earlier/
 runs/files/
 runs/dbt/
 runs/duckdb/
+build/
+*.egg-info/

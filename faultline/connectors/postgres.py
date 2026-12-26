@@ -5,18 +5,24 @@ import secrets
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from typing import Iterator
 
 import psycopg
 from psycopg import sql
 
+from ..names import Places, after_from
 from .base import Fact, LastRun, PlatformBusy, PlatformError, PlatformUnavailable
 
 # Shorter than the second after which the database looks for deadlocks, so we always give way first.
 LOCK_WAIT = "-c lock_timeout=500"
 
 READABLE_TABLES = """
-SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-WHERE n.nspname = %s AND c.relkind = 'r' AND has_table_privilege(c.oid, 'SELECT') ORDER BY 1"""
+SELECT n.nspname, c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = ANY(%s) AND c.relkind IN ('r', 'p') AND has_schema_privilege(n.oid, 'USAGE') AND has_table_privilege(c.oid, 'SELECT') ORDER BY 1, 2"""
+
+NOT_OPEN = """
+SELECT name FROM unnest(%s::text[]) AS name WHERE NOT EXISTS (
+  SELECT 1 FROM pg_namespace n WHERE n.nspname = name AND has_schema_privilege(n.oid, 'USAGE')) ORDER BY 1"""
 
 # Tables that this login could change, in any schema of the platform's database.
 WRITABLE_TABLES = """
@@ -55,8 +61,8 @@ def without_comments(text: str) -> str:
 
 
 def tables_read(text: str) -> list[str]:
-    """The names after FROM and JOIN in a query."""
-    return re.findall(r'\b(?:FROM|JOIN)\s+(?:"?\w+"?\.)?"?(\w+)', without_comments(text), re.IGNORECASE)
+    """The names after FROM and JOIN in a query, without their schema."""
+    return [words[-1].strip('"') for words in after_from(text)]
 
 
 def in_utc(when) -> str:
@@ -85,34 +91,62 @@ class PostgresConnector:
     """A connector sets these, and adds the questions in base.py."""
     name: str
     title: str
-    schema: str
-    default_url: str
-    raw_table: str              # a source table that this login must not be able to change
+    schema: str | list[str]     # one schema, or several in the order of the pipeline's search_path
+    default_url: str            # the address with the read-only login. Take it from the environment, never write it in the file
+    raw_table: str              # a source table that this login must not be able to change. With its schema if two schemas have it
     newest_run_sql: str         # one row for each step of the newest run, with its state in the column `status`
     ended: set[str]             # the states of a step that is over
     run_every: timedelta | None = None      # for example timedelta(days=1). Then a run that does not come is reported
     run_grace = timedelta(hours=1)
-    time_now_sql: str | None = None         # only for a demo whose date stands still. Otherwise this computer's clock is used
+    time_now_sql: str | None = None         # only for test data whose date stands still. Otherwise this computer's clock is used
+    role, kind, tested = "Main database", "PostgreSQL", "A real PostgreSQL 16 server in Docker"      # these and the next are for the Connect page
+    can_prove = "PROVEN for the changes that the connector can undo"
 
     def __init__(self, url: str | None = None, hold: bool = False):
         """hold makes a reset wait until we have finished reading. A snapshot alone does not stop one."""
         self.conn = self._connect(url or self.default_url, LOCK_WAIT if hold else "")
         try:
             self._refuse_if_writable()
-            tables = [name for name, in self.conn.execute(READABLE_TABLES, (self.schema,))] if hold else []
+            tables = self.conn.execute(READABLE_TABLES, (self.schemas(),)).fetchall() if hold else []
             self.conn.rollback()
             # One read-only snapshot, so every fact comes from the same moment.
             self.conn.read_only = True
             self.conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
             if tables:      # before the snapshot, or a reset could slip in between
                 self.conn.execute(sql.SQL("LOCK TABLE {} IN ACCESS SHARE MODE").format(
-                    sql.SQL(", ").join(map(sql.Identifier, tables))))
+                    sql.SQL(", ").join(sql.Identifier(*table) for table in tables)))
             self.conn.execute("SELECT 1")       # opens the snapshot, so later savepoints stay inside it
             self._opened()
         except BaseException:
             self.conn.close()
             raise
         self._salt = secrets.token_hex(16)      # makes the replacement IDs impossible to guess
+
+    @classmethod
+    def schemas(cls) -> list[str]:
+        return [cls.schema] if isinstance(cls.schema, str) else list(cls.schema)
+
+    @classmethod
+    def schema_words(cls) -> str:
+        return f"the schema{'s' if len(cls.schemas()) > 1 else ''} {', '.join(cls.schemas())}"
+
+    @classmethod
+    def search_path(cls) -> str:
+        return ",".join(name if re.fullmatch(r"[a-z_][a-z0-9_]*", name) else '"' + name.replace('"', '""') + '"' for name in cls.schemas())
+
+    def table_places(self) -> Places:
+        """Every table that this login can see in the company's schemas."""
+        return Places(tuple(self.schemas()), frozenset(tuple(row) for row in self.conn.execute(
+            "SELECT table_schema, table_name FROM information_schema.tables WHERE table_schema = ANY(%s)", (self.schemas(),)).fetchall()))
+
+    def _place(self, table: str) -> tuple[str, str]:
+        """The schema and the plain name of a table."""
+        first = self.schemas()[0]
+        return (first, table) if len(self.schemas()) == 1 else self.table_places().find(table) or (first, table)
+
+    def _table(self, table: str) -> sql.Identifier:
+        """For copy_table: the table with its schema, safely quoted."""
+        return sql.Identifier(*self._place(table))
 
     def _opened(self) -> None:
         """For a connector that must look at the platform before its first question."""
@@ -166,22 +200,30 @@ class PostgresConnector:
 
     @classmethod
     def _connect(cls, url: str, options: str = "", tries: int = 3):
+        if not url:
+            raise PlatformError("There is no address for the platform. Put PLATFORM_DB_URL with the read-only login in the file .env")
+        path = cls.search_path().replace("\\", "\\\\").replace(" ", "\\ ")
         for attempt in range(tries):
             try:
                 return psycopg.connect(url, connect_timeout=5,
-                                       options=f"-c search_path={cls.schema} -c statement_timeout=30000 {options}")
+                                       options=f"-c search_path={path} -c statement_timeout=30000 {options}")
             except psycopg.OperationalError as error:
                 last = error
         raise PlatformUnavailable(f"Cannot reach the platform after {tries} tries: {last}")
 
     def _refuse_if_writable(self) -> None:
-        """Try a write that would change no rows. It must be refused."""
+        """Try a write that would change no rows. It must be refused, and this login must have no right to write in any of the schemas."""
+        if len(self.schemas()) > 1 and (closed := [name for name, in self.conn.execute(NOT_OPEN, (self.schemas(),))]):
+            raise PlatformUnavailable(f"There is no schema {' and no schema '.join(closed)}, or this login has no right to use it.")
         try:
-            self.conn.execute(sql.SQL("DELETE FROM {} WHERE false").format(sql.Identifier(self.raw_table)))
+            self.conn.execute(sql.SQL("DELETE FROM {} WHERE false").format(sql.Identifier(*self.raw_table.split("."))))
         except psycopg.errors.InsufficientPrivilege:
+            self.conn.rollback()
+            if writable := [name for name in self.writable_tables() if name.split(".")[0] in self.schemas()]:
+                raise PlatformError(f"This login can write to {', '.join(writable[:5])}. FAULTLINE needs a read-only login.") from None
             return
         except (psycopg.errors.UndefinedTable, psycopg.errors.InvalidSchemaName):
-            raise PlatformUnavailable("The platform has no data yet.") from None
+            raise PlatformUnavailable(f"There is no table {self.raw_table} in {self.schema_words()}, or the platform has no data yet.") from None
         finally:
             self.conn.rollback()
         raise PlatformError("This login can write to the platform. FAULTLINE needs a read-only login.")
@@ -214,16 +256,20 @@ class PostgresConnector:
         return self.conn.execute(
             "SELECT attname, format_type(atttypid, atttypmod) FROM pg_attribute "
             "WHERE attrelid = to_regclass(%s) AND attnum > 0 AND NOT attisdropped ORDER BY attnum",
-            (table,)).fetchall()
+            (self._table(table).as_string(),)).fetchall()
 
     def _lineage(self, query: str) -> Fact:
         """The inputs of each step, read from its SQL. The query gives (step, SQL). Only the pairs are kept."""
         steps = self.conn.execute(query).fetchall()
-        tables = {row[0] for row in self.conn.execute(
-            "SELECT table_name FROM information_schema.tables WHERE table_schema = %s", (self.schema,))}
-        pairs = {(name, step) for step, text in steps for name in tables_read(text) if name in tables and name != step}
+        places = self.table_places().with_steps(sorted({step for step, _ in steps}), [text for _, text in steps])
+        pairs = {(places.called(place), step) for step, text in steps for place in places.read_by(text) if place != places.find(step)}
         return Fact(f"{self.title} deployed SQL", query + "\n-- then: table names after FROM and JOIN",
                     [list(pair) for pair in sorted(pairs)])
+
+    def _copy_rows(self, query) -> Iterator[bytes]:
+        """For copy_table: the rows of a query as the sandbox wants them. Let the query replace the record IDs."""
+        with self.conn.cursor().copy(sql.SQL("COPY ({}) TO STDOUT").format(query)) as copy:
+            yield from (bytes(block) for block in copy)
 
     def uses_current_time(self, code: str) -> bool:
         return bool(CURRENT_TIME.search(without_comments(code)))

@@ -12,7 +12,7 @@ import psycopg
 import pytest
 import uvicorn
 
-from faultline.connectors.mini_fedex import READER_URL
+from demo_connectors.mini_fedex import READER_URL
 from injector import faults
 from mini_fedex import healthy, pipeline, publish, settings
 from mini_fedex_site import data, work as work_module

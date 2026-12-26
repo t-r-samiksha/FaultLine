@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:package": "tsc --noEmit && vite build --mode package && node page-hash.mjs",
     "test": "node run-tests.mjs"
   },
   "dependencies": {

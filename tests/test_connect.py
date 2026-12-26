@@ -6,8 +6,7 @@ import pytest
 
 from faultline import connect
 from faultline.connect import best_verdicts, check_connection
-from faultline.connectors import CONNECTORS
-from faultline.connectors.mini_fedex import READER_URL, MiniFedexConnector
+from demo_connectors.mini_fedex import READER_URL, MiniFedexConnector
 from faultline.sandbox import SANDBOX_URL
 from mini_fedex import healthy, pipeline, settings
 from test_api import Api
@@ -30,10 +29,11 @@ def text(found, name: str) -> str:
 
 def test_a_good_connection():
     found = check_connection(MiniFedexConnector)
-    assert set(states(found).values()) == {"ready"} and len(found.items) == 10 and found.can_start
+    assert set(states(found).values()) == {"ready"} and len(found.items) == 11 and found.can_start
     assert found.best == ["PROVEN for changes of SQL and settings", "SUPPORTED at best for permissions and servers"]
     assert "2027-01-12, now 96.4" in text(found, "The number")
     assert "fct_on_time > on_time_daily" in text(found, "Steps and what they read")
+    assert "the same as on the platform" in text(found, "Test run in the sandbox")
 
 
 def test_a_login_that_can_write_stops_everything():
@@ -53,7 +53,7 @@ def test_a_right_to_write_to_one_other_table_is_found_too():
 
 
 @pytest.mark.parametrize("gone, best", [
-    (["settings_history"], ["PROVEN for changes of SQL", "SUPPORTED at best for permissions and servers"]),
+    (["settings_history"], ["SUPPORTED at best for any change"]),       # the pipeline's own SQL reads this table, so it cannot be run again
     (["settings_history", "deployed_models"], ["INSUFFICIENT_EVIDENCE, until the number and its steps can be read"]),
     (["change_log"], None),
 ])
@@ -65,6 +65,8 @@ def test_a_platform_without_history(gone, best):
         found = check_connection(MiniFedexConnector)
         if "settings_history" in gone:
             assert states(found)["Earlier versions of settings"] == "missing"
+        if gone == ["settings_history"]:
+            assert 'int_journey stopped with: ERROR: relation "settings_history" does not exist' in text(found, "Test run in the sandbox")
         if "deployed_models" in gone:
             assert states(found)["Earlier versions of SQL"] == "missing"
         if best:
@@ -75,6 +77,17 @@ def test_a_platform_without_history(gone, best):
         with settings.connect() as conn:
             for table in gone:
                 conn.execute(f"ALTER TABLE {table}_away RENAME TO {table}")
+
+
+def test_only_sql_can_be_proven_when_only_its_versions_are_kept():
+    class NoSettings(MiniFedexConnector):
+        def kept_versions(self):
+            fact = super().kept_versions()
+            fact.result = [row for row in fact.result if row["kind"] == "code"]
+            return fact
+    found = check_connection(NoSettings)
+    assert states(found)["Earlier versions of settings"] == "missing" and states(found)["Test run in the sandbox"] == "ready"
+    assert found.best == ["PROVEN for changes of SQL", "SUPPORTED at best for permissions and servers"]
 
 
 def test_the_sandbox_must_be_another_server_with_a_weak_login():
@@ -107,7 +120,7 @@ def test_the_page_and_the_command_show_the_same_and_no_login(tmp_path, capsys, m
         shown = api.get("/connection")
     assert shown == check_connection(MiniFedexConnector).model_dump()
     assert "reader" not in json.dumps(shown).replace("faultline_reader", "reader") and "postgresql" not in json.dumps(shown)
-    monkeypatch.setattr("sys.argv", ["connect", "--platform", "mini_fedex"])
+    monkeypatch.setattr("sys.argv", ["connect", "--connector", "demo_connectors.mini_fedex:MiniFedexConnector"])
     with pytest.raises(SystemExit) as ended:
         connect.main()
     printed = capsys.readouterr().out
@@ -120,7 +133,7 @@ def test_every_connector_is_listed_and_not_connected_is_no_error(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("CONNECT_BOOKINGS", "mysql://faultline_reader:a-secret@127.0.0.1:1/bookings")
     listed = {system.name: system for system in check_connection(MiniFedexConnector).systems}
-    assert len(listed) == len(CONNECTORS) + 5
+    assert list(listed) == ["Main database", "Scanner platform", "Booking system", "Code repository", "File storage", "Incident files"]
     assert [name for name, system in listed.items() if system.state == "connected"] == ["Main database", "Incident files"]
     assert listed["Booking system"].state == "cannot be read" and "a-secret" not in listed["Booking system"].text
     assert listed["Scanner platform"].state == "not connected" and "CONNECT_SCANNERS" in listed["Scanner platform"].text

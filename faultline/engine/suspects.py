@@ -35,6 +35,8 @@ def list_suspects(connector, log, metric: str, day: date, location: Location,
     first_id = log.record(first)
     first_bad = first.result[0]["first_bad_at"] if first.result else None
     first_bad = datetime.fromisoformat(first_bad) if first_bad else None
+    if first_bad and first_bad.tzinfo is None:      # a column without a time zone. The guide says that it is read as UTC
+        first_bad = first_bad.replace(tzinfo=timezone.utc)
     location.first_bad_at, location.first_bad_evidence = first_bad, first_id
     location.evidence_ids += [*changes_ids, first_id, inventory_id]     # cited even when nothing changed
 
@@ -60,7 +62,7 @@ def list_suspects(connector, log, metric: str, day: date, location: Location,
         undo, why_not, undo_fact = connector.undo(change, same_weekdays(day) + [day])
         if undo_fact:
             suspect.evidence_ids.append(log.record(undo_fact))
-        if undo and upstream is not None and undo.name not in upstream:
+        if undo and upstream is not None and not is_read(undo, upstream):
             undo, why_not = None, f"The pipeline does not read {undo.name}, so undoing it there changes nothing"
         if undo:
             suspect.replayable, suspect.undo = True, undo.label
@@ -112,7 +114,7 @@ def add_older(connector, log, suspects: list[Suspect], undos: dict[str, Undo], s
         undo, why_not, undo_fact = connector.undo(change, days)
         if undo_fact:
             suspect.evidence_ids.append(log.record(undo_fact))
-        if undo and (upstream is None or undo.name in upstream):
+        if undo and (upstream is None or is_read(undo, upstream)):
             suspect.replayable, suspect.undo, undos[suspect.suspect_id] = True, undo.label, undo
         else:
             suspect.reason = why_not or f"The pipeline does not read {undo.name}"
@@ -128,14 +130,13 @@ def could_alter(change: dict, sources: set[str], steps: set[str], unrelated: set
     target = change["target"]
     if change["ran"] is False:
         return False, "this version was not used by the run that produced the number", None
-    named = names_of(change)
     if change.get("fills") == []:
         return False, f"the system that {target} belongs to says that it changes nothing the pipeline reads", None
-    if named & (sources | steps):
+    if touched := named_tables(change, sources | steps):
         settle = (f"A copy of {target} from before the change, or the sender's own record of what it sent"
                   if change.get("layer") in DATA_LAYERS else f"What {target} was before the change")
-        return True, f"{', '.join(sorted(named & (sources | steps)))} feeds the number", settle
-    if named & unrelated:
+        return True, f"{', '.join(sorted(touched))} feeds the number", settle
+    if named_tables(change, unrelated):
         return False, f"{target} does not feed the number", None
     if target not in components:
         return True, f"{target} is not in the system inventory, so we cannot tell what it touches", \
@@ -152,11 +153,28 @@ def names_of(change: dict) -> set[str]:
     return set(re.split(r"[./]", change["target"])) | set(change.get("fills") or ())
 
 
+def named_tables(change: dict, tables: set[str]) -> set[str]:
+    """Which of these tables the change names. A name that two schemas have, such as ops.orders, is meant when its schema is there too.
+    If the target says only orders, it could be either, so neither is ruled out."""
+    named, target = names_of(change), change["target"]
+    found = named & tables
+    for table in tables - found:
+        schema, dot, plain = table.rpartition(".")
+        if dot and plain in named and (f"{schema}.{plain}" in target or not re.search(rf"\w[./]{re.escape(plain)}\b", target)):
+            found.add(table)
+    return found
+
+
+def is_read(undo: Undo, upstream: set[str]) -> bool:
+    """Does the pipeline read what this undo changes? The table of a setting may be named with its schema although one schema has it."""
+    return undo.name in upstream or (undo.version is None and undo.name.rpartition(".")[2] in upstream)
+
+
 def feeds(change: dict, upstream: set[str] | None) -> bool | None:
     """Does the change touch something that feeds the metric? None when we cannot tell."""
     if upstream is None:
         return None
-    if names_of(change) & upstream:
+    if named_tables(change, upstream):
         return True
     if change.get("fills") == []:
         return False

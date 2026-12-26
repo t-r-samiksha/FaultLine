@@ -129,6 +129,8 @@ export interface ReplayRun {
   older_on?: string[]; // older changes that were left in place in this run
   metric_value: number | null;
   is_bad: boolean | null;
+  failed_step?: string | null; // the step that the sandbox could not run
+  error?: string | null; // what its database said
   duration_ms: number;
   evidence_id: string | null; // null for a moment while the investigation runs
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Top } from "../components/Top";
-import { listIncidents } from "../data";
+import { HAS_SAVED, listIncidents } from "../data";
 import { dayText, FIX_WORDS, metricName, metricValue, verdictWords } from "../format";
 import { isOver, useIncidents } from "../live";
 import type { IncidentRow } from "../types";
@@ -13,7 +13,7 @@ export function IncidentsPage() {
     <>
       <Top isSaved={false} connected={connected} />
       <main className="message" role="status">
-        {connected ? "Loading incidents" : <><h1>Connection lost</h1><p>Trying again. Is the API running? You can also look at the <a href="/saved">saved runs</a>.</p></>}
+        {connected ? "Loading incidents" : <><h1>Connection lost</h1><p>Trying again. Is FAULTLINE running?{HAS_SAVED && <> You can also look at the <a href="/saved">saved runs</a>.</>}</p></>}
       </main>
     </>
   );
@@ -39,7 +39,7 @@ export function Incidents({ rows, isSaved, connected }: { rows: IncidentRow[]; i
       <Top isSaved={isSaved} connected={connected} />
       <main>
         <h1>{isSaved ? "Saved runs" : "Incidents"}</h1>
-        {rows.length === 0 ? <p className="panel">No incidents yet. The platform is being watched.</p> : (
+        {rows.length === 0 ? <p className="panel">No incidents yet. The platform is being watched, and every new pipeline run appears here by itself.</p> : (
           <table className="incidents panel">
             <thead>
               <tr>

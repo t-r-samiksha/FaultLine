@@ -68,6 +68,21 @@ def test_a_complete_set_is_proven_by_replay(tmp_path):
     assert not any(record in saved for record in list(ids)[:500])
 
 
+def test_sql_that_names_its_schemas_is_proven_too(tmp_path):
+    """The template, with a schema in front of every table. The same table in two schemas is said, because one file cannot be both."""
+    def files(schema_of) -> dict:
+        texts = {f.relative_to(FILES / "template").as_posix(): f.read_text(encoding="utf-8") for f in (FILES / "template").rglob("*") if f.is_file()}
+        return {name: re.sub(r"(?i)\b(FROM|JOIN) (\w+)", lambda m: f"{m[1]} {schema_of(name, m[2])}.{m[2]}", text) if name.endswith(".sql") else text
+                for name, text in texts.items()}
+    bundle = opened(files(lambda file, table: "ops"))
+    assert re.search(r"(FROM|JOIN) ops\.", "".join(bundle.text(name) for name in bundle.files if name.endswith(".sql")))
+    run = run_files(bundle, make_plan(bundle)[0], tmp_path)
+    assert (run.verdict.verdict, causes(run)) == (VerdictType.PROVEN, ["T-1"])
+    bundle = opened(files(lambda file, table: "ops" if "v1" in file else "old"))
+    run = run_files(bundle, make_plan(bundle)[0], tmp_path)
+    assert run.verdict.verdict != VerdictType.PROVEN and any("cannot tell these tables apart" in text for text in run.verdict.missing)
+
+
 def test_the_template_works_as_it_is(tmp_path):
     bundle = Bundle(FILES / "template")
     plan, unknown, _ = make_plan(bundle)

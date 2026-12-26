@@ -1,6 +1,7 @@
 """Phase 6: the second platform. Builds Demo Courier once for each seed and gives every test its own copy.
 
 They need Demo Courier's database and the sandbox. At the end Demo Courier is healthy again."""
+import inspect
 import json
 from datetime import timedelta
 
@@ -10,7 +11,7 @@ import pytest
 from demo_courier import generate, pipeline, settings
 from faultline.api import worker as worker_module
 from faultline.api.app import create_app
-from faultline.connectors import CONNECTORS, DemoCourierConnector
+from demo_connectors.demo_courier import DemoCourierConnector
 from faultline.connectors.base import NotAvailable, PlatformBusy, PlatformError, PlatformUnavailable
 from faultline.investigate import investigate
 from faultline.investigate import main as investigate_command
@@ -171,11 +172,13 @@ def test_the_api_can_watch_this_platform(copy, seed, tmp_path):
         assert api.get(f"/incidents/{row['incident_id']}")["platform"] == "demo_courier"
 
 
-def test_mini_fedex_is_the_default(monkeypatch, capsys):
-    """And a platform that we do not know is refused before anything is read."""
-    assert list(CONNECTORS)[0] == "mini_fedex"
-    assert worker_module.Worker.__init__.__defaults__[-1] is CONNECTORS["mini_fedex"]
-    monkeypatch.setattr("sys.argv", ["investigate", "--platform", "another"])
-    with pytest.raises(SystemExit):
-        investigate_command()
-    assert "invalid choice" in capsys.readouterr().err
+def test_no_company_is_the_default(monkeypatch, capsys):
+    """A missing or unknown connector is refused before anything is read. tests/test_package.py has the other messages."""
+    assert all(inspect.signature(made).parameters["connector"].default is inspect.Parameter.empty for made in (create_app, worker_module.Worker))
+    monkeypatch.setattr("faultline.investigate.load_env", lambda: None)
+    monkeypatch.delenv("FAULTLINE_CONNECTOR", raising=False)
+    for words, said in ([], "No connector is set"), (["--connector", "another:Connector"], "There is no module another"):
+        monkeypatch.setattr("sys.argv", ["investigate", *words])
+        with pytest.raises(SystemExit) as ended:
+            investigate_command()
+        assert said in str(ended.value)

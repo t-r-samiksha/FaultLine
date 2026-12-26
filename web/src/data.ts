@@ -1,5 +1,6 @@
 // The only file that loads data. Live data comes from the API, and only with GET requests: no token is needed or held here.
-// The saved runs in ../sample are exact copies of real reports, and are always labelled "Saved run".
+// Saved runs are always labelled "Saved run". Only the demo has them: the installed page is built without (see vite.config.ts).
+import { files, withCompanyName } from "./saved";
 import type { IncidentRow, Report, TraceStep } from "./types";
 
 // In development the page has its own server. Otherwise the API itself serves the page.
@@ -12,18 +13,12 @@ export interface Loaded {
 
 export class NotFound extends Error {}
 
-const files = import.meta.glob<Report>("../sample/*.json", { import: "default" });
+export const HAS_SAVED = Object.keys(files).length > 0;
 
 export async function loadInvestigation(id: string): Promise<Loaded> {
   const load = files[`../sample/${id}.json`];
   if (!load) throw new NotFound(id);
   return { report: withCompanyName(await load()), isSaved: true };
-}
-
-/** These runs were saved before a report held the company's name. Their evidence has the ID of the connector instead. */
-function withCompanyName(report: Report): Report {
-  const evidence = report.evidence.map((e) => ({ ...e, source: e.source.replace(/^mini_fedex /, "Demo Parcel Network ") }));
-  return { ...report, platform_title: report.platform_title ?? "Demo Parcel Network", evidence };
 }
 
 /** Newest first. */

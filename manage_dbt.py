@@ -2,7 +2,7 @@
 
 python manage_dbt.py setup
 python manage_dbt.py break station_merge
-Then: python -m faultline.investigate --platform mini_fedex_dbt
+Then: faultline investigate --connector demo_connectors.mini_fedex_dbt:MiniFedexDbtConnector
 """
 import argparse
 

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from faultline.connectors.base import Fact
-from faultline.connectors.mini_fedex import READER_URL, MiniFedexConnector, PlatformError
+from demo_connectors.mini_fedex import READER_URL, MiniFedexConnector, PlatformError
 from faultline.engine.detect import detect, severity
 from faultline.engine.evidence import EvidenceLog, result_hash
 from faultline.engine.locate import find_shared, locate

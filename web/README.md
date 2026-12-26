@@ -11,7 +11,7 @@ The pages read the API and update from its real events. Nothing moves on a timer
 
 ## Run it
 
-Start the API first (`python -m faultline.api`). Then, from the project folder:
+Start the API first (`faultline start`). Then, from the project folder:
 
 ```
 npm --prefix web install     (first time only)
@@ -20,7 +20,10 @@ npm --prefix web run dev
 
 Then open http://localhost:5173/live.
 
-Tests: `npm --prefix web test`. Type check and build: `npm --prefix web run build`.
+Tests: `npm --prefix web test`. Type check and build of the demo's page: `npm --prefix web run build`.
+
+The page that is installed with FAULTLINE is `faultline/page`, in Git, so a company needs no Node. After every change here, make it again with
+`npm --prefix web run build:package` and commit it. It has no saved runs. `tests/test_package.py` fails if it is older than the source.
 
 ## Saved runs
 

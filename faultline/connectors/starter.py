@@ -1,8 +1,12 @@
-"""A small connector to copy for your own platform. It works as it is, against the tiny shop in tests/test_starter_connector.py.
+"""Your company's connector for FAULTLINE. Everything that FAULTLINE knows about your platform is in this file.
 
-The shop's number: the share of orders that were shipped on the day they were made. Its pipeline has two SQL steps.
-Copy this file, rename the class, and change every query. Each place marked CHANGE is about the shop and not about FAULTLINE.
-What each function must return is written in base.py. The login comes from the environment (.env), never from this file.
+It is written for an invented tiny shop, so it is a complete example. The shop's number is the share of orders that were shipped on the day they
+were made, and its pipeline has two SQL steps: orders > order_results > daily. Change every query to your own tables. Each place marked CHANGE is
+about the shop and not about FAULTLINE. The guide says what each function must
+return: https://github.com/t-r-samiksha/FaultLine/blob/main/docs/INTEGRATION.md
+
+The login must be one that can only read. It comes from PLATFORM_DB_URL in the file .env, never from this file.
+FAULTLINE finds this class by the setting FAULTLINE_CONNECTOR=company_connector:Connector
 """
 import os
 from datetime import date, datetime, timedelta
@@ -10,19 +14,21 @@ from typing import Iterator
 
 from psycopg import sql
 
-from .base import Check, DomainCheck, Fact, NotAvailable, Undo
-from .postgres import PostgresConnector, describe_error
+from faultline.connectors.base import Check, DomainCheck, Fact, NotAvailable, Undo
+from faultline.connectors.postgres import PostgresConnector, describe_error
 
 NUMBER = "SELECT ordered_on AS day, same_day_pct AS value FROM daily"                               # CHANGE
 RECORDS = "FROM orders o LEFT JOIN order_results r ON r.order_no = o.order_no"                      # CHANGE
 BAD = "NOT r.same_day"                                                                              # CHANGE
 
 
-class StarterConnector(PostgresConnector):
-    # CHANGE: a name, the schema to read, the environment variable with the read-only login, and one source table.
-    name, schema, raw_table = "starter", "shop", "orders"
+class Connector(PostgresConnector):
+    # CHANGE: a short name for saved reports, the database schema to read, and one source table. For several schemas write a list, in the order of
+    # your pipeline's search_path: schema = ["ops", "pipeline"]. FAULTLINE tries one harmless write to the source table
+    # at every start, which must be refused.
+    name, schema, raw_table = "your_company", "shop", "orders"
     title = "Your company"      # shown on the pages
-    default_url = os.getenv("STARTER_DB_URL", "postgresql://faultline_reader:reader@127.0.0.1:5434/platform")
+    default_url = os.getenv("PLATFORM_DB_URL", "")
     # CHANGE: one row for each step of the newest run. Anything that changes with a new run makes the watcher look again.
     newest_run_sql = "SELECT DISTINCT ON (step) step, run_no, version, status, started_at, finished_at FROM runs ORDER BY step, run_no DESC"
     ended = {"success", "failed", "skipped"}
@@ -44,7 +50,9 @@ class StarterConnector(PostgresConnector):
         return NUMBER
 
     def metric_history(self, metric: str, days: int) -> Fact:
-        return self._ask(f"SELECT day, value FROM ({NUMBER}) n WHERE day > (SELECT max(ordered_on) FROM orders) - %s ORDER BY 1", (days,))
+        # Every day that a finished run should have counted. One without a number is null, and not left out.
+        return self._ask(f"""SELECT d.day, n.value FROM (SELECT DISTINCT ordered_on AS day FROM orders) d LEFT JOIN ({NUMBER}) n ON n.day = d.day
+WHERE d.day > (SELECT max(ordered_on) FROM orders) - %s AND d.day <= (SELECT max(finished_at)::date FROM runs) ORDER BY 1""", (days,))
 
     # 2. The steps. _lineage reads the inputs of each step from its SQL.
 
@@ -54,7 +62,7 @@ class StarterConnector(PostgresConnector):
 
     def components(self) -> Fact:
         # Everything else that could write to a table. What is not listed here is treated as able to change anything.
-        return Fact("starter", "The shop has no list of its other systems", [])
+        return Fact(self.title, "The shop has no list of its other systems", [])
 
     def step_checks(self, step: str, days: list[date]) -> list[tuple[Fact, list[Check]]]:
         """One or more measurements of each step for each day. They show where the number goes wrong first."""
@@ -129,9 +137,6 @@ JOIN runs r ON r.step = v.step AND r.version = v.version ORDER BY v.step, r.run_
         if table != "orders":       # CHANGE: allow only the tables whose private columns you know
             raise NotAvailable(f"We do not know which columns of {table} are private")
         chosen = sql.SQL(", ").join(sql.SQL("md5({} || order_no)").format(self._salt) if name == "order_no" else sql.Identifier(name) for name, _ in columns)
-        query = sql.SQL("SELECT {} FROM {} WHERE ordered_on = ANY({})").format(chosen, sql.Identifier(table), days)
+        query = sql.SQL("SELECT {} FROM {} WHERE ordered_on = ANY({})").format(chosen, self._table(table), days)
 
-        def rows() -> Iterator[bytes]:
-            with self.conn.cursor().copy(sql.SQL("COPY ({}) TO STDOUT").format(query)) as copy:
-                yield from (bytes(block) for block in copy)
-        return columns, rows()
+        return columns, self._copy_rows(query)

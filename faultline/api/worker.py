@@ -8,7 +8,6 @@ from datetime import timedelta, timezone
 from faultline.again import put_back, start as start_again
 from faultline.api.store import Store, signal_key, status_of
 from faultline.connectors.base import LastRun, PlatformBusy, PlatformUnavailable
-from faultline.connectors import MiniFedexConnector
 from faultline.engine.evidence import EvidenceLog
 from faultline.formats import Investigation, SentBack
 from faultline.investigate import investigate
@@ -112,7 +111,7 @@ def fail(job: Job, reason: str) -> None:
 
 class Worker:
     def __init__(self, store: Store, platform_url: str, sandbox_url: str, every: float = 3,
-                 new_llm=LLMClient.off, connector=MiniFedexConnector):
+                 new_llm=LLMClient.off, *, connector: type):
         """new_llm makes one LLM client. Every investigation gets its own, because the client holds its limits."""
         self.store, self.platform_url, self.sandbox_url, self.every = store, platform_url, sandbox_url, every
         self.jobs: list[Job] = []           # the first one is being investigated

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from faultline.connectors.mini_fedex import MiniFedexConnector, read_error
+from demo_connectors.mini_fedex import MiniFedexConnector, read_error
 from faultline.engine.checks import audit, comparison, timing
 from faultline.engine.detect import detect
 from faultline.engine.evidence import EvidenceLog, UnknownEvidence, reject_unknown_ids

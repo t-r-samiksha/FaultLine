@@ -16,9 +16,9 @@ export function mergeSteps(streamed: TraceStep[], saved: TraceStep[]): TraceStep
 /** Replay runs as they finish. The report lists them only when replay is over. */
 export function runsFrom(steps: TraceStep[]): ReplayRun[] {
   return steps.filter((s) => s.name === "replay_run").map((s) => {
-    const d = s.detail as { run_id: string; purpose: string; changes_on: string[]; value: number | null; is_bad: boolean | null };
+    const d = s.detail as { run_id: string; purpose: string; changes_on: string[]; value: number | null; is_bad: boolean | null; step?: string; error?: string | null };
     return {
-      run_id: d.run_id, purpose: d.purpose, changes_on: d.changes_on, metric_value: d.value, is_bad: d.is_bad,
+      run_id: d.run_id, purpose: d.purpose, changes_on: d.changes_on, metric_value: d.value, is_bad: d.is_bad, failed_step: d.step, error: d.error,
       duration_ms: s.duration_ms ?? 0, evidence_id: s.saved_as?.[0] ?? null,
     };
   });

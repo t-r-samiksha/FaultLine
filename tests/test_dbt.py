@@ -6,9 +6,8 @@ import subprocess
 
 import pytest
 
-from faultline.connectors import dbt as dbt_module
 from faultline.connectors.base import PlatformUnavailable
-from faultline.connectors.dbt import DbtConnector
+from demo_connectors.mini_fedex_dbt import MiniFedexDbtConnector as DbtConnector
 from faultline.formats import VerdictType
 from faultline.investigate import investigate
 from injector import faults
@@ -24,7 +23,7 @@ def docker_works():
 
 def break_it(folder, monkeypatch, name: str) -> bool:
     monkeypatch.setenv("COMPANY_DBT", str(folder))
-    monkeypatch.setattr(dbt_module, "FOLDER", str(folder / "history"))
+    monkeypatch.setenv("CONNECT_DBT", str(folder / "history"))
 
     def change(conn):
         conn.execute("DELETE FROM change_log")

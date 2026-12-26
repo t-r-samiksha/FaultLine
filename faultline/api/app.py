@@ -26,7 +26,6 @@ from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, st
 from faultline.api.worker import Live, Worker
 from faultline.connect import Connection, check_connection
 from faultline.connectors.base import PlatformError, PlatformUnavailable
-from faultline.connectors import MiniFedexConnector
 from faultline.formats import Investigation, Trace
 from faultline.fixes import CannotFix, Decision, Package, Packages, as_markdown, check_recovery, propose
 from faultline.investigate import RUNS
@@ -35,7 +34,7 @@ from faultline.security.masking import mask
 from faultline.sandbox import SANDBOX_URL, SandboxError
 
 BASE = "/api/v1"
-PAGE = Path(__file__).parents[2] / "web" / "dist"       # made by `npm --prefix web run build`
+PAGE = Path(__file__).parents[1] / "page"        # the built page. `npm --prefix web run build:package` makes it
 WEB_PAGE = ["http://localhost:5173", "http://127.0.0.1:5173"]       # the only pages that may read this from a browser
 KEEP_ALIVE = 15     # seconds. An empty comment, so a closed connection is noticed
 EVENT_NAMES = {"replay_run": "replay", "decide_verdict": "verdict"}
@@ -72,10 +71,10 @@ class Note(BaseModel):
 
 def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str | None = None,
                sandbox_url: str = SANDBOX_URL, every: float = 3, new_llm=LLMClient.off, page: Path | None = None,
-               connector=MiniFedexConnector) -> FastAPI:
+               *, connector: type) -> FastAPI:
     """connector is the class of the platform to watch. Without a platform_url it uses its own."""
     store, platform_url = Store(folder), platform_url or connector.default_url
-    worker = Worker(store, platform_url, sandbox_url, every, new_llm, connector)
+    worker = Worker(store, platform_url, sandbox_url, every, new_llm, connector=connector)
 
     @asynccontextmanager
     async def lifespan(_):
@@ -200,6 +199,20 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
     add_files(api, worker, from_our_page, ApiError)
     app.include_router(api)
     if page and (page / "index.html").exists():
+        add_page(app, page)
+    return app
+
+
+def create_setup_app(problem: str, page: Path) -> FastAPI:
+    """Without a connector there is nothing to watch. The page then says what is wrong and what to do next."""
+    app = FastAPI(title="FAULTLINE")
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+    add_error_answers(app)
+
+    @app.get(f"{BASE}/health")
+    def health() -> dict:
+        return {"status": "not_connected", "problem": problem, "folder": str(Path.cwd())}
+    if (page / "index.html").exists():
         add_page(app, page)
     return app
 

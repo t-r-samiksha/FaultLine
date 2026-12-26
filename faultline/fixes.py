@@ -2,8 +2,8 @@
 
 A draft comes from fixed rules, from the AI or from an engineer. The five tests are the same for all of them.
 
-python -m faultline.fixes INC-0007                                draft, test and save a package
-python -m faultline.fixes INC-0007 --try fct_on_time=my_fix.sql   also test your own SQL for a step
+faultline fix INC-0007                                  draft, test and save a package
+faultline fix INC-0007 --try order_results=my_fix.sql   also test your own SQL for a step
 
 FAULTLINE never applies a fix. It hands over a patch file, and afterwards it only looks whether the number recovered.
 """
@@ -20,7 +20,6 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from faultline.connectors import CONNECTORS
 from faultline.connectors.base import Fact, PlatformError, SettingFix
 from faultline.engine.detect import PAST_CHANGE, detect, same_weekdays
 from faultline.engine.evidence import FILE_LOCK, EvidenceLog
@@ -33,6 +32,8 @@ from faultline.investigate import RUNS
 from faultline.llm.client import LLMClient
 from faultline.llm.fix_writer import new_fixed_values, not_one_select, write_fixes
 from faultline.llm.formats import CallRecord, LLMResult
+from faultline.load import ConnectorProblem, connector_of
+from faultline.names import columns_of
 from faultline.sandbox import SANDBOX_URL, SandboxError, open_sandbox, pipeline_with
 from faultline.security.masking import mask
 
@@ -177,7 +178,7 @@ class Bench:
                 self.log.record(fact)
             self.good = self.run("Every cause undone: the comparison for every fix", undone=[s.suspect_id for s in self.causes])
             if self.good["error"] or self.good["records"] is None:
-                raise CannotFix("The sandbox cannot run the pipeline with the causes undone")
+                raise CannotFix(f"The sandbox cannot run the pipeline with the causes undone{': ' + self.good['error'] if self.good['error'] else ''}")
         except BaseException:
             self.__exit__()
             raise
@@ -193,7 +194,7 @@ class Bench:
         for table in sorted({source for source, to in self.lineage if to == step}):
             names = self.run(f"Which columns does {table} have?", undone=[s.suspect_id for s in self.causes],
                              ask="SELECT column_name::text, ordinal_position, %s FROM information_schema.columns "
-                                 f"WHERE table_schema = ANY(current_schemas(false)) AND table_name = '{table}' ORDER BY 2")
+                                 f"WHERE {columns_of(self.sandbox.places, table)} ORDER BY 2")
             found[table] = list(dict.fromkeys(row[0] for row in names["records"] or []))
         return found
 
@@ -489,14 +490,14 @@ def main() -> None:
     if not re.fullmatch(r"INC-\d{4,9}", args.incident_id) or not path.exists():
         sys.exit("No such incident in runs/")
     report, packages = Investigation.model_validate_json(path.read_text(encoding="utf-8")), Packages(RUNS)
-    if report.platform not in CONNECTORS:
+    if report.platform == "files":
         sys.exit("This incident came from files, so there is no system on which a fix could be tested")
     load_env()
     own = [(step, Path(file).read_text(encoding="utf-8")) for step, _, file in (text.partition("=") for text in args.own)]
     try:
-        with CONNECTORS[report.platform]() as connector:
+        with connector_of(report)() as connector:
             package = propose(connector, report, own=own, earlier=packages.read(args.incident_id), llm=LLMClient.from_env())
-    except (CannotFix, PlatformError, SandboxError) as error:
+    except (ConnectorProblem, CannotFix, PlatformError, SandboxError) as error:
         sys.exit(str(error))
     packages.save(package)
     print(as_markdown(package))

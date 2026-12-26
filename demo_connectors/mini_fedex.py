@@ -7,12 +7,12 @@ from typing import Iterator
 
 from psycopg import sql
 
-from .base import Check, DomainCheck, Fact, NotAvailable, PlatformError, SettingFix, Undo
+from faultline.connectors.base import Check, DomainCheck, Fact, NotAvailable, PlatformError, SettingFix, Undo
 from .bookings import BookingSystem
-from .code_history import CodeHistory
-from .others import WithOtherSystems
+from faultline.connectors.code_history import CodeHistory
+from faultline.connectors.others import WithOtherSystems
 from .scanners import ScannerPlatform
-from .postgres import PostgresConnector, describe_error, in_utc
+from faultline.connectors.postgres import PostgresConnector, describe_error, in_utc
 
 READER_URL = os.getenv("PLATFORM_DB_URL",
                        "postgresql://faultline_reader:reader@127.0.0.1:5434/platform")

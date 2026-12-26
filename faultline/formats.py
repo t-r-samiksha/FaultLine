@@ -200,6 +200,8 @@ class ReplayRun(BaseModel):
     older_on: list[str] = []            # older changes that were left in place, not tested in this run
     metric_value: float | None = None
     is_bad: bool | None = None          # None when the run failed
+    failed_step: str | None = None      # the step that the database refused, and what it said
+    error: str | None = None
     duration_ms: int
     evidence_id: str
 

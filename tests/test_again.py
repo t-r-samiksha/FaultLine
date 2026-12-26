@@ -7,7 +7,7 @@ import pytest
 from faultline import again
 from faultline.again import CannotLookAgain, look_again, pointed_to, prepare, put_back, start
 from faultline.api import worker as worker_module
-from faultline.connectors.mini_fedex import MiniFedexConnector
+from demo_connectors.mini_fedex import MiniFedexConnector
 from faultline.fixes import propose
 from faultline.formats import Investigation
 from injector import faults

@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import pytest
 
 from faultline.connectors.base import NotAvailable
-from faultline.connectors.mini_fedex import MiniFedexConnector
+from demo_connectors.mini_fedex import MiniFedexConnector
 from faultline.engine.detect import same_weekdays
 from faultline.engine.evidence import EvidenceLog
 from faultline.engine.replay import replay

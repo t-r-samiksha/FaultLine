@@ -1,0 +1,5 @@
+# FAULTLINE's settings. This file holds a login, so never put it in Git.
+FAULTLINE_CONNECTOR=CONNECTOR_NAME
+# A login that can only read. FAULTLINE refuses to start with one that can write.
+#PLATFORM_DB_URL=postgresql://READER:PASSWORD@HOST:5432/DATABASE
+SANDBOX_DB_URL=postgresql://sandbox:sandbox@127.0.0.1:5435/sandbox

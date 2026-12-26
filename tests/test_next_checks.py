@@ -6,7 +6,7 @@ import json
 import pytest
 
 from faultline import next_checks
-from faultline.connectors.mini_fedex import READER_URL, MiniFedexConnector
+from demo_connectors.mini_fedex import READER_URL, MiniFedexConnector
 from faultline.investigate import investigate
 from faultline.llm.client import LLMClient
 from faultline.next_checks import NOTED, OLDER
