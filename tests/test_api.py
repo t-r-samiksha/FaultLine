@@ -366,7 +366,7 @@ def test_one_at_a_time_in_order(tmp_path):
             active.remove(job)
             return True
 
-    worker = Slow(Store(tmp_path), NOWHERE, "", every=5)
+    worker = Slow(Store(tmp_path), NOWHERE, "", every=5, connector=MiniFedexConnector)
     ids = [worker.request(f"run-{n}", "on_time_pct") for n in range(4)]
     assert worker.live(ids[3]).waiting_for == "queued" and worker.request("run-3", "on_time_pct") == ids[3]
     worker.start()
