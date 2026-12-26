@@ -154,8 +154,8 @@ def names_of(change: dict) -> set[str]:
 
 
 def named_tables(change: dict, tables: set[str]) -> set[str]:
-    """Which of these tables the change names. A name that two schemas have, such as ops.scans, is meant when its schema is there too.
-    If the target says only scans, it could be either, so neither is ruled out."""
+    """Which of these tables the change names. A name that two schemas have, such as ops.orders, is meant when its schema is there too.
+    If the target says only orders, it could be either, so neither is ruled out."""
     named, target = names_of(change), change["target"]
     found = named & tables
     for table in tables - found:
