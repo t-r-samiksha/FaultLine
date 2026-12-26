@@ -53,7 +53,7 @@ def test_a_right_to_write_to_one_other_table_is_found_too():
 
 
 @pytest.mark.parametrize("gone, best", [
-    (["settings_history"], ["PROVEN for changes of SQL", "SUPPORTED at best for permissions and servers"]),
+    (["settings_history"], ["SUPPORTED at best for any change"]),       # the pipeline's own SQL reads this table, so it cannot be run again
     (["settings_history", "deployed_models"], ["INSUFFICIENT_EVIDENCE, until the number and its steps can be read"]),
     (["change_log"], None),
 ])
@@ -65,6 +65,8 @@ def test_a_platform_without_history(gone, best):
         found = check_connection(MiniFedexConnector)
         if "settings_history" in gone:
             assert states(found)["Earlier versions of settings"] == "missing"
+        if gone == ["settings_history"]:
+            assert 'int_journey stopped with: ERROR: relation "settings_history" does not exist' in text(found, "Test run in the sandbox")
         if "deployed_models" in gone:
             assert states(found)["Earlier versions of SQL"] == "missing"
         if best:
@@ -75,6 +77,17 @@ def test_a_platform_without_history(gone, best):
         with settings.connect() as conn:
             for table in gone:
                 conn.execute(f"ALTER TABLE {table}_away RENAME TO {table}")
+
+
+def test_only_sql_can_be_proven_when_only_its_versions_are_kept():
+    class NoSettings(MiniFedexConnector):
+        def kept_versions(self):
+            fact = super().kept_versions()
+            fact.result = [row for row in fact.result if row["kind"] == "code"]
+            return fact
+    found = check_connection(NoSettings)
+    assert states(found)["Earlier versions of settings"] == "missing" and states(found)["Test run in the sandbox"] == "ready"
+    assert found.best == ["PROVEN for changes of SQL", "SUPPORTED at best for permissions and servers"]
 
 
 def test_the_sandbox_must_be_another_server_with_a_weak_login():

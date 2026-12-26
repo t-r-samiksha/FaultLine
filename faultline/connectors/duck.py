@@ -159,6 +159,7 @@ class DuckSandbox:
     def __init__(self):
         self.folder = tempfile.TemporaryDirectory(prefix="faultline-", ignore_cleanup_errors=True)
         self.db = Database(str(Path(self.folder.name) / "sandbox.duckdb"), None, read_only=False)
+        self.db.execute("CREATE SCHEMA inputs")
         self.places, self.locked = Places(), False      # the company's schemas. load asks the connector
 
     def __enter__(self):
