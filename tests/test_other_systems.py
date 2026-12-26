@@ -128,6 +128,17 @@ def test_the_commit_is_the_one_whose_sql_ran(tmp_path):
     assert "1 SQL files" in history.about()
 
 
+def test_two_files_with_one_name_are_told_apart_by_the_sql_that_ran(tmp_path):
+    repo = make_repo(tmp_path / "repo", [("First", "SELECT 1 AS a\n")])
+    (repo / "other").mkdir()
+    for text, found in (("SELECT 2 AS a\n", True), ("SELECT 1 AS a\n", False)):       # another text, and then the same text twice
+        (repo / "other/step.sql").write_text(text, encoding="utf-8")
+        for words in (["add", "."], ["-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "--quiet", "-m", "Other"]):
+            subprocess.run(["git", "-C", str(repo), *words], check=True, capture_output=True)
+        row = CodeHistory(str(repo)).behind("step", "SELECT 1 AS a", None).result[0]
+        assert row["found"] is found and (row.get("file") == "models/step.sql" if found else "2 files with the name" in row["why"])
+
+
 def test_a_newest_commit_is_no_proof_that_it_ran(tmp_path):
     """Two ways to differ: deployed by hand, or committed and not deployed. Both are said, and no commit is blamed."""
     repo = make_repo(tmp_path / "repo", [("First", "SELECT 1 AS a\n")])

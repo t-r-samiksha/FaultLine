@@ -15,6 +15,7 @@ from .base import Fact, PlatformError, PlatformUnavailable
 GITHUB = re.compile(r"https://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?")
 COMMIT = re.compile(r"[0-9a-f]{40}")
 MOST_COMMITS = 50           # for one file
+MOST_FILES = 3              # with the same name
 MOST_DIFF = 6000            # characters that are kept
 
 
@@ -124,9 +125,17 @@ class CodeHistory:
     def behind(self, step: str, ran: str | None, before: str | None) -> Fact:
         """The commit whose version of this step is exactly the SQL that ran. The fact holds one row, whether it was found or not."""
         where, files = self.code.where, [file for file in self.files() if file.rsplit("/", 1)[-1] == f"{step}.sql"]
+        if 1 < len(files) <= MOST_FILES:        # another project in the same repository can use the same name. Only the exact SQL tells which one ran
+            answers = [self.behind_file(file, ran, before) for file in files]
+            found = [answer for answer in answers if answer.result[0]["found"]]
+            if len(found) == 1:
+                return found[0]
         if len(files) != 1:
             return Fact(where, f"Find {step}.sql", [{"found": False, "why": f"The repository has {len(files)} files with the name {step}.sql"}])
-        file = files[0]
+        return self.behind_file(files[0], ran, before)
+
+    def behind_file(self, file: str, ran: str | None, before: str | None) -> Fact:
+        where = self.code.where
         request, commits = self.code.commits(file)
         commits = [row for row in commits if COMMIT.fullmatch(row["commit"])]
         for row in commits:
