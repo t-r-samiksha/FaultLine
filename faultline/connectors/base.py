@@ -86,6 +86,11 @@ class DomainCheck:
     finding: str                # what it means when found, such as "bad source data"
 
 
+# What a connector may leave out. An engine that does not find one says that the check was not possible, or leaves the part out.
+OPTIONAL = {"history_tables", "published_history", "kept_versions", "notes", "release", "setting_now", "not_read", "other_changes", "code_behind",
+            "open_sandbox", "why_no_replay", "not_given"}
+
+
 class Connector(Protocol):
     name: str                       # its ID, in commands and saved files
     title: str                      # the company's name, as people see it
@@ -97,12 +102,22 @@ class Connector(Protocol):
     main_metric: str                # the one to check when a pipeline run ends
     metrics: list[str]              # every metric that can be investigated
 
+    default_url: str                # where the platform is, with a read-only login. From the environment, never written in the file
+
     run_every: timedelta | None     # how often the pipeline should run. None: no warning about a missing run
     run_grace: timedelta            # how late a run may start before we warn
 
     @classmethod
     def time_now(cls, url: str | None = None) -> datetime:
-        """The platform's own time. A real platform uses the clock of this computer. A demo whose date stands still must not."""
+        """The platform's own time. A real platform uses the clock of this computer. Test data whose date stands still must not."""
+
+    @classmethod
+    def newest_run(cls, url: str | None = None) -> LastRun | None:
+        """The same as last_run, for the watcher: one quick look with its own connection, that never blocks the pipeline."""
+
+    @classmethod
+    def holding(cls, url: str | None = None) -> "Connector":
+        """Open the platform for one investigation, so that nothing can replace the tables until it has finished reading."""
 
     def last_run(self) -> LastRun | None:
         """The newest pipeline run, or None if there is none."""

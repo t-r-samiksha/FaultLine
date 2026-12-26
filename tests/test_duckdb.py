@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from faultline.connectors.base import PlatformError, PlatformUnavailable, Undo
-from faultline.connectors.duck import Database, DuckDbConnector, DuckSandbox
+from demo_connectors.mini_fedex_duckdb import MiniFedexDuckDbConnector as DuckDbConnector
+from faultline.connectors.duck import Database, DuckSandbox
 from faultline.fixes import propose
 from faultline.formats import VerdictType
 from faultline.investigate import investigate

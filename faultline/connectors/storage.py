@@ -1,7 +1,7 @@
 """Read incident folders and archived tables from S3-compatible storage. Everything else is the same as for files on this computer.
 
 What it expects in the bucket:
-incidents/NAME/...           one incident, in the layout of incident_files/template. incidents/NAME.zip works too
+incidents/NAME/...           one incident, in the layout of incident_files/template in FAULTLINE's repository. incidents/NAME.zip works too
 archive/TABLE/*.csv          parts of a table that is too large to keep in every incident, such as one file for each day
 """
 import os
@@ -27,7 +27,7 @@ class Storage:
             from botocore.config import Config
             from botocore.exceptions import BotoCoreError, ClientError
         except ImportError:
-            raise PlatformUnavailable("The library boto3 is not installed. See requirements-connectors.txt") from None
+            raise PlatformUnavailable("The library boto3 is not installed. Install FAULTLINE with the extra [s3]") from None
         at = urlsplit(url)
         if at.scheme not in ("s3", "s3+http") or not at.hostname or not at.path.strip("/"):
             raise PlatformError("Use s3://KEY:SECRET@host/bucket")

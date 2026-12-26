@@ -9,7 +9,7 @@ export function metricValue(value: number | null | undefined, metric: string): s
   return metric.endsWith("_pct") ? `${value}%` : String(value);
 }
 
-/** "on_time_pct" becomes "On time". */
+/** "same_day_pct" becomes "Same day". */
 export function metricName(metric: string): string {
   const words = metric.replace(/_pct$/, "").replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);

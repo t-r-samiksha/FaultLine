@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 
 from faultline.connectors.base import Fact
-from faultline.connectors.mini_fedex import MiniFedexConnector
+from demo_connectors.mini_fedex import MiniFedexConnector
 from faultline.engine.detect import severity
 from faultline.engine.evidence import EvidenceLog
 from faultline.engine.impact import measure_impact

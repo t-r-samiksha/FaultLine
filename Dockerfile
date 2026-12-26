@@ -27,12 +27,16 @@ RUN mkdir -p injector/answers && chown -R app injector/answers
 USER app
 ENTRYPOINT ["python", "manage.py"]
 
-# 3. FAULTLINE: the API, the watcher and the page.
+# 3. FAULTLINE: installed as a package, like at any company. The demo's connector is beside it and is loaded by a setting.
 FROM python AS faultline
-COPY faultline/ faultline/
+COPY pyproject.toml LICENSE LICENSES.md /framework/
+COPY faultline/ /framework/faultline/
+RUN pip install --no-cache-dir --no-deps /framework && rm -r /framework
+COPY demo_connectors/ demo_connectors/
 COPY incident_files/ incident_files/
 COPY --from=page /web/dist web/dist
 RUN mkdir runs && chown app runs
 USER app
 EXPOSE 8000
-CMD ["python", "-m", "faultline.api", "--host", "0.0.0.0"]
+ENV FAULTLINE_CONNECTOR=demo_connectors.mini_fedex:MiniFedexConnector FAULTLINE_PAGE=web/dist
+CMD ["faultline", "start", "--host", "0.0.0.0"]

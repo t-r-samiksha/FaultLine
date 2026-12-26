@@ -1,0 +1,46 @@
+"""Tests for your connector. They only read your platform, and write their reports to a temporary folder. Run: python -m pytest (pip install pytest)
+
+They need the settings of the file .env and the sandbox. Add your own: load a copy of your data, make a change that you know breaks the number,
+and check that investigate() gives PROVEN and names exactly that change. Then make a harmless change, and check that nothing is reported."""
+from datetime import date
+
+import pytest
+
+from faultline.env import load_env
+
+load_env()      # before the connector is imported, because it reads its address then
+
+from faultline.connect import check_connection                  # noqa: E402
+from faultline.investigate import investigate                   # noqa: E402
+from faultline.load import load_connector                       # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def connector():
+    return load_connector("CONNECTOR_NAME")     # says exactly what is missing
+
+
+def test_the_connection_is_good_enough_to_start(connector):
+    found = check_connection(connector)
+    print("\n".join(f"{item.state}: {item.name}. {item.text}" for item in found.items))
+    assert found.can_start
+
+
+def test_every_function_answers(connector, tmp_path):
+    """One whole investigation of the newest number. If the number is wrong right now, this also uses the changes and the replay."""
+    with connector() as platform:
+        run = investigate(platform, platform.main_metric, folder=tmp_path)
+    assert run.complete and run.detection.status in ("normal", "incident", "uncertain")
+    # A column or table that does not exist gives an empty answer, and the request says so. That is nearly always a mistake in a query.
+    assert not [e.request for e in run.evidence if "-- not available: " in e.request]
+
+
+def test_no_private_number_reaches_the_sandbox(connector):
+    """CHANGE: name a source table and its private column. No real value may be in the copy."""
+    table, private = "orders", "order_no"
+    with connector() as platform:
+        day = max(row["day"] for row in platform.metric_history(platform.main_metric, 7).result)
+        real = {str(row[0]).encode() for row in platform.conn.execute(f"SELECT {private} FROM {table} LIMIT 1000").fetchall()}
+        columns, rows = platform.copy_table(table, [date.fromisoformat(day)])
+        copied = b"".join(rows)
+    assert private in dict(columns) and copied and not [value for value in real if value in copied.replace(b"\t", b"\n").split(b"\n")]

@@ -2,7 +2,7 @@
 
 Copy this folder, replace the examples with your own data, and leave out what you do not have. Then open the folder or a ZIP of it:
 
-`python -m faultline.open_files my_incident.zip`, or the page "Open files".
+`faultline open-files my_incident.zip`, or the page "Open files".
 
 | File | What it holds | Without it |
 | --- | --- | --- |

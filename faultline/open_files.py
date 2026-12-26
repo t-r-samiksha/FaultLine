@@ -1,9 +1,9 @@
 """Open an incident that somebody gave us as files.
 
-python -m faultline.open_files incident_files/complete.zip                  say what each file is, and investigate when the layout is the standard one
-python -m faultline.open_files storage:complete                              the same, from the connected file storage
-python -m faultline.open_files incident_files/messy                         other names: writes a suggestion for a person to check
-python -m faultline.open_files incident_files/messy --plan plan.json --name "Asha"      investigate with the checked plan
+faultline open-files incident_files/complete.zip                  say what each file is, and investigate when the layout is the standard one
+faultline open-files storage:complete                              the same, from the connected file storage
+faultline open-files incident_files/messy                         other names: writes a suggestion for a person to check
+faultline open-files incident_files/messy --plan plan.json --name "Asha"      investigate with the checked plan
 
 The files are only read. A plan says which file is what. In the standard layout our rules write it. Otherwise rules and the AI suggest it, and
 nothing is investigated before a person has confirmed it.
@@ -36,7 +36,7 @@ ALSO_CALLED = {
     "status": "state outcome", "started_at": "start began start_time started begin", "finished_at": "end ended end_time finished stop", "version": "build ver revision",
     "message": "log error error_message msg", "account": "user login", "ref": "id change_id ticket change ref_no", "layer": "kind type category area", "target": "object component what touches",
     "summary": "description title details note", "before_ref": "before old old_value was from_value", "after_ref": "after new new_value became to_value",
-    "effective_at": "when time at changed_at deployed_at date_time timestamp ts went_live", "record": "record_id tracking parcel order", "result": "outcome status ok on_time", "priority": "tier class",
+    "effective_at": "when time at changed_at deployed_at date_time timestamp ts went_live", "record": "record_id number order", "result": "outcome status ok", "priority": "tier class",
     "step": "job model stage", "measure": "check name", "at": "time ts timestamp when written_at", "text": "note message comment", "author": "who by user"}
 # What each kind of table holds, for the AI.
 MEANING = {

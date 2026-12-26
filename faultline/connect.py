@@ -1,6 +1,6 @@
 """Check a real connection to a platform, and say which verdicts are possible with what was found.
 
-python -m faultline.connect --platform mini_fedex
+faultline check [--connector company_connector:Connector]
 
 It only reads. Every line comes from a real question to the platform or the sandbox. The login comes from .env, never from a page.
 """
@@ -13,15 +13,12 @@ from typing import Literal
 import psycopg
 from pydantic import BaseModel
 
-from faultline.connectors import CONNECTORS
 from faultline.connectors.base import Fact, NotAvailable, PlatformError
-from faultline.connectors.bookings import BookingSystem
-from faultline.connectors.code_history import CodeHistory
-from faultline.connectors.scanners import ScannerPlatform
 from faultline.connectors.storage import Storage
 from faultline.engine.detect import MIN_PAST_VALUES, same_weekdays
 from faultline.engine.locate import steps_in_order
 from faultline.env import load_env
+from faultline.load import ConnectorProblem, load_connector
 from faultline.sandbox import SANDBOX_URL, Sandbox, SandboxError
 
 DAYS = 57                       # enough for eight earlier values of the same weekday
@@ -96,14 +93,13 @@ def check_connection(connector, url: str | None = None, sandbox_url: str = SANDB
 
 
 def all_systems(watched) -> list[System]:
-    """Every connector we have. One without an address is simply not connected, which is no problem."""
-    found = [System(name=c.role, kind=c.kind, state="connected" if c.name == watched.name else "not connected", tested=c.tested, best=c.can_prove,
-                    text="FAULTLINE watches it now. The check above shows each part" if c.name == watched.name else f"To use it: python -m faultline.api --platform {c.name}")
-             for c in CONNECTORS.values()]
-    for system in (ScannerPlatform, BookingSystem, CodeHistory, Storage):
-        used = system is Storage or system in getattr(watched, "other_systems", ())
-        state, text = "not connected", f"To use it: put {system.address} in .env" if used else "The platform that is watched now does not use it"
-        if used and (address := os.getenv(system.address)):
+    """The connector that is used now, and the other systems that it can read. One without an address is simply not connected, which is no problem."""
+    say = lambda name, otherwise: getattr(watched, name, otherwise)      # noqa: E731
+    found = [System(name=say("role", "Main database"), kind=say("kind", "Not named"), state="connected", tested=say("tested", "Not named"),
+                    best=say("can_prove", "See the list above"), text="FAULTLINE watches it now. The check above shows each part")]
+    for system in (*getattr(watched, "other_systems", ()), Storage):
+        state, text = "not connected", f"To use it: put {system.address} in .env"
+        if address := os.getenv(system.address):
             try:
                 opened = system(address) if system is Storage else system(address, lambda record: record)
                 try:
@@ -259,10 +255,13 @@ def show(found: Connection) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Check the connection to a platform")
-    parser.add_argument("--platform", choices=list(CONNECTORS), default="mini_fedex")
-    chosen = CONNECTORS[parser.parse_args().platform]
+    parser.add_argument("--connector", metavar="MODULE:CLASS", help="the company's connector, instead of the setting FAULTLINE_CONNECTOR")
+    args = parser.parse_args()
     load_env()
-    found = check_connection(chosen)
+    try:
+        found = check_connection(load_connector(args.connector))
+    except ConnectorProblem as problem:
+        sys.exit(str(problem))
     show(found)
     sys.exit(0 if found.can_start else 1)
 

@@ -5,6 +5,7 @@ import secrets
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from typing import Iterator
 
 import psycopg
 from psycopg import sql
@@ -86,13 +87,15 @@ class PostgresConnector:
     name: str
     title: str
     schema: str
-    default_url: str
+    default_url: str            # the address with the read-only login. Take it from the environment, never write it in the file
     raw_table: str              # a source table that this login must not be able to change
     newest_run_sql: str         # one row for each step of the newest run, with its state in the column `status`
     ended: set[str]             # the states of a step that is over
     run_every: timedelta | None = None      # for example timedelta(days=1). Then a run that does not come is reported
     run_grace = timedelta(hours=1)
-    time_now_sql: str | None = None         # only for a demo whose date stands still. Otherwise this computer's clock is used
+    time_now_sql: str | None = None         # only for test data whose date stands still. Otherwise this computer's clock is used
+    role, kind, tested = "Main database", "PostgreSQL", "A real PostgreSQL 16 server in Docker"      # these and the next are for the Connect page
+    can_prove = "PROVEN for the changes that the connector can undo"
 
     def __init__(self, url: str | None = None, hold: bool = False):
         """hold makes a reset wait until we have finished reading. A snapshot alone does not stop one."""
@@ -166,6 +169,8 @@ class PostgresConnector:
 
     @classmethod
     def _connect(cls, url: str, options: str = "", tries: int = 3):
+        if not url:
+            raise PlatformError("There is no address for the platform. Put PLATFORM_DB_URL with the read-only login in the file .env")
         for attempt in range(tries):
             try:
                 return psycopg.connect(url, connect_timeout=5,
@@ -181,7 +186,7 @@ class PostgresConnector:
         except psycopg.errors.InsufficientPrivilege:
             return
         except (psycopg.errors.UndefinedTable, psycopg.errors.InvalidSchemaName):
-            raise PlatformUnavailable("The platform has no data yet.") from None
+            raise PlatformUnavailable(f"There is no table {self.raw_table} in the schema {self.schema}, or the platform has no data yet.") from None
         finally:
             self.conn.rollback()
         raise PlatformError("This login can write to the platform. FAULTLINE needs a read-only login.")
@@ -224,6 +229,11 @@ class PostgresConnector:
         pairs = {(name, step) for step, text in steps for name in tables_read(text) if name in tables and name != step}
         return Fact(f"{self.title} deployed SQL", query + "\n-- then: table names after FROM and JOIN",
                     [list(pair) for pair in sorted(pairs)])
+
+    def _copy_rows(self, query) -> Iterator[bytes]:
+        """For copy_table: the rows of a query as the sandbox wants them. Let the query replace the record IDs."""
+        with self.conn.cursor().copy(sql.SQL("COPY ({}) TO STDOUT").format(query)) as copy:
+            yield from (bytes(block) for block in copy)
 
     def uses_current_time(self, code: str) -> bool:
         return bool(CURRENT_TIME.search(without_comments(code)))

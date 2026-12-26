@@ -6,8 +6,7 @@ import pytest
 
 from faultline import connect
 from faultline.connect import best_verdicts, check_connection
-from faultline.connectors import CONNECTORS
-from faultline.connectors.mini_fedex import READER_URL, MiniFedexConnector
+from demo_connectors.mini_fedex import READER_URL, MiniFedexConnector
 from faultline.sandbox import SANDBOX_URL
 from mini_fedex import healthy, pipeline, settings
 from test_api import Api
@@ -107,7 +106,7 @@ def test_the_page_and_the_command_show_the_same_and_no_login(tmp_path, capsys, m
         shown = api.get("/connection")
     assert shown == check_connection(MiniFedexConnector).model_dump()
     assert "reader" not in json.dumps(shown).replace("faultline_reader", "reader") and "postgresql" not in json.dumps(shown)
-    monkeypatch.setattr("sys.argv", ["connect", "--platform", "mini_fedex"])
+    monkeypatch.setattr("sys.argv", ["connect", "--connector", "demo_connectors.mini_fedex:MiniFedexConnector"])
     with pytest.raises(SystemExit) as ended:
         connect.main()
     printed = capsys.readouterr().out
@@ -120,7 +119,7 @@ def test_every_connector_is_listed_and_not_connected_is_no_error(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("CONNECT_BOOKINGS", "mysql://faultline_reader:a-secret@127.0.0.1:1/bookings")
     listed = {system.name: system for system in check_connection(MiniFedexConnector).systems}
-    assert len(listed) == len(CONNECTORS) + 5
+    assert list(listed) == ["Main database", "Scanner platform", "Booking system", "Code repository", "File storage", "Incident files"]
     assert [name for name, system in listed.items() if system.state == "connected"] == ["Main database", "Incident files"]
     assert listed["Booking system"].state == "cannot be read" and "a-secret" not in listed["Booking system"].text
     assert listed["Scanner platform"].state == "not connected" and "CONNECT_SCANNERS" in listed["Scanner platform"].text

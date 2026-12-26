@@ -9,7 +9,7 @@ import pytest
 
 from bench.run import evidence_for_llm, grade, load as load_with_yesterday
 from faultline import assistant, env
-from faultline.connectors.mini_fedex import READER_URL, MiniFedexConnector
+from demo_connectors.mini_fedex import READER_URL, MiniFedexConnector
 from faultline.investigate import investigate
 from faultline.llm import client as client_module
 from faultline.llm.client import GroqModel, LLMClient, ModelError, Reply, Settings

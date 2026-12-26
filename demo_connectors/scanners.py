@@ -1,58 +1,17 @@
 """Read the company's scanner platform in MongoDB: the settings of the scanners with their history, and what each device recorded."""
-import json
 import re
 from datetime import date, datetime, time, timedelta, timezone
 
-from .base import Fact, NeededRows, PlatformError, PlatformUnavailable, Undo
+from faultline.connectors.base import Fact, NeededRows, Undo
+from faultline.connectors.mongo import MongoSystem
 
-WRITES = {"insert", "update", "remove", "createCollection", "dropCollection", "dropDatabase", "createIndex", "createUser", "grantRole", "anyAction"}
-NOT_ALLOWED = 13        # MongoDB's own number for this error
 MOST_EVENTS = 200_000
 SENT_LATER = "sync_mode"        # the setting that decides when a scanner sends its events
 
 
-class ScannerPlatform:
-    name, title, kind, address = "scanner_platform", "Scanner platform", "MongoDB", "CONNECT_SCANNERS"
+class ScannerPlatform(MongoSystem):
+    name, title, address, checked_collection = "scanner_platform", "Scanner platform", "CONNECT_SCANNERS", "scanner_settings"
     can_prove = "PROVEN for the setting that decides when scanners send. SUPPORTED at best for others"
-    tested = "A real MongoDB 7 server in Docker"
-
-    def __init__(self, url: str, disguise=None):
-        try:
-            import pymongo
-            from pymongo.errors import PyMongoError
-        except ImportError:
-            raise PlatformUnavailable("The library pymongo is not installed. See requirements-connectors.txt") from None
-        self._error = PyMongoError
-        try:
-            self.client = pymongo.MongoClient(url, serverSelectionTimeoutMS=3000, connectTimeoutMS=3000, socketTimeoutMS=20000, tz_aware=True)
-            self.db = self.client.get_default_database()
-            self._refuse_if_writable()
-        except PyMongoError as error:
-            raise PlatformUnavailable(f"MongoDB does not answer ({type(error).__name__})") from None
-
-    def _refuse_if_writable(self) -> None:
-        """Try a write that would change nothing. It must be refused. Then read the rights of this login, for every collection."""
-        try:
-            self.db.command("update", "scanner_settings", updates=[{"q": {"_id": "no such scanner"}, "u": {"$set": {"checked": True}}}])
-        except self._error as error:
-            if getattr(error, "code", None) != NOT_ALLOWED:
-                raise
-        else:
-            raise PlatformError("This login can write to MongoDB. FAULTLINE needs a read-only login")
-        rights = self.db.command("connectionStatus", showPrivileges=True)["authInfo"]["authenticatedUserPrivileges"]
-        if writes := WRITES & {action for right in rights for action in right["actions"]}:
-            raise PlatformError(f"This login may {', '.join(sorted(writes))} in MongoDB. FAULTLINE needs a read-only login")
-
-    def close(self) -> None:
-        self.client.close()
-
-    def _find(self, collection: str, query: dict, fields: dict, sort: str, most: int = 1000) -> tuple[str, list[dict]]:
-        """The exact request as text, and the documents."""
-        request = f"db.{collection}.find({json.dumps(query, default=lambda when: when.isoformat())}, {json.dumps(fields)}).sort({{\"{sort}\": 1}}).limit({most})"
-        try:
-            return request, list(self.db[collection].find(query, fields).sort(sort, 1).limit(most))
-        except self._error as error:
-            raise PlatformUnavailable(f"MongoDB does not answer ({type(error).__name__})") from None
 
     def changes(self, since: datetime, until: datetime) -> Fact:
         """The platform's own list of settings says which fields of an event each setting changes."""

@@ -1,7 +1,7 @@
 """Put the company's platform, as it is now, in one DuckDB file. First use python manage.py setup or break.
 
 python manage_duckdb.py
-Then: python -m faultline.investigate --platform mini_fedex_duckdb
+Then: faultline investigate --connector demo_connectors.mini_fedex_duckdb:MiniFedexDuckDbConnector
 """
 from mini_fedex import duckdb_copy, settings
 

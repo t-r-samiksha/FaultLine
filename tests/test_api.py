@@ -19,7 +19,7 @@ from faultline.api.app import create_app
 from faultline.api.store import FINAL, STATE_FILE, Store, plain_text
 from faultline.api.worker import Worker
 from faultline.connectors.base import PlatformBusy
-from faultline.connectors.mini_fedex import READER_URL, MiniFedexConnector
+from demo_connectors.mini_fedex import READER_URL, MiniFedexConnector
 from faultline.engine import evidence, trace
 from faultline.engine.evidence import EvidenceLog
 from faultline.llm.client import LLMClient
@@ -38,7 +38,7 @@ class Api:
     """A running server. The watcher looks five times a second, so the tests do not wait long."""
 
     def __init__(self, folder, platform_url=READER_URL, token=TOKEN, app=None):
-        self.folder, app = folder, app or create_app(folder, token, platform_url, every=0.2)
+        self.folder, app = folder, app or create_app(folder, token, platform_url, every=0.2, connector=MiniFedexConnector)
         taken = take_port(0)
         self.port, self.worker = taken.getsockname()[1], app.state.worker
         self.server = uvicorn.Server(uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=1))
@@ -406,8 +406,8 @@ def test_restart_halfway(tmp_path, quick):
     with socket.socket() as free:
         free.bind(("127.0.0.1", 0))
         port = free.getsockname()[1]
-    code = ("import sys, uvicorn; from pathlib import Path; from faultline.api.app import create_app; "
-            "uvicorn.run(create_app(Path(sys.argv[1]), every=0.2), host='127.0.0.1', port=int(sys.argv[2]), log_level='error')")
+    code = ("import sys, uvicorn; from pathlib import Path; from faultline.api.app import create_app; from demo_connectors.mini_fedex import MiniFedexConnector; "
+            "uvicorn.run(create_app(Path(sys.argv[1]), every=0.2, connector=MiniFedexConnector), host='127.0.0.1', port=int(sys.argv[2]), log_level='error')")
     process = subprocess.Popen([sys.executable, "-c", code, str(tmp_path), str(port)], cwd=Path(__file__).parent.parent)
 
     def replaying():
@@ -587,7 +587,7 @@ def test_the_built_page_is_served_and_nothing_else(tmp_path):
     (page / "index.html").write_text("<p>the page</p>", encoding="utf-8")
     (page / "assets" / "a.js").write_text("1", encoding="utf-8")
     (tmp_path / "secret.txt").write_text("secret", encoding="utf-8")
-    app = create_app(tmp_path / "runs", None, NOWHERE, page=page)
+    app = create_app(tmp_path / "runs", None, NOWHERE, page=page, connector=MiniFedexConnector)
     with Api(tmp_path / "runs", platform_url=NOWHERE, app=app) as api:
         for path in ("/", "/live", "/saved", "/incidents/INC-0001", "/saved/incidents/INC-0042"):
             assert api.ask(path, base="") == (200, "<p>the page</p>")

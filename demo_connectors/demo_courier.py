@@ -6,8 +6,8 @@ from typing import Iterator
 
 from psycopg import sql
 
-from .base import Check, DomainCheck, Fact, NotAvailable, SettingFix, Undo
-from .postgres import PostgresConnector, describe_error, in_utc
+from faultline.connectors.base import Check, DomainCheck, Fact, NotAvailable, SettingFix, Undo
+from faultline.connectors.postgres import PostgresConnector, describe_error, in_utc
 
 COURIER_URL = os.getenv("COURIER_DB_URL", "postgresql://faultline_reader:reader@127.0.0.1:5436/courier")
 

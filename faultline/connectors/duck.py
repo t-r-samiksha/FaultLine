@@ -1,6 +1,6 @@
-"""The same platform in a DuckDB file, and a sandbox that is a second, temporary DuckDB file.
+"""What every connector to a platform in a DuckDB file shares, and a sandbox that is a second, temporary DuckDB file.
 
-Our questions are standard enough for both databases. So this file only makes DuckDB answer the calls that the PostgreSQL connector uses."""
+It makes DuckDB answer the calls that the PostgreSQL connector uses, so a company writes its class in the same way for both."""
 import csv
 import io
 import os
@@ -18,9 +18,8 @@ from psycopg import sql
 
 from ..sandbox import SandboxError
 from .base import Fact, PlatformBusy, PlatformError, PlatformUnavailable, Undo
-from .mini_fedex import HOLDS_TRACKING_NUMBERS, MiniFedexConnector
+from .postgres import PostgresConnector
 
-FILE = os.getenv("CONNECT_DUCKDB") or str(Path(__file__).parents[2] / "runs" / "duckdb" / "platform.duckdb")
 SECONDS = 30            # for one query
 MEMORY = "1GB"
 
@@ -29,7 +28,7 @@ def library():
     try:
         import duckdb
     except ImportError:
-        raise PlatformUnavailable("The library duckdb is not installed. See requirements-connectors.txt") from None
+        raise PlatformUnavailable("The library duckdb is not installed. Install FAULTLINE with the extra [duckdb]") from None
     return duckdb
 
 
@@ -86,10 +85,9 @@ class Database:
         self.close()
 
 
-class DuckDbConnector(MiniFedexConnector):
-    name, default_url, other_systems = "mini_fedex_duckdb", FILE, ()
-    role, kind, tested = "Pipeline in DuckDB", "DuckDB", "A real DuckDB 2.0 file, replayed in a second one"
-    newest_run_sql = MiniFedexConnector.newest_run_sql.replace(", xmin::text AS written_by", "")     # PostgreSQL's own column
+class DuckDbConnector(PostgresConnector):
+    default_url = os.getenv("CONNECT_DUCKDB", "")       # the path of the file
+    kind, tested = "DuckDB", "A real DuckDB 2.0 file, replayed in a second one"
 
     def __init__(self, url: str | None = None, hold: bool = False):
         super().__init__(url)       # nobody can change the file while it is open, so there is nothing to hold
@@ -117,7 +115,7 @@ class DuckDbConnector(MiniFedexConnector):
                 return
             raise
         except duckdb.CatalogException:
-            raise PlatformUnavailable("The platform has no data yet.") from None
+            raise PlatformUnavailable(f"There is no table {self.raw_table} in the schema {self.schema}, or the platform has no data yet.") from None
         raise PlatformError("This DuckDB file is open for writing. FAULTLINE needs it read-only.")
 
     def writable_tables(self) -> list[str]:
@@ -137,17 +135,9 @@ class DuckDbConnector(MiniFedexConnector):
         return self.conn.execute("SELECT column_name, lower(data_type) FROM information_schema.columns WHERE table_schema = %s AND table_name = %s "
                                  "ORDER BY ordinal_position", (self.schema, table)).fetchall()
 
-    def copy_table(self, table: str, days: list[date]) -> tuple[list[tuple[str, str]], Iterator[bytes]]:
-        """The rows as CSV, with replaced record IDs. The database replaces them, so the real ones never reach this program."""
-        columns = self._columns(table)
-        number = self._name_now(table, "tracking_no") if table in HOLDS_TRACKING_NUMBERS else None
-        chosen = ", ".join(f"'P' || md5('{self._salt}' || \"{name}\") AS \"{name}\"" if name == number else f'"{name}"' for name, _ in columns)
-        query, params = f'SELECT {chosen} FROM "{table}"', None
-        if number:
-            query += (f' WHERE "{number}" IN (SELECT "{self._name_now("shipments", "tracking_no")}" FROM shipments '
-                      f'WHERE "{self._name_now("shipments", "promise_date")}" = ANY(%s))')
-            params = (days,)
-        return columns, as_csv(self.conn.execute(query, params).fetchall())
+    def _copy_rows(self, query: str, params: tuple = ()) -> Iterator[bytes]:
+        """For copy_table: the answer as the sandbox wants it. Let the query replace the record IDs, so the real ones never reach this program."""
+        return as_csv(self.conn.execute(query, params).fetchall())
 
     def open_sandbox(self) -> "DuckSandbox":
         return DuckSandbox()

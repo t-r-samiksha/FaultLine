@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 from bench.run import load
-from faultline.connectors.mini_fedex import MiniFedexConnector
+from demo_connectors.mini_fedex import MiniFedexConnector
 from faultline.env import load_env
 from faultline.fixes import WRITTEN_BY, Package, as_markdown, propose
 from faultline.investigate import investigate

@@ -1,6 +1,6 @@
 """Check the latest number. If it looks wrong, find where it goes wrong which changes caused it, and how sure we are.
 
-python -m faultline.investigate [--platform demo_courier]
+faultline investigate [--connector company_connector:Connector]
 """
 import argparse
 import sys
@@ -8,7 +8,6 @@ import time
 from pathlib import Path
 
 from faultline.assistant import assist
-from faultline.connectors import CONNECTORS
 from faultline.connectors.base import Fact, NotAvailable, PlatformError
 from faultline.engine.checks import read_jobs, run_checks
 from faultline.engine.advice import next_steps
@@ -23,10 +22,11 @@ from faultline.engine.verdict import conclude, decide_verdict
 from faultline.env import load_env
 from faultline.formats import DetectionStatus, Investigation, ReplayOutcome, SuspectStatus, VerdictType
 from faultline.llm.client import LLMClient
+from faultline.load import ConnectorProblem, load_connector
 from faultline.next_checks import look_further
 from faultline.sandbox import SANDBOX_URL, SandboxError, open_sandbox, pipeline_with
 
-RUNS = Path(__file__).parent.parent / "runs"
+RUNS = Path("runs")        # in the folder where FAULTLINE was started
 VERDICT_INPUTS = {"ran", "reproduced_live", "still_bad_with_all_undone", "undone_matches_live", "confirmed_both_ways",
                   "confirmed_separately", "could_not_undo", "not_ruled_out", "no_live_number"}
 
@@ -318,13 +318,14 @@ def show_groups(groups) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Investigate the newest number of a platform")
-    parser.add_argument("--platform", choices=list(CONNECTORS), default="mini_fedex")
-    chosen = CONNECTORS[parser.parse_args().platform]
+    parser.add_argument("--connector", metavar="MODULE:CLASS", help="the company's connector, instead of the setting FAULTLINE_CONNECTOR")
+    args = parser.parse_args()
     load_env()
     try:
+        chosen = load_connector(args.connector)
         with chosen() as connector:
             run = investigate(connector, chosen.main_metric, llm=LLMClient.from_env())
-    except (PlatformError, UnknownEvidence) as error:
+    except (ConnectorProblem, PlatformError, UnknownEvidence) as error:
         sys.exit(str(error))
     show(run)
     print(f"  Saved to runs/{run.incident_id}.json\n")

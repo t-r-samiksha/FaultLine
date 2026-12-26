@@ -19,6 +19,8 @@ export function ConnectPage() {
   return <><Top isSaved={false} connected={!problem} /><Connect {...{ found, problem, busy, check }} /></>;
 }
 
+export const Guide = () => <a href="https://github.com/t-r-samiksha/FaultLine/blob/main/docs/INTEGRATION.md" rel="noreferrer">The guide</a>;
+
 export function Connect({ found, problem, busy, check }: { found: Connection | null; problem: string; busy: boolean; check: () => void }) {
   return (
     <main>
@@ -30,8 +32,8 @@ export function Connect({ found, problem, busy, check }: { found: Connection | n
         <h2>Three steps</h2>
         <ol className="steps">
           <li><b>Give a read-only login.</b> Put its address in <code>.env</code> on the computer that runs FAULTLINE. This page never asks for a password.</li>
-          <li><b>Add one connector file.</b> Copy <code>faultline/connectors/starter.py</code> and its test, and change the queries. <code>docs/INTEGRATION.md</code> explains each one.</li>
-          <li><b>Start.</b> The watcher sees every new pipeline run by itself. Or your system sends a signal after each run, as <code>docs/INTEGRATION.md</code> shows.</li>
+          <li><b>Add one connector file.</b> <code>faultline new-connector</code> makes a commented one with its test, in your own folder. Change its queries. <Guide /> explains each one.</li>
+          <li><b>Check and start.</b> <code>faultline check</code> says what works, and <code>faultline start</code> runs the watcher and this page. It sees every new pipeline run by itself.</li>
         </ol>
       </section>
       <section className="panel">

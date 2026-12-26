@@ -15,7 +15,7 @@ from faultline.connectors.files import NEEDED, OPTIONAL, FilesConnector, Plan
 from faultline.open_files import confirmed, from_storage, look, make_plan, storage
 from faultline.security.masking import mask
 
-EXAMPLES = Path(os.getenv("INCIDENT_FILES", Path(__file__).parents[2] / "incident_files"))
+EXAMPLES = Path(os.getenv("INCIDENT_FILES", "incident_files"))      # in the folder where FAULTLINE was started
 MAX_UPLOAD = 30 * 1024 * 1024
 KEPT = 5            # sets of files in memory. The oldest goes first
 

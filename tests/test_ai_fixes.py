@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from faultline.connectors.mini_fedex import MiniFedexConnector
+from demo_connectors.mini_fedex import MiniFedexConnector
 from faultline.fixes import Packages, as_markdown, propose
 from faultline.llm.client import LLMClient, ModelError
 from faultline.llm.fix_writer import new_fixed_values, not_one_select

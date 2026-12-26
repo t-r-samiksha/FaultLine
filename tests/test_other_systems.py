@@ -10,10 +10,10 @@ from urllib.parse import urlsplit
 import pytest
 
 from faultline.connectors.base import PlatformError
-from faultline.connectors.bookings import BookingSystem
+from demo_connectors.bookings import BookingSystem
 from faultline.connectors.code_history import CodeHistory
-from faultline.connectors.mini_fedex import MiniFedexConnector
-from faultline.connectors.scanners import ScannerPlatform
+from demo_connectors.mini_fedex import MiniFedexConnector
+from demo_connectors.scanners import ScannerPlatform
 from faultline.formats import DetectionStatus, VerdictType
 from faultline.investigate import investigate
 from injector import connected_faults, faults

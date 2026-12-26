@@ -22,11 +22,12 @@ from typing import Callable, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from demo_connectors import CONNECTORS
 from demo_courier import generate as courier_data, pipeline as courier_pipeline, settings as courier
-from faultline.connectors import CONNECTORS
 from faultline.env import load_env
 from faultline.investigate import investigate
 from faultline.llm.client import LLMClient
+from faultline.load import load_connector
 from faultline.security.masking import mask
 from injector import demo_courier_faults, faults
 from mini_fedex import generate, pipeline, settings
@@ -114,7 +115,7 @@ def evidence_for_llm(run, back: int = CHANGES_BACK) -> str:
     """What FAULTLINE knew before it re-ran anything: numbers, broken step, groups, jobs, changes, SQL edits and notes."""
     day = run.detection.day
     platform = run.platform or "mini_fedex"
-    with CONNECTORS[platform]() as c:
+    with load_connector(CONNECTORS[platform])() as c:
         start = pipeline.settings.day_start(day)
         changes = c.changes(start - timedelta(days=back), start + timedelta(days=2)).result
         edits = sql_edits(c.conn.execute(PLATFORMS[platform].old_sql).fetchall())
@@ -192,7 +193,7 @@ def rounds_of(run) -> dict:
 
 def one(fault: str, seed: int, folder: Path, platform: str = "mini_fedex") -> dict:
     truth, row = PLATFORMS[platform].load(fault, seed), {"platform": platform, "fault": fault, "seed": seed}
-    chosen = CONNECTORS[platform]
+    chosen = load_connector(CONNECTORS[platform])
     row["truth"] = {k: truth[k] for k in ("incident", "causes", "finding", "verdict")}
     for method, options in (("faultline", {"llm": LLMClient.from_env()}), ("without_replay", {"sandbox_url": NO_SANDBOX})):
         began = time.monotonic()

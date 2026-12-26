@@ -1,6 +1,6 @@
 """Investigate an incident again, because an engineer sent it back with a note.
 
-python -m faultline.again INC-0007 --name "Asha" --note "The lookup in fct_on_time was removed about six weeks ago"
+faultline again INC-0007 --name "Asha" --note "The lookup in order_results was removed about six weeks ago"
 
 The note only chooses what is tested. Our code looks for the changes it points to in the company's own records, the sandbox tests them, and
 the same fixed rules decide. This works without the AI. The earlier report is kept in runs/earlier/.
@@ -13,7 +13,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from faultline.assistant import match, midnight, sentences, words
-from faultline.connectors import CONNECTORS
 from faultline.connectors.base import Fact, PlatformError
 from faultline.engine.evidence import FILE_LOCK, EvidenceLog
 from faultline.engine.suspects import LOOK_BACK_FOR_A_NOTE
@@ -21,6 +20,7 @@ from faultline.env import load_env
 from faultline.formats import EarlierResult, Investigation, NotedChange, SentBack
 from faultline.investigate import RUNS, investigate, show
 from faultline.llm.client import LLMClient
+from faultline.load import ConnectorProblem, connector_of
 from faultline.security.masking import mask
 
 MAX_ROUNDS = 3
@@ -119,11 +119,11 @@ def main() -> None:
     if not re.fullmatch(r"INC-\d{4,9}", args.incident_id) or not path.exists():
         sys.exit("No such incident in runs/")
     report = Investigation.model_validate_json(path.read_text(encoding="utf-8"))
-    if report.platform not in CONNECTORS:
+    if report.platform == "files":
         sys.exit("This incident came from files. Add what is missing to the files, and open them again")
     load_env()
     try:
-        with CONNECTORS[report.platform]() as connector:
+        with connector_of(report)() as connector:
             asked, _ = prepare(connector, report, args.note, args.name)
             log = start(RUNS, report, asked)
             try:
@@ -131,7 +131,7 @@ def main() -> None:
             except BaseException:
                 put_back(RUNS, log.run.model_dump(mode="json"))
                 raise
-    except (CannotLookAgain, PlatformError) as error:
+    except (ConnectorProblem, CannotLookAgain, PlatformError) as error:
         sys.exit(str(error))
     show(run)
 

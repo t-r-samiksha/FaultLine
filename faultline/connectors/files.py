@@ -33,7 +33,7 @@ RESULTS = {"good": "good ok yes true t 1 pass", "bad": "bad late no false f 0 fa
 RESULTS = {word: result for result, words in RESULTS.items() for word in words.split()}
 LAYERS = {"code": "code sql model release deploy deployment", "config": "config configuration setting settings rule parameter limit quota",
           "schema": "schema column table ddl", "permission": "permission permissions access grant rights role", "infra": "infra infrastructure server servers service",
-          "source": "source data feed", "network": "network station stations site sites"}
+          "source": "source data feed", "network": "network location locations branch branches site sites"}
 LAYERS = {word: layer for layer, words in LAYERS.items() for word in words.split()}
 TYPE = re.compile(r"(?:text|integer|bigint|smallint|numeric(?:\(\d+(?:,\s*\d+)?\))?|double precision|real|boolean|date|time|timestamp|timestamptz|"
                   r"(?:time|timestamp) with(?:out)? time zone)", re.IGNORECASE)
@@ -567,7 +567,7 @@ def guess_layer(text: str) -> str:
     """From the words of a change that names no kind. infra is the kind that says least."""
     for layer, words in (("permission", r"grant|revok|permission|access|rights|may no longer read"), ("schema", r"column|renamed|schema"),
                          ("code", r"deploy|release|\bsql\b|model|\bversion\b|\bquery\b"), ("config", r"setting|config|limit|quota|timezone|time zone|parameter|\brule\b"),
-                         ("network", r"station|\bsite\b|depot"), ("source", r"re-?sent|feed|\bfile\b")):
+                         ("network", r"network|\bsite\b|\bbranch\b"), ("source", r"re-?sent|feed|\bfile\b")):
         if re.search(words, text, re.IGNORECASE):
             return layer
     return "infra"

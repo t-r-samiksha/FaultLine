@@ -1,4 +1,4 @@
-"""Copy this file with faultline/connectors/starter.py. It builds a tiny platform, breaks it in a known way, and checks four things:
+"""The starter connector (faultline/connectors/starter.py) on the shop that it is written for. This builds a tiny platform, breaks it in a known way, and checks four things:
 the connection, a healthy day, a known fault with the right cause, and that the platform's data did not change.
 
 READER_URL is the read-only login. The tiny shop is a schema of its own in the demo's database."""
@@ -6,8 +6,8 @@ import psycopg
 import pytest
 
 from faultline.connect import check_connection
-from faultline.connectors.mini_fedex import READER_URL
-from faultline.connectors.starter import StarterConnector
+from demo_connectors.mini_fedex import READER_URL
+from faultline.connectors.starter import Connector as StarterConnector
 from faultline.investigate import investigate
 from mini_fedex import settings
 

@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 
 from faultline.connectors.base import Undo
-from faultline.connectors.mini_fedex import READER_URL, MiniFedexConnector
+from demo_connectors.mini_fedex import READER_URL, MiniFedexConnector
 from faultline.engine import replay as replay_module
 from faultline.engine.detect import same_weekdays
 from faultline.engine.evidence import EvidenceLog

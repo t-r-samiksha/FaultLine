@@ -44,7 +44,7 @@ export function Files({ examples, opened, problem, busy, name, setName, open, st
         <label>A ZIP file from your computer<input type="file" accept=".zip" disabled={busy} onChange={(e) => { const file = e.target.files?.[0]; if (file) open(() => openZip(file)); }} /></label>
         {examples.length > 0 && <><p>Or files that are here already:</p>
           <p className="buttons">{examples.map((e) => <button key={e} disabled={busy} onClick={() => open(() => openExample(e))}>{e}</button>)}</p></>}
-        <p className="quiet"><code>incident_files/template</code> shows the standard layout.</p>
+        <p className="quiet"><a href="https://github.com/t-r-samiksha/FaultLine/tree/main/incident_files/template" rel="noreferrer">The template in FAULTLINE's repository</a> shows the standard layout.</p>
         {busy && <p role="status">Reading</p>}
         {problem && <p role="alert" className="bad-text">{problem}</p>}
       </section>

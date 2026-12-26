@@ -5,7 +5,7 @@ from collections import Counter
 
 import pytest
 
-from faultline.connectors.mini_fedex import READER_URL, MiniFedexConnector
+from demo_connectors.mini_fedex import READER_URL, MiniFedexConnector
 from faultline.engine.impact import CannotCompare, compare_records
 from faultline.investigate import investigate
 from mini_fedex import settings
