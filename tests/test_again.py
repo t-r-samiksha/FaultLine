@@ -108,9 +108,11 @@ def test_the_page_sends_it_back_and_a_failed_round_keeps_the_earlier_result(tmp_
         assert len(api.incidents()) == 1
 
 
-def test_a_round_that_was_killed_is_put_back_at_the_next_start(forgotten, tmp_path):
+def test_a_round_that_was_killed_is_put_back_at_the_next_start(tmp_path):
+    """It loads its own data: the test before it runs the pipeline again, so a result from before that is no longer the newest run."""
     from faultline.api.store import Store
-    _, first, _ = forgotten
+    load("forgotten_cleanup")
+    first = investigate_and_check(tmp_path)
     (tmp_path / "INC-0001.json").write_text(first.model_dump_json(), encoding="utf-8")
     with MiniFedexConnector() as connector:
         start(tmp_path, first, prepare(connector, first, NOTE, "x")[0]).trace.state("detecting")
