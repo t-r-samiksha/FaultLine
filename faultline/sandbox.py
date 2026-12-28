@@ -145,7 +145,7 @@ def open_sandbox(connector, url: str):
 
 def pipeline_with(order: list[str], code: dict[str, str], undos: dict[str, Undo],
                   on: set[str]) -> tuple[list[tuple[str, str]], list[Undo]]:
-    """The SQL of each step, and the data repairs, when only the changes in `on` are kept."""
+    """The SQL of each step, and the data repairs, when only the changes in `on` are kept. The repairs keep the order of `undos`, newest first."""
     code = dict(code)
     edits = sorted((item for item in undos.items() if item[1].version is not None),
                    key=lambda item: item[1].version, reverse=True)

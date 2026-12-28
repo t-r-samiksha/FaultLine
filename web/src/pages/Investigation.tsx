@@ -75,6 +75,10 @@ function ResultLine({ report }: { report: Report }) {
         <p key={w.metric}>Also wrong: <b>{metricName(w.metric)} {metricValue(w.actual, w.metric)}</b>, normally {metricValue(w.expected, w.metric)} <Tags ids={w.evidence_ids} /></p>
       ))}
       {causes.length > 0 && <p>{causes.length > 1 ? "Causes" : "Cause"}: <b>{causes.map((c) => c.summary).join(" + ")}</b></p>}
+      {report.story?.causes && <p>{report.story.causes}</p>}
+      {causes.length > 0 && (report.impact?.causes?.length ?? 0) > 1 && report.impact!.causes!.map((c) => (
+        <p key={c.run_id}><b>{causes.filter((s) => c.cause_ids.includes(s.suspect_id)).map((s) => s.summary).join(" + ")}</b>: {c.records} records with a wrong result</p>
+      ))}
       {verdict?.finding && <p>Finding: <b>{verdict.finding}</b></p>}
       {verdict?.verdict === "INSUFFICIENT_EVIDENCE" && <p>No cause is named, because the evidence does not settle it.</p>}
     </div>
@@ -101,7 +105,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
           <div className="right">
             <p className="labels">
               {d?.status === "incident" && (d.severity || !running) && <span className="severity">Severity {d.severity ?? "not available"}</span>}
-              <span className={`verdict ${verdict.look}`}>{verdict.text}</span>
+              <span className={`verdict ${verdict.look}`}>{verdict.text}{report.verdict?.confidence && `, ${report.verdict.confidence.toLowerCase()} confidence`}</span>
               {report.fix === "resolved" && <span className="verdict normal">{FIX_WORDS.resolved}</span>}
             </p>
             <Progress report={report} />

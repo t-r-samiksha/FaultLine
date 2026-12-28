@@ -21,6 +21,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from faultline.connectors.base import Fact, PlatformError, SettingFix
+from faultline.engine.chains import with_later
 from faultline.engine.detect import PAST_CHANGE, detect, same_weekdays
 from faultline.engine.evidence import FILE_LOCK, EvidenceLog
 from faultline.engine.locate import steps_in_order
@@ -94,6 +95,7 @@ class Recovery(BaseModel):
     text: str
     checks: dict[str, Test] = {}
     evidence: list[Evidence] = []
+    at: datetime | None = None          # None in older packages
 
 
 class Package(BaseModel):
@@ -104,6 +106,11 @@ class Package(BaseModel):
     status: Literal["no_fix", "awaiting_approval", "approved", "rejected", "sent_back", "verifying", "resolved", "not_recovered"]
     summary: str
     causes: list[str]
+    root_cause: str | None = None       # do the causes work together, or each alone
+    confidence: str | None = None
+    impact: list[str] = []
+    how_validated: list[str] = []       # what was done in the sandbox before anybody decides
+    validate_after: list[str] = []      # what a person can look at once the fix runs
     causal_chain: list[dict]            # the claims of the verdict, each with its evidence IDs
     fixes: list[Fix]
     recommended: str | None = None      # a fix_id
@@ -164,7 +171,7 @@ class Bench:
         suspects, self.undos = list_suspects(connector, self.log, self.metric, self.day, report.location, lineage.result, self.order,
                                               tuple(c.change_ref for c in report.sent_back.points_to) if report.sent_back else ())
         blamed = {s.change_ref: s.summary for s in report.suspects if s.suspect_id in report.verdict.cause_ids}
-        self.causes = [s for s in suspects if s.change_ref in blamed]
+        self.suspects, self.causes = suspects, [s for s in suspects if s.change_ref in blamed]
         if {s.change_ref for s in self.causes} != set(blamed) or any(s.suspect_id not in self.undos for s in self.causes):
             raise CannotFix("The platform no longer has the changes that caused this incident")
         self.code = connector.code_that_ran()
@@ -200,7 +207,7 @@ class Bench:
 
     def run(self, purpose: str, undone: list[str] = (), change: dict[str, str] | None = None, ask: str | None = None) -> dict:
         """Run the pipeline once, with some changes undone, or with other SQL for a step."""
-        steps, repairs = pipeline_with(self.order, self.code, self.undos, set(self.undos) - set(undone))
+        steps, repairs = pipeline_with(self.order, self.code, self.undos, set(self.undos) - set(with_later(self.suspects, undone)))
         steps = [(step, (change or {}).get(step, text)) for step, text in steps]
         try:
             histories, records = self.sandbox.run(steps, repairs, {n.metric: self.connector.metric_sql(n.metric) for n in self.numbers},
@@ -262,9 +269,12 @@ def draft(bench: Bench, report: Investigation) -> tuple[list[Draft], list[str]]:
     for cause in bench.causes:
         undo = bench.undos[cause.suspect_id]
         if undo.setting:
-            drafts.append(Draft(f"Put back {undo.setting.earlier}, the value from before {cause.change_ref}", "faultline", cause.target,
-                                setting_text(undo.setting, undo.setting.earlier),
-                                [f"What {cause.change_ref} ({cause.summary}) was meant to improve is lost"], cause, undo.setting))
+            in_force = next(s for s in bench.suspects if not s.replaced_by and s.suspect_id in with_later(bench.suspects, [cause.suspect_id]))
+            newest = bench.undos[in_force.suspect_id].setting or undo.setting
+            setting = SettingFix(newest.file, newest.now, undo.setting.earlier, newest.since)
+            drafts.append(Draft(f"Put back {setting.earlier}, the value from before {cause.change_ref}", "faultline", cause.target,
+                                setting_text(setting, setting.earlier),
+                                [f"What {cause.change_ref} ({cause.summary}) was meant to improve is lost"], cause, setting))
         elif undo.version is None:
             none.append(f"{cause.change_ref} ({cause.summary}): not a change of SQL or of a setting. Whether to take it back is the company's decision")
         else:
@@ -361,6 +371,8 @@ def propose(connector, report: Investigation, sandbox_url: str = SANDBOX_URL, ow
             incident_id=report.incident_id, platform=connector.name, version=earlier.version + 1 if earlier else 1,
             created_at=datetime.now(timezone.utc), status="awaiting_approval" if good else "no_fix", causes=names,
             summary=f"{report.detection.metric} shows {bench.live.actual} for {bench.day}. Without the causes it is {round(bench.good['value'], 2)}",
+            root_cause=report.story and report.story.causes, confidence=report.verdict.confidence, impact=impact_lines(report, words),
+            how_validated=how_validated(good, words) if good else [], validate_after=validate_after(good, bench, words) if good else [],
             causal_chain=[claim.model_dump() for claim in report.verdict.causal_chain], fixes=fixes,
             recommended=good and good.fix_id, not_drafted=none,
             rollback=[f"Give {good.step} its present value again" if good.kind == "setting" else
@@ -368,6 +380,28 @@ def propose(connector, report: Investigation, sandbox_url: str = SANDBOX_URL, ow
             past_data=past_data(report), decisions=earlier.decisions if earlier else [],
             unknowns=["The sandbox used copies of the days that the check needs, not the whole history",
                       "Nobody has checked whether another team depends on what is changed"], ai=ai, evidence=bench.new_evidence(), run_key=newest and newest.key)
+
+
+def impact_lines(report: Investigation, words: dict) -> list[str]:
+    impact = report.impact
+    if not impact or not impact.available:
+        return impact.reasons if impact else []
+    names = {s.suspect_id: s.change_ref for s in report.suspects}
+    lines = [f"{g.records} {words['records']} {g.label}" for g in impact.groups if g.records and g.name != "correct"] or [impact.summary or ""]
+    if len(impact.causes) > 1:
+        lines += [f"{' and '.join(names[i] for i in cause.cause_ids)} alone: {cause.records} {words['records']} with a wrong result" for cause in impact.causes]
+    return lines + ([impact.past_summary] if impact.past_days else [])
+
+
+def how_validated(fix: Fix, words: dict) -> list[str]:
+    return [f"The whole pipeline ran again on a copy of the company's data with {fix.fix_id}. The real system was not touched",
+            f"Every one of the {words['records']} was compared with the same data without the causes"] + [test.text for test in fix.tests.values()]
+
+
+def validate_after(fix: Fix, bench: Bench, words: dict) -> list[str]:
+    return [f"Run the pipeline. {bench.metric} for {bench.day} should then be {round(fix.value, 2)}",
+            f"FAULTLINE sees the new run by itself, compares the {words['records']} again and shows Recovered or Not recovered",
+            "If it says Not recovered, take the fix back as described below"]
 
 
 def draft_with_ai(bench: Bench, report: Investigation, llm: LLMClient, connector, test_all) -> AIDrafts:
@@ -427,7 +461,7 @@ def check_recovery(connector, report: Investigation, package: Package, sandbox_u
         gap = None if live is None or run["value"] is None else round(abs(live - run["value"]), 2)
         checks["matches_sandbox"] = Test(passed=gap is not None and gap <= MAX_GAP, text=f"The platform and the sandbox differ by {gap} points")
         good = all(check.passed for check in checks.values())
-        return Recovery(result="resolved" if good else "not_recovered", checks=checks, evidence=bench.new_evidence(),
+        return Recovery(at=datetime.now(timezone.utc), result="resolved" if good else "not_recovered", checks=checks, evidence=bench.new_evidence(),
                         text="The number and the records are right again" if good else "Take the patch back and investigate again")
 
 
@@ -463,7 +497,12 @@ def as_markdown(package: Package) -> str:
     chosen = package.chosen()
     lines = [f"# Fix for {package.incident_id}, version {package.version}", "", f"Status: {package.status}. {clean(package.summary)}", "",
              "FAULTLINE has changed nothing. A person decides, and a person applies the patch.", "", "## Cause: PROVEN", ""]
-    lines += [f"- {clean(cause)}" for cause in package.causes] + ["", "## Evidence", ""]
+    lines += [f"- {clean(cause)}" for cause in package.causes]
+    lines += ["", clean(package.root_cause)] if package.root_cause else []
+    lines += ["", "## Confidence", "", f"{package.confidence}. Replay broke the number with the cause and repaired it without the cause."] if package.confidence else []
+    lines += ["", "## Impact", ""] + [f"- {clean(line)}" for line in package.impact] if package.impact else []
+    lines += ["", "## Recommended change", "", f"{chosen.fix_id}: {clean(chosen.title)}"] if chosen else []
+    lines += ["", "## Evidence", ""]
     lines += [f"- {clean(claim['text'])} ({', '.join(claim['evidence_ids'])})" for claim in package.causal_chain]
     lines += ["", "## Fixes that were tested", "", "| Fix | Written by | Changed lines | Number | Result | Tests that failed | Evidence |", "| --- | --- | --- | --- | --- | --- | --- |"]
     for fix in package.fixes:
@@ -475,7 +514,8 @@ def as_markdown(package: Package) -> str:
         lines += ["", "## Decisions", "", "Names are typed by the person who decides. FAULTLINE does not verify them.", ""]
         lines += [f"- Version {d.package_version}: {d.decision.replace('_', ' ')} by {clean(d.name or 'nobody named')}, {d.at:%Y-%m-%d %H:%M} UTC" + (f'. "{clean(d.note)}"' if d.note else "")
                   for d in package.decisions]
-    for title, items in (("Risks", chosen.risks if chosen else []), ("How to take it back", package.rollback), ("Past data", [package.past_data]),
+    for title, items in (("Risks", chosen.risks if chosen else []), ("How it was validated", package.how_validated),
+                         ("How to validate it after applying", package.validate_after), ("How to take it back", package.rollback), ("Past data", [package.past_data]),
                          ("No patch for", package.not_drafted), ("Unknown", package.unknowns)):
         lines += ["", f"## {title}", ""] + [f"- {clean(item)}" for item in items] if items else []
     return "\n".join(lines) + "\n"

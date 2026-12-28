@@ -84,6 +84,7 @@ class DomainCheck:
     found: bool | None          # None when there was nothing to check
     text: str
     finding: str                # what it means when found, such as "bad source data"
+    domain: str | None = None   # the failure domain it belongs to, such as "data quality". Leave it out if you cannot tell
 
 
 # What a connector may leave out. An engine that does not find one says that the check was not possible, or leaves the part out.

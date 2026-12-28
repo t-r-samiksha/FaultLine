@@ -3,6 +3,7 @@ import re
 from datetime import date, datetime, time, timedelta, timezone
 
 from faultline.connectors.base import Undo
+from faultline.engine.chains import link_changes
 from faultline.engine.detect import same_weekdays
 from faultline.formats import Commit, Layer, Location, Suspect, SuspectStatus
 
@@ -70,6 +71,8 @@ def list_suspects(connector, log, metric: str, day: date, location: Location,
         else:
             suspect.reason = why_not
     add_older(connector, log, suspects, undos, start, upstream, same_weekdays(day) + [day], set(noted))
+    undos = link_changes(suspects, undos)
+    log.trace.rule("same_thing", replaced={s.suspect_id: s.replaced_by for s in suspects if s.replaced_by})
     link_commits(connector, log, suspects)
     return suspects, undos
 

@@ -2,9 +2,10 @@
 from collections import Counter
 
 from faultline.connectors.base import Fact
+from faultline.engine.chains import with_later
 from faultline.engine.detect import PAST_CHANGE
 from faultline.engine.verdict import how_far
-from faultline.formats import Impact, ImpactGroup, ImpactResult
+from faultline.formats import Alone, CauseImpact, Impact, ImpactGroup, ImpactResult
 
 # (result in the bad run, result with the causes undone) -> group. The connector supplies the words.
 GROUPS = {
@@ -18,6 +19,7 @@ GROUPS = {
     ("good", "missing"): "only_in_bad_run",
     ("bad", "missing"): "only_in_bad_run",
 }
+WRONG = {"wrongly_bad", "wrongly_good", "missing", "only_in_bad_run"}       # groups whose records have a wrong result
 
 
 class CannotCompare(ValueError):
@@ -45,7 +47,7 @@ def add_past_days(log, impact: Impact, histories: dict[frozenset, dict]) -> None
     impact.evidence_ids = list(dict.fromkeys(impact.evidence_ids + found.evidence_ids[1:2]))
     if not (run.replay and run.replay.proven):
         return
-    fixed = frozenset(s.suspect_id for s in run.suspects if s.replayable) - set(run.replay.cause_ids)
+    fixed = frozenset(s.suspect_id for s in run.suspects if s.replayable) - set(with_later(run.suspects, run.replay.cause_ids))
     history = histories.get(fixed, {}).get(found.metric, {})
     again = [day for day in impact.past_days if day.day in history]
     for day in again:
@@ -84,7 +86,7 @@ def count_records(connector, log, results: dict[frozenset, list[tuple] | None], 
     bad_run = runs[frozenset(everything)]
     problems = []
     for undone, label in comparisons(run.replay.cause_sets or [run.replay.cause_ids], names):
-        on = frozenset(everything) - set(undone)
+        on = frozenset(everything) - set(with_later(run.suspects, undone))
         try:
             if on not in runs:
                 raise CannotCompare("replay has no such run")
@@ -96,17 +98,43 @@ def count_records(connector, log, results: dict[frozenset, list[tuple] | None], 
             impact.not_compared.append(f"Not compared: {label}, because {problem}")
             continue
         impact.results.append(ImpactResult(undone=undone, label=label, run_id=runs[on].run_id, groups=groups))
-    impact.evidence_ids += [bad_run.evidence_id] + [runs[frozenset(everything) - set(r.undone)].evidence_id
+    impact.evidence_ids += [bad_run.evidence_id] + [runs[frozenset(everything) - set(with_later(run.suspects, r.undone))].evidence_id
                                                     for r in impact.results]
     if not impact.results:
         impact.reasons.append(f"Impact is not available, because {problems[0]}")
         return impact
     impact.available, impact.compared_runs = True, [bad_run.run_id] + [r.run_id for r in impact.results]
+    impact.causes = each_cause(run, results, runs, everything, words)
     impact.evidence_ids.append(log.record(Fact(
         "sandbox", f"Compare every record of {day} in {bad_run.run_id} with {', '.join(impact.compared_runs[1:])}",
-        [r.model_dump() for r in impact.results])))
+        [r.model_dump() for r in impact.results] + [c.model_dump() for c in impact.causes])))
     summarise(impact, words)
     return impact
+
+
+def each_cause(run, results: dict, runs: dict, everything: list[str], words: dict[str, str]) -> list[CauseImpact]:
+    """How many records each cause made wrong by itself: the run with only that cause, against the run without any cause."""
+    causes = run.replay.cause_sets or [run.replay.cause_ids]
+    without = lambda ids: frozenset(everything) - set(with_later(run.suspects, ids))       # noqa: E731
+    healed = without([i for cause in causes for i in cause])
+
+    def wrong(on: frozenset) -> int | None:
+        if on not in runs or healed not in runs:
+            return None
+        try:
+            return sum(g.records for g in compare_records(results.get(on), results.get(healed), words) if g.name in WRONG)
+        except CannotCompare:
+            return None
+
+    found = []
+    for cause in causes:
+        others = [i for other in causes if other is not cause for i in other]
+        on = without(others)
+        if (records := wrong(on)) is None:
+            continue
+        alone = [Alone(suspect_id=i, records=wrong(without(others + [j for j in cause if j != i]))) for i in cause] if len(cause) > 1 else []
+        found.append(CauseImpact(cause_ids=cause, records=records, run_id=runs[on].run_id, alone=alone))
+    return found
 
 
 def comparisons(causes: list[list[str]], names: dict[str, str]) -> list[tuple[list[str], str]]:

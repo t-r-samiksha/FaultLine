@@ -22,7 +22,7 @@ def locate(connector, log, metric: str, day: date, past_changed: bool = False) -
         location.steps.append(step)
         location.evidence_ids += step.evidence_ids
         log.trace.rule("check_step", step=name, ok=step.ok, finding=step.finding)
-        if step.ok is None:
+        if step.ok is None and step.has_checks:
             location.missing.append(f"Step {name} could not be fully checked")
         if step.ok is False and location.first_bad_step is None:
             location.first_bad_step = name
@@ -63,7 +63,8 @@ def steps_in_order(pairs: list, last_step: str) -> list[str]:
 def check_step(connector, log, name: str, day: date, past: list[date]) -> StepResult:
     findings, notes, evidence_ids = [], [], []
     unknown, tested = False, False
-    for fact, checks in connector.step_checks(name, past + [day]):
+    asked = connector.step_checks(name, past + [day])
+    for fact, checks in asked:
         evidence_ids.append(log.record(fact))
         for check in checks:
             earlier = [check.values[d] for d in past if d in check.values]
@@ -84,7 +85,7 @@ def check_step(connector, log, name: str, day: date, past: list[date]) -> StepRe
             if result.abnormal:
                 findings.append(text)
     ok = False if findings else (None if unknown or not tested else True)
-    return StepResult(name=name, ok=ok, finding="; ".join(findings) or None,
+    return StepResult(name=name, ok=ok, has_checks=bool(asked), finding="; ".join(findings) or None,
                       notes=notes, evidence_ids=evidence_ids)
 
 
@@ -136,7 +137,7 @@ def find_shared(rows: list[dict], day: date) -> tuple[list[SharedValue], int | N
         if compare(100 * (bad - group["bad"]) / rest, rest_past).abnormal is not False:
             continue
         shared.append((SharedValue(field=field, value=str(value), records=group["records"],
-                                   bad=group["bad"], explains_pct=round(100 * explained, 1)),
+                                   bad=group["bad"], explains_pct=min(100.0, round(100 * explained, 1))),
                        group["priority_bad"]))
     shared.sort(key=lambda item: item[0].records)
     return [item[0] for item in shared], shared[0][1] if shared else None

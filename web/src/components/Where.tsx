@@ -2,8 +2,8 @@ import { NOT_AVAILABLE } from "../format";
 import type { Location } from "../types";
 import { Tags } from "./Evidence";
 
-function stepWord(ok: boolean | null) {
-  return ok === null ? "Not checked" : ok ? "OK" : "Wrong";
+function stepWord(ok: boolean | null, hasChecks = true) {
+  return !hasChecks ? "No check for this step" : ok === null ? "Not checked" : ok ? "OK" : "Wrong";
 }
 
 /** The steps in order. Everything from the first bad step on sits lower, like ground after a fault. */
@@ -18,7 +18,7 @@ export function Where({ location }: { location: Location | null }) {
         {location.steps.map((s, i) => (
           <li key={s.name} className={`${s.ok === null ? "unknown" : s.ok ? "ok" : "bad"} ${breakAt >= 0 && i >= breakAt ? "after" : ""} ${i === breakAt ? "break" : ""}`}>
             <code>{s.name}</code>
-            <span>{i === breakAt ? "First wrong step" : stepWord(s.ok)}</span>
+            <span>{i === breakAt ? "First wrong step" : stepWord(s.ok, s.has_checks)}</span>
           </li>
         ))}
       </ol>

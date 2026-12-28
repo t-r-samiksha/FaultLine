@@ -1,6 +1,7 @@
 """Choose the verdict with fixed rules, and explain it with claims that point to evidence. No LLM here."""
 from collections import defaultdict
 
+from faultline.engine.chains import with_later
 from faultline.formats import (ChangedDay, CheckOutcome, CheckResult, Claim, DetectionStatus, Investigation, ReplayOutcome,
                                Suspect, SuspectStatus, Verdict, VerdictType)
 
@@ -24,6 +25,18 @@ def decide_verdict(replay: ReplayOutcome, checks: list[CheckResult]) -> tuple[Ve
     if len(best) == 1:
         return VerdictType.SUPPORTED, best
     return VerdictType.INSUFFICIENT_EVIDENCE, []
+
+
+def confidence_of(run: Investigation, verdict: VerdictType) -> str:
+    """High: replay showed it. Medium: independent checks agree, but replay did not show it. Low: it is not settled.
+
+    "No known change caused it" is High only if every recorded change was really taken back in the sandbox. If one was ruled out
+    only by what it can touch, the answer rests on the company's own list of its systems, so it is Medium."""
+    if verdict == VerdictType.PROVEN:
+        return "High"
+    if verdict == VerdictType.NOT_CAUSED_BY_KNOWN_CHANGE:
+        return "High" if all(s.replayable for s in run.suspects) and not run.replay.older_not_tested else "Medium"
+    return "Medium" if verdict == VerdictType.SUPPORTED else "Low"
 
 
 def stayed_bad(replay: ReplayOutcome) -> bool:
@@ -53,7 +66,7 @@ def best_supported(replay: ReplayOutcome, checks: list[CheckResult]) -> list[str
 def conclude(run: Investigation) -> None:
     """Decide, then write down why and what is missing."""
     if run.detection.status == DetectionStatus.UNCERTAIN:
-        run.verdict = Verdict(verdict=VerdictType.INSUFFICIENT_EVIDENCE, causal_chain=what_happened(run),
+        run.verdict = Verdict(verdict=VerdictType.INSUFFICIENT_EVIDENCE, confidence="Low", causal_chain=what_happened(run),
                               missing=["Too few past values to tell whether this number is wrong"],
                               would_settle=["More past values of this number, from the same weekday"])
         return
@@ -73,6 +86,7 @@ def conclude(run: Investigation) -> None:
                 if run.replay.confirmed_both_ways else
                 "Each cause breaks the number alone, and only undoing all of them fixes it")
         chain.append(Claim(text=text, evidence_ids=runs))
+        chain += kept_the_mistake(run, causes) + also_moves(run)
         found, missing = about_older(run, causes)
         chain += found
     elif verdict == VerdictType.NOT_CAUSED_BY_KNOWN_CHANGE:
@@ -95,8 +109,20 @@ def conclude(run: Investigation) -> None:
         if stopped := what_stopped_it(run):
             missing.append(f"No recorded change explains why {stopped}")
     missing += run.replay.not_read
-    run.verdict = Verdict(verdict=verdict, finding=finding, cause_ids=cause_ids, causal_chain=chain, missing=missing,
+    run.verdict = Verdict(verdict=verdict, confidence=confidence_of(run, verdict), finding=finding, cause_ids=cause_ids, causal_chain=chain, missing=missing,
                           would_settle=what_would_settle(run) if verdict == VerdictType.INSUFFICIENT_EVIDENCE else [])
+
+
+def kept_the_mistake(run: Investigation, causes: list[Suspect]) -> list[Claim]:
+    """Later changes of the same thing that did not repair it."""
+    blamed = [s.suspect_id for s in causes]
+    later = [s for s in run.suspects if s.suspect_id in with_later(run.suspects, blamed) and s.suspect_id not in blamed]
+    return [Claim(text=f"{names(later)} changed the same thing later and did not repair it", evidence_ids=ids_of(later))] if later else []
+
+
+def also_moves(run: Investigation) -> list[Claim]:
+    return [Claim(text=f"With every cause undone, {' and '.join(m.suspect_ids)} still moves {m.metric} from {m.after} to {m.before}. That alone is within the normal range",
+                  evidence_ids=m.evidence_ids) for m in run.replay.also_moved]
 
 
 def about_older(run: Investigation, causes: list[Suspect]) -> tuple[list[Claim], list[str]]:

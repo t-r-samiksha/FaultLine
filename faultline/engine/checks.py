@@ -18,7 +18,8 @@ def read_jobs(connector, log, detection: Detection) -> dict[str, dict]:
     """The last run of each job. Also says whether a missing number is due to a failure or just late."""
     start = datetime.combine(detection.day, time(), timezone.utc)
     fact = connector.job_runs(start - timedelta(days=1), start + timedelta(days=2))
-    detection.evidence_ids.append(log.record(fact))
+    detection.jobs_evidence = log.record(fact)
+    detection.evidence_ids.append(detection.jobs_evidence)
     jobs = {row["job"]: row for row in fact.result}
     failed = [f"{job} failed: {row['error']['text'] if row['error'] else 'no error in the log'}"
               for job, row in jobs.items() if row["status"] == "failed"]
@@ -68,7 +69,7 @@ def run_checks(connector, log, metric: str, jobs: dict[str, dict]) -> list[Check
         if fact and not checks:
             run.location.evidence_ids.append(fact_id)
         results += [CheckResult(kind=c.kind, result=SUPPORTS if c.found else UNKNOWN, text=c.text,
-                                finding=c.finding, evidence_ids=[fact_id]) for c in checks]
+                                finding=c.finding, domain=c.domain, evidence_ids=[fact_id]) for c in checks]
     for c in results:
         log.trace.rule(f"check: {c.kind}", suspect_id=c.suspect_id, result=c.result, text=c.text)
     return results
