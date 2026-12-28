@@ -146,7 +146,7 @@ def test_check_says_what_is_missing(folder, monkeypatch, capsys):
     run(monkeypatch, capsys, "new-connector", "shop_link")
     monkeypatch.setenv("FAULTLINE_CONNECTOR", "shop_link:Connector")
     assert "Put PLATFORM_DB_URL" in run(monkeypatch, capsys, "check")
-    assert "There is no command nonsense" in run(monkeypatch, capsys, "nonsense") and "0.2.0" in run(monkeypatch, capsys, "--version")
+    assert "There is no command nonsense" in run(monkeypatch, capsys, "nonsense") and "0.3.0" in run(monkeypatch, capsys, "--version")
 
 
 def test_without_a_connector_the_page_says_what_to_do():
