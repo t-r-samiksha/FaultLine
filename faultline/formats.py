@@ -180,6 +180,7 @@ class Detection(BaseModel):
     failed_error: str | None = None
     job_error: JobError | None = None   # the first job that stopped, whatever the reason
     past: dict[date, float] = {}        # past values as first published. Empty when the platform keeps no record
+    seen: dict[date, float] = {}        # then these: the past values that today was compared with, as the platform shows them now
     changed_days: list[ChangedDay] = []
     past_check: str | None = None       # what comparing the past days with their first numbers showed
     jobs_evidence: str | None = None    # where the job runs were read

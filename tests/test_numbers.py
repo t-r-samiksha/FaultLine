@@ -184,3 +184,24 @@ def test_a_fix_must_also_repair_the_values():
     tests = fix_tests(run(100, 50.0), run(100, 90.0), WORDS)
     assert not tests["repaired"].passed and tests["repaired"].records == 1
     assert fix_tests(run(100, 90.0), run(100, 90.0), WORDS)["repaired"].passed
+
+
+# --- A company that builds only the newest day again. The sandbox builds the past days too, so a wrong change moves them all in there ---
+
+def in_the_sandbox(folder, value, past):
+    """What a sandbox run with these numbers counts as."""
+    from faultline.engine.replay import Runner
+    run = found([1000.0] * 8 + [700.0], MONEY, folder)
+    history = {DAY - timedelta(weeks=n): past for n in range(1, 9)} | {DAY: value}
+    return Runner(None, [], run, None, None, []).judge({"x": history})
+
+
+def test_a_run_is_judged_against_the_companys_own_past(tmp_path):
+    assert in_the_sandbox(tmp_path, 700.0, 700.0) is True             # the same wrong number as live, although every day is wrong in the sandbox
+    assert in_the_sandbox(tmp_path, 1000.0, 1000.0) is False
+    assert in_the_sandbox(tmp_path, 700.0, 1000.0) is True
+
+
+def test_a_change_that_also_moved_the_past_can_still_be_undone(tmp_path):
+    assert in_the_sandbox(tmp_path, 1100.0, 1100.0) is False          # without it every day is higher, and today fits to them
+    assert in_the_sandbox(tmp_path, 1100.0, 1000.0) is None           # today alone is too high, which is another problem

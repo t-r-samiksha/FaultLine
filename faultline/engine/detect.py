@@ -144,6 +144,7 @@ def detect(connector, log, metric: str, wrong_days=()) -> Detection:
     return Detection(status=status, metric=metric, day=day, actual=history[day], measure=measure, looks_better=better, why=why, warning=warning,
                      since=since, compare_days=normal_days if normal_days != days else [], wrong_days=wrong,
                      expected=rounded(result.expected, measure), change=rounded(result.change, measure),
+                     seen={} if published["past"] else {d: known[d] for d in normal_days if d in known},
                      score=rounded(result.score), evidence_ids=evidence_ids, **published)
 
 
