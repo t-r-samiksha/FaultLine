@@ -8,7 +8,7 @@
 import re
 from datetime import datetime, time, timedelta, timezone
 
-from faultline.engine.detect import same_weekdays
+from faultline.engine.detect import compare_days
 from faultline.engine.suspects import LOOK_BACK
 from faultline.formats import Assistant, Claim, FoundOrder, Lead, Suspect, WrittenReport
 from faultline.llm.client import LLMClient
