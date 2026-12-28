@@ -1,8 +1,6 @@
-"""Write the tables in docs/RESULTS.md and USAGE.md from the saved results, so that no number is typed by hand.
+"""Write the tables in README.md, docs/RESULTS.md and USAGE.md from the saved results, so that no number is typed by hand.
 
-    python -m bench.report results-mini_fedex-seed-1.json results-demo_courier-seed-1.json
-
-The incidents that were added later have their own table, from results-extensions.json.
+    python -m bench.report results-ferry-seed-1.json results-tadam-seed-1.json
 """
 import json
 import re
@@ -106,22 +104,31 @@ def usage(rows: list[dict]) -> str:
         f"| Paid | $0. On Groq's paid plan, the tokens inside FAULTLINE would cost about ${(tokens_in * price_in + tokens_out * price_out) / 1e6:.4f} |"])
 
 
+def short(rows: list[dict]) -> str:
+    """The table in README.md."""
+    names = {"ferry": "Example Ferries, the invented company of our tests", "tadam": "Tadam, written by another team"}
+    groups = {name: [r for r in rows if r["platform"] == name] for name in names}
+    lines = [f"| Right | {' | '.join(names.values())} |", "| --- | --- | --- |"]
+    return "\n".join(lines + [f"| {NAMES[m]} | " + " | ".join(f"{sum(r[m]['grade'] == 'right' for r in own)} of {len(own)}" for own in groups.values()) + " |" for m in METHODS])
+
+
 def fill(page: Path, parts: dict[str, str]) -> None:
     text = page.read_text(encoding="utf-8")
     for name, made in parts.items():
         text, found = re.subn(rf"(<!-- {name} -->\n).*?(<!-- end -->)", lambda m: f"{m[1]}{made}\n{m[2]}", text, flags=re.S)
         assert found == 1, name
-    page.write_text(text, encoding="utf-8")
+    page.write_text(text, encoding="utf-8", newline="\n")
 
 
 def main() -> None:
     rows = [row for name in sys.argv[1:] for row in json.loads((HERE / name).read_text(encoding="utf-8"))]
-    ours, second = [[r for r in rows if r["platform"] == name] for name in ("mini_fedex", "demo_courier")]
-    fill(PAGE, {"summary": summary(ours), "table": table(ours), "misses": misses(ours),
-                "courier summary": summary(second), "courier table": table(second), "courier misses": misses(second), "rounds": rounds(rows), "windows": windows(rows), "live": live(rows)})
-    added = json.loads((HERE / "results-extensions.json").read_text(encoding="utf-8"))
-    fill(PAGE, {"new incidents": table(added)})
+    parts = {"rounds": rounds(rows), "windows": windows(rows), "live": live(rows)}
+    for name in ("ferry", "tadam"):
+        own = [r for r in rows if r["platform"] == name]
+        parts |= {f"{name} summary": summary(own), f"{name} table": table(own), f"{name} misses": misses(own)}
+    fill(PAGE, parts)
     fill(HERE.parent / "USAGE.md", {"usage": usage(rows)})
+    fill(HERE.parent / "README.md", {"readme": short(rows)})
 
 
 if __name__ == "__main__":

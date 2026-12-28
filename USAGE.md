@@ -41,9 +41,8 @@ FAULTLINE's own page shows the same kind of totals for the saved runs, at `/api/
 
 | Tool | Used for |
 | --- | --- |
-| Claude Code, with Claude models | Writing and testing much of the code, the connectors, the documents and the video script, under our direction. We did not record its tokens |
-| Piper 1.9.2, voice `en_US-ljspeech-medium` | The spoken text in the demo video. It ran on our computer |
-| Playwright and ffmpeg | Recording and joining the video |
+| Claude Code, with Claude models | Writing and testing much of the code, the connectors and the documents, under our direction. We did not record its tokens |
+| Playwright | Testing the page in a real browser, and the pictures of it |
 
 ## Outside services
 

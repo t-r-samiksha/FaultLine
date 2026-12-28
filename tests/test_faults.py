@@ -5,6 +5,7 @@ import random
 import pytest
 
 import fleet
+from faultline.connectors.base import NotAvailable
 from fleet_faults import FAULTS, MIDNIGHT, merge_harbours, no_lookup, send_twice, storm
 from kit import NO_SANDBOX, TODAY, answer_of, blamed, change, contents, load, look, saved_copy, story
 
@@ -277,3 +278,11 @@ def test_a_service_that_stops_a_step_is_named_with_untested_advice(name, tmp_pat
     if not truth.causes:
         assert any("No recorded change explains why" in text and service in text for text in run.verdict.missing)
         assert any(service in text for text in run.verdict.would_settle)
+
+
+def test_record_numbers_stay_hidden_when_their_column_is_renamed():
+    """Nobody can say what is private in such a table, so nothing of it is copied."""
+    load(None)
+    change("ALTER TABLE fleet_ops.calls RENAME COLUMN crossing TO trip_code")
+    with fleet.Fleet(fleet.READER_URL) as connector, pytest.raises(NotAvailable, match="nobody knows what is private"):
+        connector.copy_table("fleet_ops.calls", [TODAY])

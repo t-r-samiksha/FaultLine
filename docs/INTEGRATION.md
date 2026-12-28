@@ -12,7 +12,7 @@ FAULTLINE is a Python package. You install it, write **one connector file in you
 - [Undo a change](#undo-a-change)
 - [From cause to recovery](#from-cause-to-recovery)
 - [Other databases and systems](#other-databases-and-systems)
-- [How it went for three companies](#how-it-went-for-three-companies)
+- [How it went for other companies](#how-it-went-for-other-companies)
 - [What does not work yet](#what-does-not-work-yet)
 
 ## Connect your first company in 30 minutes
@@ -414,23 +414,15 @@ class Connector(WithOtherSystems, PostgresConnector):
     other_systems = (PriceSystem, CodeHistory)
 ```
 
-`changes` returns the same rows as above, and also `fills`: the source tables of your pipeline that the change reaches. If your undo needs rows of the other system, return them in `Undo.needs` as `NeededRows`, with private numbers replaced by `self.disguise`. The connector must then use `self.disguise` for the same numbers in `copy_table`, or make the same text in SQL: `'P' || md5(salt || number)`. For Git, add `sql_of(step, version)`, which returns the text of a version.
+`changes` returns the same rows as above, and also `fills`: the source tables of your pipeline that the change reaches. If your undo needs rows of the other system, return them in `Undo.needs` as `NeededRows`, with private numbers replaced by `self.disguise`. The short connector already uses the same replacement in its own copies, and gives Git the text of each version. A full connector must do both itself: use `self.disguise`, or the same text in SQL, `'P' || md5(salt || number)`, in `copy_table`, and add `sql_of(step, version)`.
 
-[`base.py`](https://github.com/t-r-samiksha/FaultLine/blob/main/faultline/connectors/base.py) and [`others.py`](https://github.com/t-r-samiksha/FaultLine/blob/main/faultline/connectors/others.py) hold the same list with every detail. They are also in the installed package. [`demo_connectors/`](https://github.com/t-r-samiksha/FaultLine) in the repository has larger examples: our two demo companies load their connectors by the same setting.
+[`base.py`](https://github.com/t-r-samiksha/FaultLine/blob/main/faultline/connectors/base.py) and [`others.py`](https://github.com/t-r-samiksha/FaultLine/blob/main/faultline/connectors/others.py) hold the same list with every detail. They are also in the installed package. Larger examples: [`tests/fleet.py`](https://github.com/t-r-samiksha/FaultLine/blob/main/tests/fleet.py) is a short connector with every kind of change, and [Tadam's](https://github.com/trsanjith07-ops/tadam/blob/main/monitoring/tadam_connector.py) is a full one.
 
-## How it went for three companies
+## How it went for other companies
 
-| | Demo Parcel Network | Demo Courier | Waterlab |
-| --- | --- | --- | --- |
-| Business | Parcels | Parcels, first visits | A laboratory that tests drinking water |
-| Main number | On time | Delivered on the first visit | Bottles below the legal limit |
-| Where the connector is | `demo_connectors/` | `demo_connectors/` | In its own folder, beside an installed FAULTLINE |
-| Lines of the connector | 709 | 281 | 241 |
-| Lines of the engine changed | It was built with it | 0 | 0 |
+All of them are invented, and we know FAULTLINE well. So a real company will be harder.
 
-All three are invented and run on PostgreSQL. We made all three, so a real company will be harder.
-
-**Waterlab is the test of this guide.** FAULTLINE was installed from GitHub into an empty folder with a clean Python and no Node. An AI agent wrote the connector from this guide, the starter file and the company's table list, and was told not to read FAULTLINE's code. It reported that it kept to this, but it had seen a short summary of this project. It found 20 gaps in the guide. The ones that matter are corrected above, but nobody has written a connector from the corrected text yet. The results:
+**Waterlab, a laboratory that tests drinking water, is the test of this guide.** Its number is the share of bottles below the legal limit. FAULTLINE was installed from GitHub into an empty folder with a clean Python and no Node. An AI agent wrote the connector from this guide, the starter file and the company's table list, and was told not to read FAULTLINE's code. It reported that it kept to this, but it had seen a short summary of this project. It found 20 gaps in the guide. The ones that matter are corrected above, but nobody has written a connector from the corrected text yet. The results:
 
 | Case | Number | Verdict |
 | --- | --- | --- |
@@ -439,8 +431,6 @@ All three are invented and run on PostgreSQL. We made all three, so a real compa
 | The limit is written in mg, and new SQL no longer reads the unit | 71.5% | PROVEN, both changes |
 
 For the second case a person approved the fix on the page, the company applied the patch with `git apply` and ran its pipeline, and FAULTLINE showed "Recovered": 95.3%.
-
-**What was hard in Demo Courier:** its SQL builds have hashes and no numbers, so the connector numbers them by time. One change stood in two lists, and had to be joined. A visit on the next day belongs to the same parcel, so counting by date alone would have been wrong.
 
 **The short connector was tested in three ways**, on 28 December 2026:
 

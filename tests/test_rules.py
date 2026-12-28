@@ -3,6 +3,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
+from pydantic import ValidationError
 
 from faultline.assistant import match
 from faultline.again import pointed_to
@@ -502,3 +503,12 @@ def test_the_rule_for_a_missing_run():
     late = lambda now, every=day, run=worker_module.LastRun("k", True, at): worker_module.overdue(run, every, hour, lambda: now)
     assert late(at + day + hour) is None and late(at + day + 1.1 * hour)["expected"] == (at + day).isoformat()
     assert late(at + 9 * day, every=None) is None and late(at + 9 * day, run=None) is None and late(None) is None
+
+
+# --- Is a verdict complete? ---
+
+def test_a_verdict_must_be_honest():
+    with pytest.raises(ValidationError):
+        Verdict(verdict="PROVEN")                   # without a cause
+    with pytest.raises(ValidationError):
+        Verdict(verdict="INSUFFICIENT_EVIDENCE")    # without saying what is missing

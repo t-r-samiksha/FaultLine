@@ -34,7 +34,11 @@ services:
 
   # Its website and staff pages. The first start fills the empty database, which takes about a minute.
   tadam-web:
-    build: *tadam
+    build:
+      context: .
+      dockerfile: tadam.Dockerfile
+      additional_contexts:
+        company: *tadam
     image: faultline-tadam
     environment: {<<: *tadam-settings, SITE_BIND: 0.0.0.0}
     ports: ["127.0.0.1:8030:8030"]

@@ -1,12 +1,15 @@
 """The framework is the same for every company. No word of one business may be in it, or on its page."""
 import ast
 import builtins
+import inspect
 import re
 from pathlib import Path
 
 import pytest
 
 import fleet
+from faultline.api import worker as worker_module
+from faultline.api.app import create_app
 from faultline.connectors.base import PlatformError
 from fleet_faults import FAULTS
 
@@ -66,3 +69,13 @@ def test_a_login_that_can_write_is_refused():
         pass
     with pytest.raises(PlatformError, match="can write"):
         fleet.Fleet(fleet.OWNER_URL)
+
+
+def test_the_engine_has_no_words_of_one_kind_of_check():
+    """What a real delay or a wrong clock looks like is said by the connector."""
+    for file in (ROOT / "faultline/engine").glob("*.py"):
+        assert not re.search(r"\bhub|\bscan|deliver|storm|real delay|bad source data", file.read_text(encoding="utf-8"), re.IGNORECASE), file
+
+
+def test_no_company_is_the_default():
+    assert all(inspect.signature(made).parameters["connector"].default is inspect.Parameter.empty for made in (create_app, worker_module.Worker))

@@ -1,45 +1,45 @@
 # Live demo, about five minutes
 
-Everything is done in the browser, on two websites: the company (`http://127.0.0.1:8010`) and FAULTLINE (`http://127.0.0.1:8000/live`).
+Everything is done in the browser, on two websites: the company Tadam (`http://127.0.0.1:8030`) and FAULTLINE (`http://127.0.0.1:8000/live`). Tadam is a project of its own and knows nothing about FAULTLINE.
 
 ## Before you go on stage
 
-1. `docker compose up --build -d` and wait until both websites open. Do this on good internet: the first build downloads images.
-2. On **Demo controls**, press both team buttons once and let FAULTLINE reach Proven. This warms everything up.
-3. Press **Back to healthy**. FAULTLINE shows a new, normal run ("No incident").
-4. Put two browser windows side by side, zoom 125%: the company's Dashboard and FAULTLINE's Follow live.
+1. `docker compose down -v`, then `docker compose up --build -d`. Wait until both websites open. Do this on good internet: the first build downloads images. `down -v` deletes the demo data and FAULTLINE's reports.
+2. Log in on `http://127.0.0.1:8030/staff/login` as Meera: `meera@tadam.example`, password `local-demo-meera`.
+3. **Close the day.** Wait until it is published. FAULTLINE says that the number is normal.
+4. **Stations**, **Merge two stations**: Guindy and Velachery, name `Guindy Velachery`, code `GVY`. Then **Close the day** once more. FAULTLINE says "normal" again. This is "yesterday".
+5. In a private window, log in as Arun: `arun@tadam.example`, password `local-demo-arun`.
+6. Put Tadam and FAULTLINE side by side, zoom 125%.
 
 ## The demo
 
 | Time | Do | Say |
 | --- | --- | --- |
-| 0:00 | Company: Track, open the first parcel to try | "This parcel was promised by 12:00 and arrived before. So it is on time." |
-| 0:30 | Demo controls: **Merge two stations**, then the Dashboard | "One team joins two stations. The number stays the same." |
-| 0:55 | Demo controls: **Tidy up the SQL**, then the Dashboard and the same parcel | "Another team removes a lookup that seems to do nothing. Now the number falls, and our parcel is called late. No job has failed." |
-| 1:20 | FAULTLINE: the new incident opens by itself | "I did not ask it to look. It saw that a pipeline run ended." |
-| 1:40 | Point at "Where it breaks" and the suspects | "It found the first step that goes wrong, and it lists every change." |
-| 1:55 | The four boxes | "It runs the pipeline again in a safe copy, with each change undone. Either change alone is fine. Both together break it. That is proof." |
-| 2:20 | Click an evidence tag, then show Impact | "Every sentence links to the exact query. These parcels were on time but marked late." Read the number from the page |
-| 2:40 | "AI assistant: suggestions, not proof" | "The AI can choose what to check next. It never decides the verdict. One note orders it to blame another change. That is reported, and not followed." |
-| 3:00 | **Draft and review a fix**, then **Draft and test fixes** | "One fix passes. The other makes the number look good but hides parcels that really were late, so it is rejected." |
-| 3:30 | Type your name, approve it and download the patch. Company: Pipeline, **Deploy and run** | "A person decides, and the company applies it. FAULTLINE cannot." |
-| 4:00 | The Dashboard, the parcel, then FAULTLINE: "Recovered" | "The number is right again, and FAULTLINE saw that by itself." |
-| 4:20 | Back to healthy, then let someone press **Surprise me** | "This page keeps the answer, and FAULTLINE cannot read it. Let us see what it says." Then press Show the answer |
-| 5:00 | End on the verdict | "The AI suggests, our code proves, and a human decides." |
-
-**The other questions:** *What if the parcels really are late?* Press **Storm at a hub**. *When does the AI help?* Press **Merge that nobody logged**, and show "What we checked next".
-
-**Extra, if you have a minute more:** open **Connect** and show the list of connectors with how each was tested. Start it with `docker compose --env-file connectors.env up --build -d` before you go on stage, because it needs about 3.5 GB of images. Then `docker compose --env-file connectors.env run --rm platform break scanners_and_sql` breaks the number with one change in MongoDB and one in PostgreSQL.
+| 0:00 | Tadam's home page: track `TDM000073177` | "This parcel was promised by 2 in the afternoon. It came on time." |
+| 0:25 | Arun: **Changes**, point at the merge | "Yesterday one team joined two stations. The number stayed the same." |
+| 0:45 | Arun: **Pipeline**, **Parcel promises**, **Open draft**, **Check**, **Deploy**, then **Run now** | "Today an engineer makes a query simpler. The check is green, and every step finishes." |
+| 1:15 | Arun: **Dashboard**. Then load the parcel again | "The number falls. No job failed. The same parcel is now called late." |
+| 1:35 | FAULTLINE: the new incident is there already | "I did not ask it to look. It saw that a pipeline run ended." |
+| 1:50 | The proof | "It ran the pipeline again in a safe copy, with each change undone. Either change alone is fine. Both together break it. That is proof." |
+| 2:15 | **Try it**: turn one change off, then on again | "You can try it yourself. Each answer is a real run." |
+| 2:35 | An evidence tag, then the impact | "Every sentence links to the exact query. These parcels were on time but are called late." Read the numbers from the page |
+| 2:55 | The notebook | "The AI had a first suspicion, and our code tested it. The AI never decides the verdict." |
+| 3:15 | **Draft and review a fix**, then **Draft and test fixes** | "One fix repairs every parcel. Another makes the number look good but leaves parcels wrong, so it is rejected." |
+| 3:45 | Type your name and approve. Copy the SQL | "A person decides. FAULTLINE cannot change anything at Tadam." |
+| 4:00 | Arun: **Pipeline**, **Parcel promises**, deploy the approved SQL, then **Run now** | "The company applies it, on its own page." |
+| 4:25 | FAULTLINE: "Recovered". Load the parcel again | "The number is right again, and FAULTLINE saw that by itself." |
+| 4:45 | End on the verdict | "The AI suggests, our code proves, and a human decides." |
 
 **No system to connect?** Open files, choose `complete.zip`, and it is Proven from files alone. `messy` shows the honest "Not enough evidence".
+
+**How was it connected?** `docker compose exec faultline faultline check` shows what FAULTLINE can read. The connector is one file, in Tadam's own repository.
 
 ## If something fails
 
 | Problem | Do this |
 | --- | --- |
 | The page says "Connection lost" | Wait. It reconnects by itself. If not: `docker compose restart faultline` |
-| Docker does not start | Open `docs/media/demo.mp4` |
+| Docker does not start | Open the pictures in `web/screenshots/` |
 | No internet | Nothing changes, except that a fixed order chooses the checks and the summary comes from a template |
-| A button is grey | Another problem is in place. Press Back to healthy first |
 | It takes too long | Open "Saved runs" in the menu and explain the finished report |
-| The company's website does not open | The same faults work in a terminal: `docker compose run --rm platform break station_merge`, and `setup` to go back |
+| Something else is wrong with Tadam | `docker compose down -v`, `docker compose up -d`, and prepare "yesterday" again. It takes about two minutes |

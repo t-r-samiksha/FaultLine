@@ -55,7 +55,7 @@ flowchart TB
 
 A check says whether something points to a change (`SUPPORTS`), away from it (`CONTRADICTS`), or neither (`UNKNOWN`). It is used only when the replay has not decided.
 
-1. Write a test in `tests/test_verdict_rule.py` or a file of its own: one case for each of the three answers.
+1. Write a test in `tests/test_rules.py` or a file of its own: one case for each of the three answers.
 2. Write a small function in `engine/checks.py` that takes the suspect and rows that were read already, and returns the answer and one plain sentence. If it needs a new question to the company, add it to `connectors/base.py` and to `OPTIONAL` there, so that old connectors still work.
 3. Add it to the list in `run_checks`, with the IDs of the facts that it used.
 4. If it should change a verdict, change the rule in `verdict.py`, with a test for the old and the new result. Say in the pull request which verdicts change.
