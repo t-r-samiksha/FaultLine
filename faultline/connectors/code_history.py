@@ -139,10 +139,11 @@ class CodeHistory:
         request, commits = self.code.commits(file)
         commits = [row for row in commits if COMMIT.fullmatch(row["commit"])]
         for row in commits:
-            if ran and same_sql(self.code.content(row["commit"], file), ran):
+            text = self.code.content(row["commit"], file)
+            if ran and same_sql(text, ran):
                 # The same text can be in an older commit too. The newest one that brought it is the change.
                 return Fact(where, f"{request}\n-- then: compare the file of each commit with the SQL that the pipeline used",
-                            [row | {"found": True, "file": file, "diff": self.code.diff(row["commit"], file)[:MOST_DIFF]}])
+                            [row | {"found": True, "file": file, "ends_with_line_break": text.endswith("\n"), "diff": self.code.diff(row["commit"], file)[:MOST_DIFF]}])
         why = "No commit holds the SQL that the pipeline used" if ran else "The SQL that the pipeline used is not known"
         if commits and before and same_sql(self.code.content(commits[0]["commit"], file), before):
             why += ". The newest commit is still the version from before the change, so somebody deployed it without a commit"

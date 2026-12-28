@@ -49,6 +49,7 @@ class Commit(BaseModel):
     at: datetime | None = None
     message: str | None = None
     file: str | None = None
+    ends_with_line_break: bool = False      # the file in the repository, for a patch that Git accepts
     diff: str | None = None
     link: str | None = None
     evidence_id: str

@@ -62,12 +62,24 @@ def hand_over(package: Package, report: Investigation, path: str | None = None) 
         check=package.validate_after, take_back=package.rollback)
 
 
+def safe_path(file: str) -> str:
+    """A path that we guess is made of the company's own words, such as the key of a setting. Only harmless characters stay."""
+    parts = (re.sub(r"[^A-Za-z0-9_.]+", "-", part).strip("-.") for part in file.split("/"))
+    return "/".join(part for part in parts if part)
+
+
 def with_git(package: Package, fix: Fix, report: Investigation, typed: str | None) -> WithGit:
-    known = next((s.commit.file for s in report.suspects if s.commit and s.commit.file and s.target == fix.step), None) if fix.kind == "sql" else None
-    path = typed or known or fix.file
+    commit = next((s.commit for s in report.suspects if s.commit and s.commit.file and s.target == fix.step), None) if fix.kind == "sql" else None
+    known = commit.file if commit else None
+    if known and not SAFE_PATH.fullmatch(known):
+        known = None                # a person must type it, because our commands do not work with such a name
+    path = typed or known or safe_path(fix.file)
     if not SAFE_PATH.fullmatch(path):
         raise WrongPath("Type the path of the file inside the repository, such as models/daily.sql. Only letters, digits, and . _ - / are possible")
+    before, after = fix.before or "", fix.after
+    if commit and commit.ends_with_line_break and path == commit.file:
+        before, after = before.rstrip("\n") + "\n", after.rstrip("\n") + "\n"
     branch, message = f"fix/{package.incident_id.lower()}", plain(f"{fix.title} ({package.incident_id})")
     file = f"{package.incident_id}.patch"
-    return WithGit(path=path, path_from="typed" if typed else "repository" if known else "guess", patch=make_patch(fix.step, fix.before or "", fix.after, path), branch=branch, message=message, commands=[
+    return WithGit(path=path, path_from="typed" if typed else "repository" if known else "guess", patch=make_patch(fix.step, before, after, path), branch=branch, message=message, commands=[
         f"git switch -c {branch}", f"git apply --check {file}", f"git apply {file}", f"git add {path}", f'git commit -m "{message}"', f"git push -u origin {branch}"])
