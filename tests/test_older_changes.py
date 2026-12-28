@@ -42,7 +42,7 @@ def test_a_change_that_slept_for_12_days_is_blamed_with_the_one_that_woke_it(tmp
     broken_day(clean_up_days_ago=12)
     run = run_it(tmp_path)
     assert (run.verdict.verdict, refs(run)) == ("PROVEN", ["CHG-501", "CHG-502"])
-    assert "harmless when it was made" in story(run) and "harmful since 2027-01-12" in story(run)
+    assert "harmless when it was made" in story(run) and "harmful since 12 January 2027" in story(run)
     assert "not in the change log" not in story(run) and run.verdict.missing == []
     assert run.impact.available and {ref: s.status for ref, s in older(run).items()} == {
         "CHG-501": "cause", "unlogged stations.MEM.timezone": "cleared"}        # the data always holds this old harmless one
