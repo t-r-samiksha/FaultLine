@@ -152,7 +152,7 @@ def merged():
 
 
 def test_an_unlogged_fault_in_a_note_leads_to_the_suspect_we_found(tmp_path):
-    batch = load("sent_twice").causes[0].split()[1]
+    batch = next(ref for ref in load("sent_twice").causes if ref.startswith("batch ")).split()[1]
     with fleet.connect() as conn:
         note(conn, 0, "night crew", f"They sent batch {batch} of calls again tonight, no idea why")
 

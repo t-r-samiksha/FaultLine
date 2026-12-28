@@ -45,7 +45,7 @@ The files in `sample/` are exact reports about Example Ferries, the invented com
 - `src/live.ts` keeps every step once, by its number. If the connection drops, the page says "Connection lost" and
   reconnects. The API then repeats the steps that were missed.
 - The proof grid fills from real `replay_run` steps. The verdict comes only from the report.
-- `e2e/live_check.py` tests all this in a real browser. Its first lines say how to run it.
+- `e2e/tadam_story.py` plays the whole story with Tadam in a real browser. Its first lines say how to run it.
 
 ## Libraries
 
