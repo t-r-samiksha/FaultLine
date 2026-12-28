@@ -238,6 +238,9 @@ def test_no_endpoint_changes_the_platform(merged, quick):
             ("/incidents/{incident_id}/package/patch", "get"), ("/incidents/{incident_id}/verification", "get"),
             ("/incidents/{incident_id}/package", "post"), ("/incidents/{incident_id}/decision", "post"),
             ("/incidents/{incident_id}/applied", "post"), ("/incidents/{incident_id}/again", "post"),
+            # Try it, hand over and recovery. They write only to FAULTLINE's own folder: tests/test_heal.py
+            ("/incidents/{incident_id}/try", "get"), ("/incidents/{incident_id}/try", "post"), ("/incidents/{incident_id}/recovery", "get"),
+            ("/incidents/{incident_id}/handover", "get"), ("/incidents/{incident_id}/handover/patch", "get"),
             # Files that a person opens. They are read in memory: tests/test_files.py
             ("/files", "get"), ("/files", "post"), ("/files/open", "post"), ("/files/{file_id}/investigate", "post")}
         assert api.signal()[0] == 202

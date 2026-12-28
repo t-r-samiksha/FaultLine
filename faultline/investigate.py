@@ -27,10 +27,12 @@ from faultline.engine.timeline import timeline
 from faultline.engine.trace import TracedConnector
 from faultline.engine.verdict import conclude, decide_verdict
 from faultline.env import load_env
+from faultline.copies import Recorder
 from faultline.formats import DetectionStatus, Investigation, ReplayOutcome, Story, SuspectStatus, VerdictType
 from faultline.llm.client import LLMClient
 from faultline.load import ConnectorProblem, load_connector
 from faultline.next_checks import look_further
+from faultline.recovery import healed
 from faultline.sandbox import SANDBOX_URL, SandboxError, open_sandbox, pipeline_with
 
 RUNS = Path("runs")        # in the folder where FAULTLINE was started
@@ -94,6 +96,7 @@ def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> 
             "result": run.verdict.verdict, "finding": run.verdict.finding, "cause_ids": run.verdict.cause_ids}
             | (run.replay.model_dump(include=VERDICT_INPUTS) if run.replay else {}), began)
         log.trace.state("investigating", step="impact")
+        run.healed = healed(run, results, histories)
         began, saved = time.monotonic(), len(run.evidence)
         run.impact = measure_impact(connector, log, results, histories, due)
         counted = log.trace.add("rule", "measure_impact", {
@@ -167,10 +170,11 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
                                f"{', '.join(clock_steps)}", lineage_id)
         return results, by_run, settle(connector, log, metric, jobs, llm)
     log.trace.state("investigating", step="replay")
+    recorder = Recorder(connector, log.path.parent, run.incident_id)
     try:
         with open_sandbox(connector, sandbox_url) as sandbox:
             began = time.monotonic()
-            copied = sandbox.load(connector, sorted(inputs - set(order)), compare_days(run.detection) + [day])
+            copied = sandbox.load(connector if connector.name == "files" else recorder, sorted(inputs - set(order)), compare_days(run.detection) + [day])
             copied_id = log.record(copied)
             log.trace.add("tool_call", "sandbox_load", {"tables": copied.result}, began).saved_as.append(copied_id)
             more_ids = [log.record(fact) for fact in sandbox.load_needed(undos.values())]
@@ -185,9 +189,12 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
             run.replay = search.outcome
             run.replay.evidence_ids = [lineage_id, copied_id, *more_ids]
             due = settle(connector, log, metric, jobs, llm, search)
+            run.no_copy = "This incident came from files, and they are never saved" if connector.name == "files" else recorder.finish(
+                sandbox, undos, results, order=order, code=code, metrics=metric_sql, records=connector.record_results_sql(), day=day.isoformat())
     except (SandboxError, NotAvailable) as error:
         log.trace.add("tool_call", "sandbox", {"error": str(error)})
         run.replay = no_replay(run, str(error), lineage_id)
+        recorder.forget()
         due = settle(connector, log, metric, jobs, llm)
     return results, by_run, due
 

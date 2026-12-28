@@ -17,3 +17,6 @@ runs/dbt/
 runs/duckdb/
 build/
 *.egg-info/
+runs/copies/
+runs/tries/
+runs/recovery/

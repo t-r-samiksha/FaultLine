@@ -121,6 +121,7 @@ class Worker:
         self.again_problem: dict[str, str] = {}     # why a round that a person asked for could not finish
         self.changed = threading.Condition()
         self.stopping = threading.Event()
+        self.when_idle = lambda: None       # called at every look of the watcher, to give back what nobody uses
         self.after_run = lambda: None       # called when a pipeline run has been looked at, to check approved fixes
         self.threads = [threading.Thread(target=target, daemon=True) for target in (self.work, self.watch)]
 
@@ -272,4 +273,5 @@ class Worker:
             except Exception as error:      # never stop watching
                 self.platform = "down"
                 print(f"Watcher: {type(error).__name__}", file=sys.stderr)
+            self.when_idle()
             self.stopping.wait(self.every)

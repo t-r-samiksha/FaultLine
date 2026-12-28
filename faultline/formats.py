@@ -484,6 +484,12 @@ class Story(BaseModel):
     counts: str | None = None       # how the counts of separate causes add up
 
 
+class Healed(BaseModel):
+    """The pipeline with the causes undone and everything else in place. The recovery check compares the company's real results with it."""
+    numbers: dict[str, float]
+    counts: list[dict] | None = None    # [{priority, result, records}]. None when the records could not be read
+
+
 class Investigation(BaseModel):
     """One saved run."""
     incident_id: str
@@ -504,6 +510,8 @@ class Investigation(BaseModel):
     rounds: list[Round] = []            # further checks for an open case, before the verdict
     rounds_stopped: str | None = None   # why they ended early
     verdict: Verdict | None = None      # None when nothing is wrong
+    healed: Healed | None = None        # only for a proven cause
+    no_copy: str | None = None          # why a person cannot try this incident again. None also in older reports
     not_looked_at: list[str] = []       # what no check covered, such as changes from long ago
     impact: Impact | None = None        # None when nothing is wrong
     domains: list[FailureDomain] = []   # which part of the platform failed

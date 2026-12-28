@@ -22,6 +22,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from faultline.again import CannotLookAgain, prepare as prepare_again
 from faultline.api.files import add_files
+from faultline.api.heal import add_heal
 from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown, usage_of
 from faultline.api.worker import Live, Worker
 from faultline.connect import Connection, check_connection
@@ -82,6 +83,7 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
         worker.start()
         yield
         worker.stop()
+        desk.close()
 
     app = FastAPI(title="FAULTLINE", lifespan=lifespan)
     app.state.worker = worker
@@ -153,7 +155,7 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
             if line and status in (None, line["status"]) and severity in (None, line["severity"]):
                 if len(items) == limit:         # one more exists, so there is a next page
                     return {"items": items, "next_cursor": items[-1]["incident_id"]}
-                items.append(line | {"fix": packages.status(line["incident_id"])})
+                items.append(line | {"fix": packages.status(line["incident_id"]), "recovery": (state := states.read(line["incident_id"])) and state.result})
         return {"items": items, "next_cursor": None}
 
     @api.get("/events")
@@ -198,7 +200,13 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
         return StreamingResponse(stream(live, after, lambda: status_of(find(incident_id))),
                                  media_type="text/event-stream", headers={"Cache-Control": "no-store"})
 
-    worker.after_run = add_fixes(api, find, packages, lambda: connector(platform_url), sandbox_url, worker)
+    check_fixes = add_fixes(api, find, packages, lambda: connector(platform_url), sandbox_url, worker)
+    check_incidents, desk, states = add_heal(api, find, store, packages, lambda: connector(platform_url), sandbox_url, worker, from_our_page, ApiError)
+
+    def after_run() -> None:
+        check_fixes()
+        check_incidents()
+    worker.after_run, worker.when_idle = after_run, desk.close_if_idle
     add_files(api, worker, from_our_page, ApiError)
     app.include_router(api)
     if page and (page / "index.html").exists():
@@ -379,7 +387,7 @@ def add_page(app: FastAPI, folder: Path) -> None:
 
     def show():
         return FileResponse(folder / "index.html", headers=only_here)
-    for path in ("/", "/live", "/connect", "/files", "/saved", "/incidents/{incident_id}", "/incidents/{incident_id}/approval", "/saved/incidents/{incident_id}"):
+    for path in ("/", "/live", "/connect", "/files", "/saved", "/incidents/{incident_id}", "/incidents/{incident_id}/approval", "/incidents/{incident_id}/apply", "/saved/incidents/{incident_id}"):
         app.get(path, include_in_schema=False)(show)
 
 
