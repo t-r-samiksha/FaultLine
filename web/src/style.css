@@ -158,3 +158,8 @@ dialog pre, .patch, .look { background: var(--air); padding: 14px; overflow: aut
   .connection, .connection tbody, .connection tr, .connection th, .connection td { display: block; } .connection thead { display: none; } .connection th, .connection td { border: 0; padding: 2px 0; } .connection tr { border-top: 1px solid var(--rule); padding: 12px 0; }
   .progress li { font-size: 14px; } .progress strong { font-size: 14px; } dialog { padding: 20px 18px; }
 }
+
+/* In the lists of Details the codes are useful, so they are shown */
+.panel.log li { max-width: none; } .log .tag .sr { position: static; clip-path: none; } .log .tag { white-space: nowrap; } .log .tag .sr::before { content: " "; }
+.log:not(.trace) li { grid-template-columns: 11rem 12rem minmax(0, 1fr); }
+@media (max-width: 860px) { .log:not(.trace) li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
