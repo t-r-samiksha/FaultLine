@@ -21,6 +21,7 @@ from faultline.engine.measure import day_text, measure_of, show as write
 from faultline.engine.newest import Runs, usual
 from faultline.engine.story import title_in
 from faultline.env import load_env
+from faultline.hints import HINTS, Hint
 from faultline.load import ConnectorProblem, load_connector
 from faultline.sandbox import SANDBOX_URL, Sandbox, SandboxError, open_sandbox
 from faultline.security.masking import mask
@@ -34,6 +35,7 @@ class Item(BaseModel):
     name: str
     state: Literal["ready", "missing", "not possible"]
     text: str
+    hint: Hint | None = None    # only when it is not ready
 
 
 class System(BaseModel):
@@ -77,7 +79,7 @@ def check_connection(connector, url: str | None = None, sandbox_url: str = SANDB
             state, text = "not possible", str(problem)
         except psycopg.Error as error:
             state, text = "missing", f"The platform answered: {error.diag.message_primary or type(error).__name__}"
-        found.items.append(Item(name=name, state=state, text=text))
+        found.items.append(Item(name=name, state=state, text=text, hint=None if state == "ready" else HINTS.get(name)))
         return state == "ready"
 
     if not ask("Read-only login", only_reads):
@@ -303,6 +305,8 @@ def show(found: Connection) -> None:
     print(f"\nConnection to {found.platform_title}\n")
     for item in found.items:
         print(f"  {item.state.upper():<13} {item.name}: {item.text}")
+        if item.hint:
+            print(f"{'':<16}Good for: {item.hint.good_for}\n{'':<16}Write:    {item.hint.write}\n{'':<16}Example:  {item.hint.example}")
     print("\n  Best verdict that is possible")
     for text in found.best:
         print(f"    {text}")

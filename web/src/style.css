@@ -209,3 +209,4 @@ dialog pre, .patch, .look { background: var(--air); padding: 14px; overflow: aut
 .parts, .tests { margin-top: 18px; } .parts h3, .tests h3 { font-size: 18px; margin: 0; max-width: 40em; } .tests details form { max-width: 40rem; }
 .examples { margin-top: 12px; width: auto; min-width: min(100%, 34rem); } .examples caption { text-align: left; color: var(--soft); padding-bottom: 4px; } .examples th, .examples td { text-align: left; padding: 6px 18px 6px 0; border-top: 1px solid var(--rule); }
 @media (max-width: 860px) { .parts > li, .tests > li { grid-template-columns: minmax(0, 1fr); } .check select { min-width: 0; width: 100%; } .examples th, .examples td { padding-right: 10px; overflow-wrap: anywhere; } }
+.hint { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; margin: 8px 0 4px; }

@@ -78,3 +78,27 @@ def test_the_postgres_way_escapes_percent_signs_by_itself():
     assert "LIKE 'a%%'" in tiny.record_results_sql() and tiny.record_results_sql().endswith("WHERE day = %s")
     assert "LIKE 'a%'" in tiny.metric_sql("counted_pct")        # this one runs without a parameter
     assert Tiny.schemas() == ["ops", "build"] and tiny.undo({"layer": "config", "k": None}, [date(2030, 1, 1)])[0] is None
+
+
+def test_the_check_says_what_to_write_for_each_missing_part(tmp_path):
+    from faultline.connect import KINDS, check_connection
+    from faultline.hints import HINTS
+    make("normal", tmp_path / "shop.duckdb")
+    found = check_connection(ShortShop, str(tmp_path / "shop.duckdb"), "postgresql://nobody@127.0.0.1:1/none")
+    state = {item.name: item for item in found.items}
+    assert found.can_start and state["Test run in the sandbox"].state == "ready", state["Test run in the sandbox"].text
+    assert state["The number"].hint is None and "Published(" in state["The number as first published"].hint.example
+    assert set(state) == set(HINTS) and {f"Earlier versions of {words}" for words in KINDS.values()} <= set(HINTS)      # no part without a hint
+
+
+def test_doing_what_the_hint_for_settings_says_makes_the_part_ready(tmp_path):
+    from faultline.connect import earlier_versions
+    from faultline.connect import Missing
+
+    class WithSetting(ShortShop):
+        undo = [Setting("limits", "closes_at", {"place": "place"})]
+    make("normal", tmp_path / "shop.duckdb")
+    with ShortShop(str(tmp_path / "shop.duckdb")) as shop, pytest.raises(Missing):
+        earlier_versions(shop, "config")
+    with WithSetting(str(tmp_path / "shop.duckdb")) as shop:
+        assert earlier_versions(shop, "config").startswith("Kept.") and earlier_versions(shop, "code").startswith("Kept.")

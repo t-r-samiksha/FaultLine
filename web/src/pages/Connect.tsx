@@ -36,7 +36,8 @@ export function Connect({ found, problem, busy, check }: { found: Connection | n
             <tbody>{found.items.map((item) => (
               <tr key={item.name}>
                 <td><b className={item.state === "ready" ? "ok-text" : item.state === "missing" ? "warn-text" : "bad-text"}>{WORDS[item.state]}</b></td>
-                <th scope="row">{item.name}</th><td>{item.text}</td>
+                <th scope="row">{item.name}</th>
+                <td>{item.text}{item.hint && <details><summary>What to write</summary><p>{item.hint.good_for}.</p><p>{item.hint.write}.</p><pre className="hint">{item.hint.example}</pre></details>}</td>
               </tr>))}</tbody>
           </table></div>
         )}

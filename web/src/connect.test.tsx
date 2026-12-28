@@ -34,3 +34,10 @@ it("shows no result when the check could not run", () => {
   expect(html(null, "The API answered 500")).toContain("could not run");
   expect(html(null, "x")).not.toContain("Best verdict");
 });
+
+it("says for a missing part what it is good for, what to write and an example, and nothing for a ready one", () => {
+  const hint = { good_for: "Only listed changes can be tested", write: "`changes`: what was changed", example: 'changes = Changes("SELECT 1")' };
+  const page = html({ ...found, items: [found.items[0], { ...found.items[1], hint }] });
+  expect(page).toMatch(/What to write[\s\S]*Only listed changes can be tested[\s\S]*what was changed[\s\S]*Changes\(/);
+  expect(page.split("What to write")).toHaveLength(2);
+});

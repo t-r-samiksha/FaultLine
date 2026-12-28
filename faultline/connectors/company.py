@@ -137,6 +137,7 @@ class Setting:
         file = "/".join(["settings", self.table, self.column, *map(str, keys)])
         return Undo(f"Set {self.column} of {' '.join(map(str, keys))} to {change['before_ref']} again instead of {change['after_ref']}", self.table,
                     f"UPDATE {self.table} SET {self.column} = %s WHERE {where}", params=(change["before_ref"], *keys, change["after_ref"]),
+                    changes_shape=bool(change.get("newest")),       # of two changes of one setting, the newer one is undone first
                     setting=SettingFix(file, str(change["after_ref"]), str(change["before_ref"]), change["effective_at"]))
 
     def now(self, company, file: str) -> str | None:
@@ -245,7 +246,13 @@ FROM ({self.published.sql}) every_number WHERE day > ({self._newest_day()}) - ""
         return dict(self.conn.execute(f"SELECT kept.step, kept.sql FROM ({self.steps.sql}) kept JOIN ({self._newest_of_each_step()}) newest ON newest.step = kept.step AND newest.version = kept.version").fetchall())
 
     def kept_versions(self) -> Fact:
-        return self._ask(self._safe(f"SELECT 'code' AS kind, count(DISTINCT step) AS things, count(*) AS versions FROM ({self.steps.sql}) kept"))
+        """The earlier value of a setting is in the change log itself, so it is kept when the connector can put one back."""
+        query = f"SELECT 'code' AS kind, count(DISTINCT step) AS things, count(*) AS versions FROM ({self.steps.sql}) kept"
+        layers = sorted({way.layer for way in self.said.get("undo", []) if isinstance(way, Setting)})
+        if layers:
+            names = ", ".join("'" + layer.replace("'", "''") + "'" for layer in layers)
+            query += f"\nUNION ALL SELECT 'config', count(DISTINCT target), count(*) FROM ({self.said['changes'].sql}) every_change WHERE layer IN ({names}) AND before_ref IS NOT NULL"
+        return self._ask(query)
 
     def job_runs(self, since: datetime, until: datetime) -> Fact:
         more = "".join(f", {name}" for name in ("message", "account") if self._runs_have(name))
@@ -322,9 +329,11 @@ count(*) FILTER (WHERE {self._bad(metric)} AND {self._important()}) AS priority_
     def changes(self, since: datetime, until: datetime) -> Fact:
         fact = self._ask(self._safe(f"SELECT * FROM ({self.said["changes"].sql}) every_change") + " WHERE effective_at >= %s AND effective_at < %s ORDER BY effective_at, ref", (since, until))
         ran = dict(self.conn.execute(self._safe(f"SELECT step, max(version) FROM ({self.runs.sql}) every_run") + " WHERE status = %s GROUP BY 1", (self.runs.success,)).fetchall()) if fact.result else {}
+        newest = {change["target"]: change["ref"] for change in fact.result}        # oldest first, so the last one stays
         for change in fact.result:
             after = version_in(change.get("after_ref")) if change["layer"] == "code" else None
             change |= {"before_ref": change.get("before_ref"), "after_ref": change.get("after_ref"), "logged": change.get("logged", True),
+                       "newest": newest[change["target"]] == change["ref"],
                        "ran": change.get("ran", None if after is None else after <= (ran.get(change["target"]) or 0))}
         return fact
 
