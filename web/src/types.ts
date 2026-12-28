@@ -278,6 +278,9 @@ export interface Connection {
 
 // Level 2: a tested fix that waits for a person.
 export interface FixTest { passed: boolean; text: string; records: number | null }
+/** One line of the agent's notebook. step_id is the step of the trace that it comes from. */
+export interface NotebookLine { step_id: number; by: "AI" | "code"; kind: "noticed" | "suspects" | "tested" | "wrong" | "next" | "stopped" | "wrote"; text: string; evidence_ids: string[] }
+
 /** Try it: a change that can be switched, and what the sandbox gave for one choice. */
 export interface Switch { suspect_id: string; change_ref: string; summary: string; is_cause: boolean; older: boolean; built_on: string | null; carries: string | null }
 export interface TryOverview { available: boolean; why?: string | null; switches: Switch[]; made?: string }

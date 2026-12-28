@@ -231,7 +231,7 @@ def test_no_endpoint_changes_the_platform(merged, quick):
         paths = api.ask("/openapi.json", base="")[1]["paths"]
         assert {(path.removeprefix("/api/v1"), method) for path, item in paths.items() for method in item} == {
             ("/health", "get"), ("/signals", "post"), ("/incidents", "get"), ("/incidents/{incident_id}", "get"),
-            ("/incidents/{incident_id}/events", "get"), ("/incidents/{incident_id}/trace", "get"),
+            ("/incidents/{incident_id}/events", "get"), ("/incidents/{incident_id}/trace", "get"), ("/incidents/{incident_id}/notebook", "get"),
             ("/events", "get"), ("/usage", "get"), ("/connection", "get"),
             # Level 2. They write only to FAULTLINE's own folder: tests/test_fixes.py checks that too.
             ("/incidents/{incident_id}/fixes", "get"), ("/incidents/{incident_id}/package", "get"),

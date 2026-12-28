@@ -28,6 +28,7 @@ from faultline.engine.trace import TracedConnector
 from faultline.engine.verdict import conclude, decide_verdict
 from faultline.env import load_env
 from faultline.copies import Recorder
+from faultline.first_suspicion import FirstSuspicion
 from faultline.formats import DetectionStatus, Investigation, ReplayOutcome, Story, SuspectStatus, VerdictType
 from faultline.llm.client import LLMClient
 from faultline.load import ConnectorProblem, load_connector
@@ -60,7 +61,7 @@ def investigate(connector, metric: str, folder: Path = RUNS, sandbox_url: str = 
 
 
 def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> None:
-    run, results, histories, due = log.run, {}, {}, None
+    run, results, histories, due, guess = log.run, {}, {}, None, FirstSuspicion()
     earlier = earlier_reports(log.path.parent, connector.name)
     wrong, runs = wrong_days_in(earlier), Runs(connector, earlier)
     numbers = [detect(connector, log, name, wrong.get(name, ()), runs) for name in connector.watched_metrics(metric)]
@@ -84,7 +85,7 @@ def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> 
             found.severity = severity(affected, run.location.priority_bad, connector.priority_limit)
             log.trace.rule("severity", affected_pct=affected, priority_bad=run.location.priority_bad,
                            priority_limit=connector.priority_limit, result=found.severity)
-            results, histories, due = find_cause(connector, log, metric, sandbox_url, jobs, llm)
+            results, histories, due = find_cause(connector, log, metric, sandbox_url, jobs, llm, guess)
         log.trace.state("investigating", step="verdict")
         began = time.monotonic()
         conclude(run)
@@ -108,6 +109,7 @@ def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> 
         run.domains, run.story = find_domains(run), Story(causes=how_causes_work(run), counts=how_counts_add_up(run))
         log.trace.rule("failure_domain", result=[d.name for d in run.domains])
         assist(connector, log, llm)         # after the verdict. The AI can choose what to check next. It never decides the verdict
+        guess.take(last=True)
         report_on_note(run)
         run.next_steps = next_steps(run)
         run.timeline = timeline(run)
@@ -140,7 +142,7 @@ def count_priority(connector, log, wrong: list[str]) -> None:
         run.location.priority_bad = fact.result[0]["priority_bad"]
 
 
-def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: LLMClient) -> tuple[dict, dict, tuple[Fact, str] | None]:
+def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: LLMClient, guess: FirstSuspicion) -> tuple[dict, dict, tuple[Fact, str] | None]:
     """List the suspects, copy the inputs to the sandbox, replay, and check further if the case is still open.
 
     Returns every record's result in each run, every number by day in each run, and how many records were due if that was read."""
@@ -170,6 +172,7 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
                                f"{', '.join(clock_steps)}", lineage_id)
         return results, by_run, settle(connector, log, metric, jobs, llm)
     log.trace.state("investigating", step="replay")
+    guess.start(log, llm)
     recorder = Recorder(connector, log.path.parent, run.incident_id)
     try:
         with open_sandbox(connector, sandbox_url) as sandbox:
@@ -187,6 +190,7 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
 
             search = Search(run.suspects, run_with, run.detection, log, others)
             run.replay = search.outcome
+            guess.take()
             run.replay.evidence_ids = [lineage_id, copied_id, *more_ids]
             due = settle(connector, log, metric, jobs, llm, search)
             run.no_copy = "This incident came from files, and they are never saved" if connector.name == "files" else recorder.finish(

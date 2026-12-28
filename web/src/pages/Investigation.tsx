@@ -4,6 +4,7 @@ import { Activity } from "../components/Activity";
 import { EvidenceDialog, EvidenceLog, OpenEvidence, Tags } from "../components/Evidence";
 import { Impact } from "../components/Impact";
 import { Layers } from "../components/Layers";
+import { NotebookLive } from "../components/Notebook";
 import { MetricChart } from "../components/MetricChart";
 import { Progress } from "../components/Progress";
 import { NotChecked, Proof } from "../components/Proof";
@@ -137,6 +138,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
           <Layers report={tried ? reportWith(report, tried) : report} />
           {!isSaved && !running && !fromFiles && d.status === "incident" && report.complete && <TryIt report={report} onResult={setTried} />}
         </div>}
+        {running && !isSaved && <NotebookLive report={report} running />}
         {running && <Activity steps={report.trace?.items ?? []} />}
         {!report.complete && !running && <p className="panel">This investigation did not finish, so the report is incomplete.</p>}
         {d && (d.status === "normal" ? (
@@ -153,6 +155,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
             {fromFiles && !running && <p className="panel">This incident came from files, so there is no system on which a fix could be tested. <a href="/files">Open files again</a> to add what is missing.</p>}
             {(running || proven) && <Why report={report} />}
             {!running && proven && <NotChecked report={report} />}
+            {!running && !isSaved && <NotebookLive report={report} />}
             {!isSaved && !running && !fromFiles && report.verdict && [null, undefined, "no_fix", "sent_back", "rejected", "not_recovered"].includes(report.fix) && <SendBackForm key={report.sent_back?.round ?? 0} report={report} />}
           </>
         ))}

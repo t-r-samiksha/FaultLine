@@ -21,7 +21,7 @@ export function Trace({ trace }: { trace?: TraceData }) {
       <ol>
         {trace.items.map((t) => (
           <li key={t.step_id}>
-            <span className="quiet">{t.step_id}</span>
+            <span className="quiet"><i id={`step-${t.step_id}`} tabIndex={-1}>{t.step_id}</i></span>
             <span>{KINDS[t.kind]}</span>
             <b>{t.name.replaceAll("_", " ")}</b>
             <span className="detail">{detailText(t.detail)} <Tags ids={t.saved_as ?? []} /></span>

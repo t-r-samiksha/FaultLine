@@ -1,7 +1,7 @@
 """Every word we send to the model, except the data. Change PROMPT_VERSION whenever a prompt changes."""
 from faultline.formats import VerdictType
 
-PROMPT_VERSION = "p3"
+PROMPT_VERSION = "p4"
 
 SYSTEM = """\
 You help investigate data incidents. You suggest; you do not decide.
@@ -54,7 +54,8 @@ next check.
 
 - ideas: up to five possible explanations. For each, give the idea, the
   evidence IDs that made you think of it, and the check_id that would test it,
-  or null if no listed check would. Word each one as a possibility.
+  or null if no listed check would. Word each one as a possibility. Leave out
+  an idea for which you can cite no evidence ID.
 - next_check_id: the one check to run next, copied exactly from
   <allowed_checks>, or null if none would help.
 - reason: one sentence on what that check would tell us.
@@ -65,6 +66,21 @@ you want is not listed, describe the information in missing_information.
 <allowed_checks>
 {checks}
 </allowed_checks>
+
+<untrusted_data>
+{data}
+</untrusted_data>
+"""
+
+FIRST_SUSPICION = """\
+Task: other code will now test these changes one by one. Before it starts,
+name the one change that you would look at first.
+
+- suspect_id: one of {suspects}
+- reason: one or two short sentences in plain words, for a person who does not
+  program. Say which facts made you look there, such as the time, the step that
+  looks wrong or what the wrong records share. Word it as a suspicion.
+- evidence_ids: the facts that you used
 
 <untrusted_data>
 {data}

@@ -193,3 +193,12 @@ dialog pre, .patch, .look { background: var(--air); padding: 14px; overflow: aut
 .apply ol.steps li { padding-bottom: 10px; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: no-preference) { .switch i::before { transition: left .15s; } }
 @media (max-width: 860px) { .try { grid-template-columns: minmax(0, 1fr); } .switch { grid-template-columns: 46px minmax(0, 1fr); } .switch b { grid-column: 2; } }
+
+/* The agent's notebook */
+.notebook ol { margin-top: 6px; } .notebook li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0 18px; padding: 9px 0; border-top: 1px solid var(--rule); max-width: 62em; }
+.notebook li > span:first-child { color: var(--soft); font-size: 15px; padding-top: 1px; } .notebook li.same > span:first-child { visibility: hidden; } .notebook li.same { border-top: 0; padding-top: 0; }
+.notebook .by { font-weight: 640; } .notebook .AI { background: #e8eefb; margin-inline: -12px; padding-inline: 12px; border-radius: 3px; } .notebook .wrong p b:first-child { color: var(--unsure); }
+.notebook li p { max-width: 46em; } .notebook .from { font-size: 15px; margin-left: 6px; }
+.trace li i { font-style: normal; } .trace li:has(i:focus) { background: #e8eefb; } .trace li i:focus { outline: none; }
+.link { border: 0; background: none; padding: 3px 2px; font-weight: 500; text-decoration: underline; text-decoration-color: #9db4da; text-underline-offset: 3px; }
+@media (max-width: 860px) { .notebook li { grid-template-columns: minmax(0, 1fr); } .notebook li.same > span:first-child { display: none; } }

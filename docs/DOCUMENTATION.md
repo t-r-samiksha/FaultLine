@@ -1049,14 +1049,15 @@ After every pipeline run, FAULTLINE also looks at the newest 20 incidents that a
 
 ### 12.1 When it works
 
-**The AI can choose what to check next. It never decides the verdict.** It works at four moments:
+**The AI can choose what to check next. It never decides the verdict.** It works at five moments:
 
-1. **While a case is still open**, before the verdict. It reads the team's notes and chooses the next check from our fixed list.
-2. **After the verdict.** It explains the result in plain words. If the case was never open, it also reads the notes only now.
-3. **When a person asks for fixes.** It drafts SQL for the broken step (section 11.3).
-4. **When an incident is given as files.** It suggests what an unknown file is and finds changes in messy logs (section 6.5).
+1. **Beside the first replays.** It names the change that it suspects most, with a reason. This is only for the notebook (section 12.4).
+2. **While a case is still open**, before the verdict. It reads the team's notes and chooses the next check from our fixed list.
+3. **After the verdict.** It explains the result in plain words. If the case was never open, it also reads the notes only now.
+4. **When a person asks for fixes.** It drafts SQL for the broken step (section 11.3).
+5. **When an incident is given as files.** It suggests what an unknown file is and finds changes in messy logs (section 6.5).
 
-Our own code runs each check, and the fixed rules of section 10.6 look at the result. What the model says is never evidence, and a PROVEN result is never put to it. Before the first call, the connector ends its snapshot, so the pipeline can run while the model thinks.
+Our own code runs each check, and the fixed rules of section 10.6 look at the result. What the model says is never evidence, and a PROVEN result is never put to it. Before it reads the notes, the connector ends its snapshot, so the pipeline can run while the model thinks.
 
 | Job | Our code | LLM |
 | --- | --- | --- |
@@ -1093,6 +1094,7 @@ A case is open when the fixed rules would say INSUFFICIENT_EVIDENCE. Then there 
 | Call | Input | Output | What our code does with it |
 | --- | --- | --- | --- |
 | `extract_changes` | Masked notes | Possible changes, each with an exact quote | Looks for the same change in the platform's own records. Only a match becomes a suspect, marked "from a note". The others are shown as unconfirmed leads |
+| `first_suspicion` | The number, the first wrong step, what the wrong records share and the changes. No result of a replay | One change from the list, with a reason | Keeps it, and compares it with the proof at the end. Nothing else uses it |
 | `suggest_next_check` | The open case | The ID of one check | Runs that check, at most three times and only for an open case. A result is evidence; the suggestion is not. The fixed rules then decide |
 | `write_report` | The verdict and facts, already decided | Sentences with evidence IDs | Refuses unknown IDs and numbers that are not in the facts |
 | `write_fix` | The SQL of one step, now and earlier, the proven cause and column names | Up to two drafts, each with a title and SQL | Refuses anything but one `SELECT`, then runs the five tests |
@@ -1109,6 +1111,18 @@ A case is open when the fixed rules would say INSUFFICIENT_EVIDENCE. Then there 
 - Limits: 20 calls and 2 minutes for one investigation, and the same again for one round of drafting. For Groq's free plan each request stays under 12,000 characters with a reply of at most 2,000 tokens.
 
 The prompts are in `faultline/llm/prompts.py`. Tests run every fault with a helpful, a broken and a hostile fake model, and the verdict, causes and impact are the same as without one.
+
+### 12.4 The agent's notebook
+
+The page tells the investigation in simple sentences: what it noticed, its suspects, what it tested, where it was wrong, what it did next and why it stopped (`faultline/notebook.py`).
+
+- Every line is made from one real step of the trace and links to it. The notebook is worked out when somebody reads it, so it can hold nothing that the trace or the report does not hold.
+- Every line says who did it: the AI or the code. With the AI off, the code's steps still tell the whole story.
+- It grows while the investigation runs.
+- **First suspicion** (`faultline/first_suspicion.py`): before the replays, the AI may name one change. The question is asked in a thread of its own, and the investigation never waits for the answer. If there is none at the end, the notebook says so. After a proof, the notebook says whether the AI was right. If nothing was proven, it says that nobody can tell.
+- It is not asked when fewer than two changes are left, because then there is nothing to choose.
+
+**How this could fail.** The AI's reason can sound convincing and still be wrong. So it is marked as the AI's, and the result of the proof stands below it.
 
 ---
 
@@ -1175,6 +1189,7 @@ For Demo Parcel Network a run is due every day, with one hour of grace. Its date
 | GET | `/incidents/{id}` | The full report of one incident, with progress |
 | GET | `/incidents/{id}/events` | Live progress stream |
 | GET | `/incidents/{id}/trace` | Reasoning trace, JSON or Markdown |
+| GET | `/incidents/{id}/notebook` | The same investigation in simple sentences, each with its step, `AI` or `code`, and its evidence |
 | POST | `/incidents/{id}/again` | Send an incident without a fix back with a note |
 | POST | `/incidents/{id}/package` | Draft and test fixes |
 | GET | `/incidents/{id}/fixes` | Fixes and test results |
@@ -1617,10 +1632,11 @@ The page answers in this order. The first two parts fit on the first screen.
 | Proof and impact | A grid for one or two causes, a list of runs for more, and how many records got the wrong result |
 | How we know | The claims of the verdict, each with its evidence. When nothing is proven, this comes first, and then what we could not check and what would settle it |
 | What we could not check | What was missing for the verdict, and that changes from more than 30 days ago were not looked at. Also shown for a proof |
+| The agent's notebook | The investigation in simple sentences, each marked AI or code and linked to its step in the trace (section 12.4). While it runs, the newest lines. Afterwards the first six, and a button for all |
 | Only when needed | What a person can do now, "Sent back by an engineer", "Send it back with a note" |
 | Details, closed | Checks of an open case, the number by day, every change, each step, other numbers, timeline, the report as text, what the AI added, the trace and the evidence log |
 
-While an investigation runs, the page also shows its progress and the newest steps.
+While an investigation runs, the page also shows its progress, the notebook as it grows and the newest steps.
 
 **The layers.** Time runs from left to right. From the first wrong step on, the layers have slipped, by a distance that follows the size of the change. The picture shows no break when no wrong step was found, and says so. It also shows none for NOT_CAUSED_BY_KNOWN_CHANGE, because then the pipeline did its work. A step that stopped has a look of its own, the same for every company: from that step on, today's part of the layers is empty behind a wall, with the words "Stopped here". With more than six steps, healthy neighbours are drawn as one layer. The colours of the layers are too similar to tell steps apart, so every layer has its name on it.
 

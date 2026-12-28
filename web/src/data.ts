@@ -1,7 +1,7 @@
 // The only file that loads data. Live data comes from the API, and only with GET requests: no token is needed or held here.
 // Saved runs are always labelled "Saved run". Only the demo has them: the installed page is built without (see vite.config.ts).
 import { files, withCompanyName } from "./saved";
-import type { IncidentRow, Report, TraceStep } from "./types";
+import type { IncidentRow, NotebookLine, Report, TraceStep } from "./types";
 
 // In development the page has its own server. Otherwise the API itself serves the page.
 export const API = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://127.0.0.1:8000/api/v1" : "/api/v1");
@@ -52,6 +52,7 @@ export async function get<T>(path: string): Promise<T> {
 }
 
 export const readReport = (id: string) => get<Report>(`/incidents/${encodeURIComponent(id)}`);
+export const readNotebook = async (id: string) => (await get<{ lines: NotebookLine[] }>(`/incidents/${encodeURIComponent(id)}/notebook`)).lines;
 export const readIncidents = async () => (await get<{ items: IncidentRow[] }>("/incidents?limit=50")).items;
 
 const STEP_EVENTS = ["state", "tool_call", "replay", "rule", "verdict", "llm_call"];

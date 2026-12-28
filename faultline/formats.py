@@ -397,6 +397,14 @@ class Assistant(BaseModel):
     evidence_ids: list[str] = []
 
 
+class Suspicion(BaseModel):
+    """The change that the AI suspected most before the first replay. It never changed the search or the verdict."""
+    suspect_id: str
+    reason: str
+    evidence_ids: list[str]
+    asked_at: datetime
+
+
 class WrittenReport(BaseModel):
     """The verdict in plain words. The verdict itself is in Verdict."""
     written_by: Literal["llm", "template"]
@@ -520,5 +528,6 @@ class Investigation(BaseModel):
     story: Story | None = None
     report: WrittenReport | None = None         # None when nothing is wrong
     assistant: Assistant | None = None          # None when nothing is wrong
+    first_suspicion: Suspicion | None = None    # None when the AI was off, did not answer, or had nothing to choose
     trace: Trace = Field(default_factory=Trace)
     evidence: list[Evidence] = []

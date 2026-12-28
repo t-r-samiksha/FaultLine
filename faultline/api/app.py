@@ -32,6 +32,7 @@ from faultline.formats import Investigation, Trace
 from faultline.fixes import CannotFix, Decision, Package, Packages, as_markdown, check_recovery, propose
 from faultline.investigate import RUNS
 from faultline.llm.client import LLMClient
+from faultline.notebook import notebook
 from faultline.security.masking import mask
 from faultline.sandbox import SANDBOX_URL, SandboxError
 
@@ -187,6 +188,13 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
             return PlainTextResponse(trace_markdown(report), media_type="text/markdown",
                                      headers={"X-Content-Type-Options": "nosniff"})
         return report.get("trace") or Trace().model_dump()
+
+    @api.get("/incidents/{incident_id}/notebook")
+    def read_notebook(incident_id: str) -> dict:
+        """The investigation in simple sentences, also while it runs. Every line names the step of the trace that it comes from."""
+        live = worker.live(incident_id)
+        report = find(incident_id)
+        return {"incident_id": incident_id, "lines": notebook(report, live.read()[0] if live else steps_of(report))}
 
     @api.get("/incidents/{incident_id}/events")
     def events(incident_id: str, last_event_id: str | None = Header(None)) -> StreamingResponse:
