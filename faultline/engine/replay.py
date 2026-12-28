@@ -7,6 +7,7 @@ from typing import Callable
 from faultline.connectors.base import Fact
 from faultline.engine.chains import chains, with_earlier, with_later
 from faultline.engine.detect import compare_with
+from faultline.engine.measure import show
 from faultline.formats import (Detection, DetectionStatus, Layer, Moved, ReplayOutcome, ReplayRun, Suspect,
                                SuspectStatus)
 from faultline.sandbox import SandboxError
@@ -248,9 +249,8 @@ def search(suspects: list[Suspect], ids: list[str], runner: Runner,
         outcome.missing.append(f"The sandbox could not run the pipeline{why_failed(everything)}")
         return
     if not everything.is_bad or not runner.matches_live(everything):
-        live = "missing" if detection.actual is None else detection.actual
-        outcome.missing.append(f"The sandbox gives {everything.metric_value} but the live number is "
-                               f"{live}, so replay cannot be trusted")
+        outcome.missing.append(f"The sandbox gives {show(everything.metric_value, detection.measure)} but the live number is "
+                               f"{show(detection.actual, detection.measure)}, so replay cannot be trusted")
         return
     outcome.reproduced_live = True
 
