@@ -1,0 +1,80 @@
+"""The short way to connect a company. The same company, described in 30 lines, must lead to the same results as with a full connector."""
+from datetime import date
+
+import pytest
+
+from faultline.connectors.base import NotAvailable, PlatformError
+from faultline.connectors.company import Changes, Copy, DuckDbCompany, Records, ReplaceValue, Runs, Setting, SqlCompany, Steps, TheNumber, version_in
+from faultline.investigate import investigate
+from tests.short_shop import ShortShop
+from tests.shop import DAY, Shop, make
+
+pytest.importorskip("duckdb")
+
+
+def result(run):
+    impact = run.impact and run.impact.available and {g.name: (g.records, g.difference) for g in run.impact.groups if g.name not in ("missing_in_both", "correct")}
+    return {"number": (run.detection.actual, run.detection.status), "verdict": run.verdict and (run.verdict.verdict, run.verdict.finding),
+            "causes": run.verdict and sorted(s.change_ref for s in run.suspects if s.suspect_id in run.verdict.cause_ids), "impact": impact,
+            "step": run.location and run.location.first_bad_step, "groups": run.location and [(s.field, s.value) for s in run.location.shared_by_affected],
+            "headline": run.story and run.story.headline, "severity": run.detection.severity}
+
+
+@pytest.mark.parametrize("case", ["normal", "proven", "separate", "real", "open", "down"])
+def test_the_short_way_gives_the_same_result(case, tmp_path):
+    make(case, tmp_path / "shop.duckdb")
+    found = {}
+    for company in (Shop, ShortShop):
+        with company(str(tmp_path / "shop.duckdb")) as connector:
+            found[company] = result(investigate(connector, "revenue", folder=tmp_path / company.__name__))
+    assert found[ShortShop] == found[Shop]
+
+
+def test_a_part_that_is_missing_is_named_at_once():
+    with pytest.raises(PlatformError, match="does not say yet: runs, copies"):
+        class Half(DuckDbCompany):
+            name, title, schemas = "half", "Half", ["main"]
+            number = TheNumber("n", "N", step="s", sql="SELECT 1")
+            records = Records("rows", good="good", bad="bad", sql="SELECT 1")
+            steps, changes = Steps("SELECT 1"), Changes("SELECT 1")
+
+
+def test_only_named_tables_are_copied_and_private_columns_are_replaced(tmp_path):
+    make("normal", tmp_path / "shop.duckdb")
+    with ShortShop(str(tmp_path / "shop.duckdb")) as shop:
+        columns, blocks = shop.copy_table("payments", [DAY])
+        text = b"".join(blocks).decode()
+        assert columns[0] == ("order_no", "text") and "O00" not in text and text.count("\n") > 500
+        with pytest.raises(NotAvailable, match="does not say"):
+            shop.copy_table("releases", [DAY])
+        with pytest.raises(NotAvailable):
+            shop.first_bad_at("revenue", DAY, "o.country; DROP", "x")
+        assert not hasattr(shop, "notes") and not hasattr(shop, "published_history")        # not said, so the engine does not ask
+
+
+def test_values_and_settings_are_put_back():
+    change = {"layer": "source", "old_code": "A1", "new_code": "A9", "before_ref": "10:00", "after_ref": "12:00", "place": "X", "effective_at": "2030-01-01T00:00:00+00:00"}
+    undo = ReplaceValue("source", "events", "place_code", old="old_code", new="new_code").make(None, change)
+    assert (undo.name, undo.sql, undo.params) == ("events", "UPDATE events SET place_code = %s WHERE place_code = %s", ("A1", "A9"))
+    assert ReplaceValue("source", "events", "place_code", old="gone").make(None, change) is None
+    setting = Setting("limits", "closes_at", {"place": "place"}).make(None, change)
+    assert setting.params == ("10:00", "X", "12:00") and setting.setting.file == "settings/limits/closes_at/X" and setting.setting.earlier == "10:00"
+
+
+def test_versions_are_read_from_text():
+    assert [version_in(text) for text in ("v12", 3, "version 7 (new)", None, "first")] == [12, 3, 7, None, None]
+
+
+def test_the_postgres_way_escapes_percent_signs_by_itself():
+    class Tiny(SqlCompany):
+        name, title, schemas = "tiny", "Tiny", ["ops", "build"]
+        default_url = ""
+        number = TheNumber("n", "N", step="s", sql="SELECT day, n AS value FROM s")
+        records = Records("rows", good="good", bad="bad", sql="SELECT * FROM r WHERE name LIKE 'a%'")
+        steps, runs, changes = Steps("SELECT 1"), Runs("SELECT 1"), Changes("SELECT 1")
+        copies = {"r": Copy()}
+        undo = [Setting("limits", "n", {"k": "k"})]
+    tiny = Tiny.__new__(Tiny)
+    assert "LIKE 'a%%'" in tiny.record_results_sql() and tiny.record_results_sql().endswith("WHERE day = %s")
+    assert "LIKE 'a%'" in tiny.metric_sql("counted_pct")        # this one runs without a parameter
+    assert Tiny.schemas() == ["ops", "build"] and tiny.undo({"layer": "config", "k": None}, [date(2030, 1, 1)])[0] is None
