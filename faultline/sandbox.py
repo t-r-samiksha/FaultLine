@@ -47,6 +47,14 @@ class Sandbox:
         finally:
             self.conn.close()
 
+    def stop(self) -> None:
+        """Called from another thread when a run takes too long. The run then fails."""
+        self.conn.cancel()
+
+    def contents_of(self, step: str) -> str:
+        """A question for `run`: one number that is different when anything in this step's table is different."""
+        return f"SELECT NULL::date, coalesce(sum(hashtext(whole::text)::bigint), 0) FROM {step} whole"
+
     def load(self, connector, tables: list[str], days: list[date]) -> Fact:
         """Copy the raw tables. The evidence keeps only the row counts."""
         not_too_big(connector, tables, days)

@@ -74,6 +74,14 @@ class NextCheck(Answer):
     missing_information: list[str]
 
 
+class FirstGuess(Answer):
+    """The change to look at first. It is compared with the proof later, and used for nothing else."""
+    suspect_id: str
+    reason: str
+    evidence_ids: list[str] = Field(min_length=1)
+    suspicious_instructions: list[SuspiciousInstruction]
+
+
 class Sentence(Answer):
     text: str
     evidence_ids: list[str] = Field(min_length=1)
@@ -167,6 +175,6 @@ class LLMResult(BaseModel):
     status: Literal["ok", "unavailable"]
     message: str                        # "ok" or "LLM unavailable"
     reason: str | None = None           # why it is unavailable
-    output: ExtractedChanges | NextCheck | Report | FixDrafts | FileGuesses | LogChanges | None = None
+    output: ExtractedChanges | NextCheck | FirstGuess | Report | FixDrafts | FileGuesses | LogChanges | None = None
     instructions_found: list[FoundInstruction] = []
     calls: list[CallRecord] = []

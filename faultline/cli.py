@@ -11,6 +11,7 @@ COMMANDS = {        # name -> (module with main(), what it does)
     "start": ("faultline.api.__main__", "run the watcher and the web page, on this computer only"),
     "investigate": ("faultline.investigate", "look at the newest number once"),
     "fix": ("faultline.fixes", "draft and test fixes for a proven incident"),
+    "check-change": ("faultline.check_change", "run a step's new SQL on today's data and on every solved incident, before it goes live"),
     "again": ("faultline.again", "investigate an incident again, with an engineer's note"),
     "open-files": ("faultline.open_files", "investigate an incident that was given as files"),
 }

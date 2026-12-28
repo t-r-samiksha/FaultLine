@@ -22,6 +22,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from faultline.again import CannotLookAgain, prepare as prepare_again
 from faultline.api.files import add_files
+from faultline.api.heal import add_heal
+from faultline.api.memory import add_memory
 from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown, usage_of
 from faultline.api.worker import Live, Worker
 from faultline.connect import Connection, check_connection
@@ -31,6 +33,7 @@ from faultline.formats import Investigation, Trace
 from faultline.fixes import CannotFix, Decision, Package, Packages, as_markdown, check_recovery, propose
 from faultline.investigate import RUNS
 from faultline.llm.client import LLMClient
+from faultline.notebook import notebook
 from faultline.security.masking import mask
 from faultline.sandbox import SANDBOX_URL, SandboxError
 
@@ -82,6 +85,7 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
         worker.start()
         yield
         worker.stop()
+        desk.close()
 
     app = FastAPI(title="FAULTLINE", lifespan=lifespan)
     app.state.worker = worker
@@ -153,7 +157,7 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
             if line and status in (None, line["status"]) and severity in (None, line["severity"]):
                 if len(items) == limit:         # one more exists, so there is a next page
                     return {"items": items, "next_cursor": items[-1]["incident_id"]}
-                items.append(line | {"fix": packages.status(line["incident_id"])})
+                items.append(line | {"fix": packages.status(line["incident_id"]), "recovery": (state := states.read(line["incident_id"])) and state.result})
         return {"items": items, "next_cursor": None}
 
     @api.get("/events")
@@ -176,7 +180,7 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
             progress["again_problem"] = worker.again_problem[incident_id]
         package = packages.read(incident_id)
         decided = [event.model_dump(mode="json") for event in of_package(package)] if package else []
-        return report | {"timeline": (report.get("timeline") or []) + decided, "status": status, "created_at": store.created_at(report), "progress": progress, "fix": package and package.status}
+        return report | {"timeline": (report.get("timeline") or []) + decided, "status": status, "created_at": store.created_at(report), "progress": progress, "fix": package and package.status, "recovery": states.read(incident_id)}
 
     @api.get("/incidents/{incident_id}/trace")
     def trace(incident_id: str, format: Literal["json", "md"] = "json"):
@@ -185,6 +189,13 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
             return PlainTextResponse(trace_markdown(report), media_type="text/markdown",
                                      headers={"X-Content-Type-Options": "nosniff"})
         return report.get("trace") or Trace().model_dump()
+
+    @api.get("/incidents/{incident_id}/notebook")
+    def read_notebook(incident_id: str) -> dict:
+        """The investigation in simple sentences, also while it runs. Every line names the step of the trace that it comes from."""
+        live = worker.live(incident_id)
+        report = find(incident_id)
+        return {"incident_id": incident_id, "lines": notebook(report, live.read()[0] if live else steps_of(report))}
 
     @api.get("/incidents/{incident_id}/events")
     def events(incident_id: str, last_event_id: str | None = Header(None)) -> StreamingResponse:
@@ -198,7 +209,15 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
         return StreamingResponse(stream(live, after, lambda: status_of(find(incident_id))),
                                  media_type="text/event-stream", headers={"Cache-Control": "no-store"})
 
-    worker.after_run = add_fixes(api, find, packages, lambda: connector(platform_url), sandbox_url, worker)
+    check_fixes = add_fixes(api, find, packages, lambda: connector(platform_url), sandbox_url, worker)
+    check_incidents, desk, states = add_heal(api, find, store, packages, lambda: connector(platform_url), sandbox_url, worker, from_our_page, ApiError)
+    learn = add_memory(api, store, packages, states, lambda: connector(platform_url), sandbox_url, worker, from_our_page, ApiError)
+
+    def after_run() -> None:
+        check_fixes()
+        check_incidents()
+        learn()             # last, because it needs to know which incidents are repaired
+    worker.after_run, worker.when_idle = after_run, desk.close_if_idle
     add_files(api, worker, from_our_page, ApiError)
     app.include_router(api)
     if page and (page / "index.html").exists():
@@ -379,7 +398,7 @@ def add_page(app: FastAPI, folder: Path) -> None:
 
     def show():
         return FileResponse(folder / "index.html", headers=only_here)
-    for path in ("/", "/live", "/connect", "/files", "/saved", "/incidents/{incident_id}", "/incidents/{incident_id}/approval", "/saved/incidents/{incident_id}"):
+    for path in ("/", "/live", "/connect", "/files", "/check", "/saved", "/incidents/{incident_id}", "/incidents/{incident_id}/approval", "/incidents/{incident_id}/apply", "/saved/incidents/{incident_id}"):
         app.get(path, include_in_schema=False)(show)
 
 

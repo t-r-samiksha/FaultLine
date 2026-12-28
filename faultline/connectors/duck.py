@@ -169,6 +169,12 @@ class DuckSandbox:
         self.db.close()
         self.folder.cleanup()
 
+    def stop(self) -> None:
+        self.db.raw.interrupt()
+
+    def contents_of(self, step: str) -> str:
+        return f"SELECT NULL::date, coalesce(sum(hash(whole) % 4294967296), 0) FROM {step} whole"
+
     def _fill(self, table: str, columns: list[tuple[str, str]], blocks) -> int:
         schema, plain = self.places.find(table) or (self.places.schemas[0], table)
         name = sql.Identifier(own_schemas(self.places, "inputs")[schema], plain).as_string()

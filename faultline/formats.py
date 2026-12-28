@@ -397,6 +397,24 @@ class Assistant(BaseModel):
     evidence_ids: list[str] = []
 
 
+class Suspicion(BaseModel):
+    """The change that the AI suspected most before the first replay. It never changed the search or the verdict."""
+    suspect_id: str
+    reason: str
+    evidence_ids: list[str]
+    asked_at: datetime
+
+
+class SeenBefore(BaseModel):
+    """A solved incident that looked like this one. A hint for a person and for the order of the tests. It is no evidence."""
+    incident_id: str
+    title: str
+    step: str | None = None         # the same first wrong step
+    groups: list[str] = []          # the same groups of records
+    suspect_ids: list[str] = []     # changes of the same kind as its cause
+    causes: list[str] = []          # what caused it
+
+
 class WrittenReport(BaseModel):
     """The verdict in plain words. The verdict itself is in Verdict."""
     written_by: Literal["llm", "template"]
@@ -484,6 +502,12 @@ class Story(BaseModel):
     counts: str | None = None       # how the counts of separate causes add up
 
 
+class Healed(BaseModel):
+    """The pipeline with the causes undone and everything else in place. The recovery check compares the company's real results with it."""
+    numbers: dict[str, float]
+    counts: list[dict] | None = None    # [{priority, result, records}]. None when the records could not be read
+
+
 class Investigation(BaseModel):
     """One saved run."""
     incident_id: str
@@ -504,6 +528,8 @@ class Investigation(BaseModel):
     rounds: list[Round] = []            # further checks for an open case, before the verdict
     rounds_stopped: str | None = None   # why they ended early
     verdict: Verdict | None = None      # None when nothing is wrong
+    healed: Healed | None = None        # only for a proven cause
+    no_copy: str | None = None          # why a person cannot try this incident again. None also in older reports
     not_looked_at: list[str] = []       # what no check covered, such as changes from long ago
     impact: Impact | None = None        # None when nothing is wrong
     domains: list[FailureDomain] = []   # which part of the platform failed
@@ -512,5 +538,7 @@ class Investigation(BaseModel):
     story: Story | None = None
     report: WrittenReport | None = None         # None when nothing is wrong
     assistant: Assistant | None = None          # None when nothing is wrong
+    seen_before: SeenBefore | None = None       # a hint from incident memory
+    first_suspicion: Suspicion | None = None    # None when the AI was off, did not answer, or had nothing to choose
     trace: Trace = Field(default_factory=Trace)
     evidence: list[Evidence] = []

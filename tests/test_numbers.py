@@ -206,3 +206,13 @@ def test_a_run_is_judged_against_the_companys_own_past(tmp_path):
 def test_a_change_that_also_moved_the_past_can_still_be_undone(tmp_path):
     assert in_the_sandbox(tmp_path, 1100.0, 1100.0) is False          # without it every day is higher, and today fits to them
     assert in_the_sandbox(tmp_path, 1100.0, 1000.0) is None           # today alone is too high, which is another problem
+
+
+def test_a_replay_that_does_not_match_says_both_numbers_in_the_unit():
+    from types import SimpleNamespace
+    from faultline.engine.replay import search
+    from faultline.formats import Measure, ReplayOutcome
+    runner = SimpleNamespace(try_set=lambda *_: SimpleNamespace(is_bad=True, metric_value=30212.4), matches_live=lambda _: False)
+    outcome = ReplayOutcome(reproduced_live=False)
+    search([], [], runner, SimpleNamespace(actual=28000.5, measure=Measure(kind="amount", unit="EUR")), outcome)
+    assert outcome.missing == ["The sandbox gives 30,212.40 EUR but the live number is 28,000.50 EUR, so replay cannot be trusted"]

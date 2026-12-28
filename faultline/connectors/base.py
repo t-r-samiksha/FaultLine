@@ -98,7 +98,7 @@ class DomainCheck:
 
 # What a connector may leave out. An engine that does not find one says that the check was not possible, or leaves the part out.
 OPTIONAL = {"numbers", "plain_names", "rows_to_copy", "history_tables", "published_history", "kept_versions", "notes", "release", "setting_now", "not_read", "other_changes", "code_behind",
-            "open_sandbox", "why_no_replay", "not_given"}
+            "open_sandbox", "why_no_replay", "not_given", "result_counts"}
 
 
 class Connector(Protocol):
@@ -236,6 +236,9 @@ class Connector(Protocol):
     def code_behind(self, change: dict) -> Fact | None:
         """One row about the commit behind a change of SQL: {found, commit, author, at, message, file, diff, link}, or {found: False, why}.
         None when there is no repository, or no SQL to compare. Leave this out if there is no repository."""
+
+    def result_counts(self, day: date) -> Fact:
+        """How many records have each result now, for the recovery check: {priority, result, records}. Every connector for a database has it already."""
 
     def open_sandbox(self):
         """A place to re-run the pipeline, when the platform needs another database engine than PostgreSQL. It has load, load_needed and run,

@@ -104,6 +104,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/signals -H "Authorization: Bearer $MON
 | --- | --- |
 | `faultline investigate` | Look at the newest number once, in the terminal |
 | `faultline fix INC-0001` | Draft and test fixes for a proven incident |
+| `faultline check-change STEP FILE.sql` | Before a change goes live: run it on today's data and on every solved incident |
 | `faultline again INC-0001 --name NAME --note TEXT` | Investigate again with what an engineer knows |
 | `faultline open-files FOLDER_OR_ZIP` | An incident given as files. This needs no connector |
 
@@ -153,6 +154,7 @@ Helpers that you get from it:
 | `time_now_sql` | Only for test data whose date stands still. A query for one time |
 | `main_metric`, `metrics` | The number to watch, and all numbers |
 | `numbers` | Optional. What kind each number is: `{"revenue": Number("amount", "EUR", "lower")}`. Kinds: percent (the default), rate (0 to 1), count, amount, duration. The last value says in which direction it gets worse |
+| `result_counts(day)` | Optional, and `PostgresConnector` has it. How many records have each result now, as `priority, result, records`. With it, "Recovered" looks at the records and not only at the number |
 | `rows_to_copy(table, days)` | Optional. About how many rows would be copied, so that FAULTLINE can refuse a copy that is too big before it starts |
 | `plain_names` | Optional. Plain words for steps, metrics, and the fields that `affected_groups` lists: `{"fct_orders": "Paid or unpaid", "site_code": "Shop"}`. Without them the page shows the technical names |
 | `record_words` | What to call the records, and a good and a bad one: `{"records", "good", "bad"}` |

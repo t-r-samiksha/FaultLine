@@ -29,6 +29,10 @@ export function titleOf(name: string, names?: Names | null): string {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : metricName(name);
 }
 
+/** Ends with one full stop, also when the text brought its own. */
+export const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
+export const sizeText = (bytes: number) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
+
 /** 12 January 2027 */
 export function dayText(day: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {

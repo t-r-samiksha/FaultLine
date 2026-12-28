@@ -203,6 +203,7 @@ export interface Names { records: string; good: string; bad: string; titles: Rec
 export interface IncidentRow {
   incident_id: string;
   status: string;
+  recovery?: "resolved" | "not_recovered" | null;
   metric: string | null;
   measure?: Measure;
   day: string | null;
@@ -234,8 +235,10 @@ export interface Report {
   platform_title?: string | null;
   status?: string; // only from the API
   fix?: string | null; // the state of its fix, only from the API
+  recovery?: RecoveryState | null; // only from the API
   report?: { written_by: "llm" | "template"; sentences: Claim[] } | null;
   assistant?: Assistant | null;
+  seen_before?: SeenBefore | null;
   complete: boolean;
   detection: Detection | null;
   watched?: Detection[];
@@ -276,9 +279,46 @@ export interface Connection {
 
 // Level 2: a tested fix that waits for a person.
 export interface FixTest { passed: boolean; text: string; records: number | null }
+/** A solved incident that looked like this one. Only a hint. */
+export interface SeenBefore { incident_id: string; title: string; step: string | null; groups: string[]; suspect_ids: string[]; causes: string[] }
+
+export interface StepSql { step: string; title: string; sql: string }
+/** What new SQL does on one copy: today's data (incident_id is null) or one solved incident. */
+export interface CheckPart {
+  incident_id: string | null; title: string; text: string; records: number; of: number; repeats: number;
+  result: "same" | "changes" | "brings_back" | "already" | "not_tested" | "failed";
+  number_before: string | null; number_after: string | null; examples: { priority: string | null; before: string; after: string }[];
+}
+export interface CheckAnswer { step: string; step_title: string; result: "no_known_problem" | "changes" | "brings_back" | "does_not_run"; headline: string; text: string; same_sql: boolean; parts: CheckPart[]; at: string }
+/** A solved incident that is kept as a test. */
+export interface Memory {
+  incident_id: string; title: string; day: string; causes: string[]; saved_at: string; usable: boolean; why_not: string | null; records: number; record_word: string; wrong: number;
+  catches: string[]; bytes: number; active: boolean; last_used: string | null; decisions: { active: boolean; name: string; reason: string; at: string }[];
+}
+
+/** One line of the agent's notebook. step_id is the step of the trace that it comes from. */
+export interface NotebookLine { step_id: number; by: "AI" | "code"; kind: "noticed" | "suspects" | "tested" | "wrong" | "next" | "stopped" | "wrote"; text: string; evidence_ids: string[] }
+
+/** Try it: a change that can be switched, and what the sandbox gave for one choice. */
+export interface Switch { suspect_id: string; change_ref: string; summary: string; is_cause: boolean; older: boolean; built_on: string | null; carries: string | null }
+export interface TryOverview { available: boolean; why?: string | null; switches: Switch[]; made?: string }
+export interface Example { priority: string | null; today: string; now: string; right: string; today_value?: string | null; now_value?: string | null }
+export interface Tried {
+  on: string[]; value: number | null; shown: string; is_bad: boolean | null; error: string | null; broken_step: string | null; stopped_step: string | null;
+  wrong: number | null; example: Example | null; seconds: number; at: string; earlier: boolean;
+}
+export interface Handover {
+  title: string; kind: string; check: string[]; take_back: string[]; not_tested: string[];
+  by_hand: { text: string; where: string; steps: string[] } | null;
+  with_git: { path: string; path_from: "repository" | "typed" | "guess"; patch: string; branch: string; message: string; commands: string[] } | null;
+}
+/** What the newest pipeline run showed for an incident. */
+export interface RecoveryState { result: "resolved" | "not_recovered"; text: string; at: string }
+
 export interface Fix {
   fix_id: string; title: string; drafted_by: "faultline" | "ai" | "person"; kind?: "sql" | "setting"; changed_lines?: number; file: string; patch: string; patch_sha256: string;
   risks: string[]; value: number | null; tests: Record<string, FixTest>; result: "pass" | "reject"; evidence_id: string | null;
+  healed?: { shown: string; today: string; repaired: number; stay_bad: number; example: Example | null } | null; would?: string | null; // absent in older packages
 }
 export interface Recovery { result?: string; status?: string; text: string; checks: Record<string, FixTest> }
 export interface Package {

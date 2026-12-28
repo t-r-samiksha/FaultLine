@@ -23,7 +23,8 @@ from pydantic import BaseModel
 from faultline.connectors.base import Fact, PlatformError, SettingFix
 from faultline.engine.chains import with_later
 from faultline.engine.detect import compare_days, detect, rounded
-from faultline.engine.impact import same_number, values_of
+from faultline.engine.example import Example, example_of
+from faultline.engine.impact import same_number, values_of, wrong_records
 from faultline.engine.evidence import FILE_LOCK, EvidenceLog
 from faultline.engine.measure import day_text, show
 from faultline.engine.locate import steps_in_order
@@ -57,6 +58,15 @@ class Test(BaseModel):
     records: int | None = None
 
 
+class HealedCopy(BaseModel):
+    """What the sandbox showed with a fix, next to today."""
+    shown: str
+    today: str
+    repaired: int           # records that were wrong and are right with the fix
+    stay_bad: int           # records that really were bad and stay bad
+    example: Example | None = None
+
+
 class Fix(BaseModel):
     fix_id: str
     title: str
@@ -69,6 +79,10 @@ class Fix(BaseModel):
     before_sha256: str | None = None    # what ran when the fix was made. None in older packages
     after_sha256: str       # the SQL or the value as it must be after the patch, so the recovery check knows what ran
     changed_lines: int = 0
+    before: str | None = None           # the whole SQL or setting before and after, to hand it over. None in older packages
+    after: str | None = None
+    healed: HealedCopy | None = None    # None when it could not be run
+    would: str | None = None            # for a rejected fix: what it would hide or leave broken
     risks: list[str] = []
     value: float | None = None
     tests: dict[str, Test] = {}
@@ -364,7 +378,7 @@ def propose(connector, report: Investigation, sandbox_url: str = SANDBOX_URL, ow
                     continue
                 seen.add(patch)
                 fix = Fix(fix_id=f"FIX-{chr(65 + len(fixes))}", title=item.title, drafted_by=item.by, kind="setting" if setting else "sql", step=item.step,
-                          file=setting.file if setting else f"models/{item.step}.sql", patch=patch, patch_sha256=sha(patch),
+                          file=setting.file if setting else f"models/{item.step}.sql", patch=patch, patch_sha256=sha(patch), before=old, after=item.after,
                           before_sha256=sha(setting.now if setting else bench.code[item.step]), after_sha256=sha(setting.earlier if setting else item.after), risks=item.risks,
                           changed_lines=sum(line[0] in "+-" for line in patch.splitlines()[2:]))
                 fixes.append(test_fix(bench, fix, item, before, words))
@@ -412,7 +426,7 @@ def how_validated(fix: Fix, words: dict) -> list[str]:
 def validate_after(fix: Fix, bench: Bench, words: dict) -> list[str]:
     return [f"Run the pipeline. {title_in(bench.connector, bench.metric)} for {day_text(bench.day)} should then be {bench.write(fix.value)}",
             f"FAULTLINE sees the new run by itself, compares the {words['records']} again and shows Recovered or Not recovered",
-            "If it says Not recovered, take the fix back as described below"]
+            "If it says Not recovered, take the fix back"]
 
 
 def draft_with_ai(bench: Bench, report: Investigation, llm: LLMClient, connector, test_all) -> AIDrafts:
@@ -446,7 +460,32 @@ def test_fix(bench: Bench, fix: Fix, item: Draft, before: dict, words: dict) -> 
     again = bench.run(f"After {fix.fix_id} was taken back")
     fix.tests["reversible"] = Test(passed=again["value"] == before["value"], text=f"Without it the number is {again['shown']} again")
     fix.result = "pass" if len(fix.tests) == 5 and all(test.passed for test in fix.tests.values()) else "reject"
+    fix.healed, fix.would = healed_copy(run, before, bench, words), None if fix.result == "pass" else what_it_would_do(fix.tests, words)
     return fix
+
+
+def healed_copy(run: dict, before: dict, bench: Bench, words: dict) -> HealedCopy | None:
+    if None in (run["records"], before["records"]):
+        return None
+    good = bench.good["records"]
+    was, still = wrong_records(before["records"], good), wrong_records(run["records"], good) if len(run["records"]) == len(good) else None
+    if still is None:
+        return None
+    now, right = results_of(run), results_of(bench.good)
+    return HealedCopy(shown=run["shown"], today=before["shown"], repaired=len(was - still), stay_bad=sum(right[r] == "bad" == now.get(r) for r in right),
+                      example=example_of(before["records"], run["records"], good, bench.live.measure))
+
+
+def what_it_would_do(tests: dict[str, Test], words: dict) -> str:
+    """One sentence for a person who asks why not this one."""
+    failed = {name: test for name, test in tests.items() if not test.passed}
+    if "honest" in failed:
+        return f"It would hide {failed['honest'].records} {words['records']} that really were {words['bad']}"
+    if "repaired" in failed:
+        return f"It would leave {failed['repaired'].records} {words['records']} with a wrong result"
+    if "contained" in failed and failed["contained"].records:
+        return f"It would change {failed['contained'].records} other {words['records']}"
+    return next(iter(failed.values())).text if failed else "Not every test could be run"
 
 
 def past_data(report: Investigation) -> str:

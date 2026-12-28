@@ -137,6 +137,9 @@ class PostgresConnector:
     def search_path(cls) -> str:
         return ",".join(name if re.fullmatch(r"[a-z_][a-z0-9_]*", name) else '"' + name.replace('"', '""') + '"' for name in cls.schemas())
 
+    def result_counts(self, day: date) -> Fact:
+        return self._ask(f"SELECT priority, result, count(*) AS records FROM ({self.record_results_sql()}) every_record GROUP BY 1, 2 ORDER BY 1, 2", (day,))
+
     def table_places(self) -> Places:
         """Every table that this login can see in the company's schemas."""
         return Places(tuple(self.schemas()), frozenset(tuple(row) for row in self.conn.execute(

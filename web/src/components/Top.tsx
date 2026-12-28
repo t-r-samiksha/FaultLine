@@ -4,7 +4,7 @@ import type { MissingRun } from "../types";
 
 const ASK_MS = 15000;
 
-const PAGES = [["/", "Incidents"], ["/live", "Follow live"], ["/saved", "Saved runs"], ["/files", "Open files"], ["/connect", "Connect"]];
+const PAGES = [["/", "Incidents"], ["/live", "Follow live"], ["/saved", "Saved runs"], ["/check", "Check a change"], ["/files", "Open files"], ["/connect", "Connect"]];
 
 function isHere(to: string): boolean {
   const path = typeof window === "undefined" ? "" : window.location.pathname.replace(/\/$/, "") || "/";

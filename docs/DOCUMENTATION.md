@@ -1016,7 +1016,50 @@ Reject and send back need a note. Every decision needs a name. **The name is typ
 4. It then checks recovered, repaired, honest and contained again, and that live and sandbox differ by at most 0.5 percentage points.
 5. If everything passes, the state is `resolved`. If not, it is `not_recovered`, and FAULTLINE says to take the patch back and investigate again. This is not final: the next run is judged again.
 
-### 11.7 Limits
+### 11.7 Try it
+
+On the page of an incident, a person turns changes off and on. Each time, the sandbox really runs the pipeline. The code is `faultline/try_it.py` and `faultline/copies.py`.
+
+- **The kept copy.** What goes to the sandbox during an investigation is also written to `runs/copies/INC-0007/`, compressed, with the SQL and the ways to undo each change. The connector has replaced the record IDs already. A copy that holds something like an e-mail address, a phone number or a secret is not kept. Copies are deleted after 30 days, or earlier, oldest first, when all together need more than 500 MB. An incident that was given as files keeps none.
+- **It is checked first.** The copy must still give the result that the investigation saw. Otherwise it is not used, and the page says so.
+- **No impossible state.** A change that was built on an earlier one cannot stay without it. The switch is then blocked, with the reason.
+- **What a result shows.** The number, whether it is normal, the first step that differs from the healed copy, how many records are wrong, and one record as an example. Without a proven cause there is no healed copy, so no record can be called wrong.
+- **Apart from the evidence.** Results are saved in `runs/tries/`, as tested by a person. They never change the verdict or the report.
+- **Limits.** One run at a time, 30 seconds each. When a person switches quickly, only the newest choice runs. An identical choice is not run again, and the page says when it was run.
+
+### 11.8 Hand over
+
+FAULTLINE applies nothing. After the approval, the page "Apply it in your own system" shows the same two ways for every company (`faultline/handover.py`): by hand, with the whole new SQL or value and numbered steps, and with Git, with a patch for the company's own file, a branch name, a commit message and the commands. The file comes from the connected repository, or a person types its path. A cause that no SQL and no setting repairs gets steps that are marked "Not tested".
+
+### 11.9 Recovery of any incident
+
+After every pipeline run, FAULTLINE also looks at the newest 20 incidents that are not over and have no approved fix (`faultline/recovery.py`). It does not ask how the company repaired them. For a proven cause it compares the company's number, and how many records have each result, with the healed copy. A right number with other records is "Not recovered". For a number that was missing, it looks whether the number is back and normal. The connector function is `result_counts`. Without it only the number is checked, and the text says so.
+
+### 11.10 Incident memory
+
+Every solved incident becomes a test (`faultline/memory.py`). It is saved after the pipeline run in which the watcher saw the repair, and only for a `PROVEN` cause.
+
+- **What is kept**, in `runs/memory/INC-0007/`: the masked input tables of the affected day, the SQL and settings of that day, the right and the wrong result of every record, and the link to the incident. If the affected day alone does not give the same results, for example because a step looks back a week, the other copied days are kept as well.
+- **The data stay as they were, when that is possible.** Some mistakes only do harm together with a change of the data. If the right SQL gives the right results on the data of that day, those data are the test. If the data themselves were wrong, they are repaired in the test.
+- **It is tried when it is saved.** The SQL that caused the incident is run on the test, and the list says when no SQL caused it.
+- Nothing is deleted. A person can retire a test, with name and reason, when a rule was changed on purpose, and can use it again.
+
+**Check a change before it goes live** (`faultline/check_change.py`). A person gives the new SQL of one step on the page, through the API or with `faultline check-change STEP FILE.sql`. It runs in the sandbox on today's data and on every active test, and the results are compared record by record.
+
+| Answer | When | Exit code of the command |
+| --- | --- | --- |
+| No known problem found | Nothing is different. It never says "safe", because it knows only today's data and past incidents | 0 |
+| This changes results | Records or numbers are different. With the number of records and examples | 2 |
+| This brings back INC-0007 | At least a tenth of the records that were wrong in that incident are wrong in the same way again. If no single record shows the incident, the number decides | 3 |
+| The new SQL does not run | With the words of the database | 4 |
+
+A test runs first with the other steps as they were on that day, and with those of today if that cannot run. If the new SQL does not fit the data of that day at all, the answer says that this incident could not be tested. A difference that today's SQL already has is not blamed on the change.
+
+**Seen before.** After the suspects are listed, an investigation is compared with the solved ones: the first wrong step, the group of records, and the kind of change. If two of the three are the same, the page shows "This looks like INC-0007", and that kind of change is undone first. The search itself stays the same, so the hint cannot change a cause or a verdict, and it is no evidence.
+
+**How this could fail.** A mistake that never happened before is not known to any test. If a repair was confirmed although the earlier SQL was also wrong, the test keeps that older error as right.
+
+### 11.11 Limits
 
 - The comparison is the same data without the causes. If the earlier SQL was also wrong in some way, putting it back passes the tests and brings that old error back.
 - The sandbox holds copies of the days that the check needs, not the whole history.
@@ -1030,14 +1073,15 @@ Reject and send back need a note. Every decision needs a name. **The name is typ
 
 ### 12.1 When it works
 
-**The AI can choose what to check next. It never decides the verdict.** It works at four moments:
+**The AI can choose what to check next. It never decides the verdict.** It works at five moments:
 
-1. **While a case is still open**, before the verdict. It reads the team's notes and chooses the next check from our fixed list.
-2. **After the verdict.** It explains the result in plain words. If the case was never open, it also reads the notes only now.
-3. **When a person asks for fixes.** It drafts SQL for the broken step (section 11.3).
-4. **When an incident is given as files.** It suggests what an unknown file is and finds changes in messy logs (section 6.5).
+1. **Beside the first replays.** It names the change that it suspects most, with a reason. This is only for the notebook (section 12.4).
+2. **While a case is still open**, before the verdict. It reads the team's notes and chooses the next check from our fixed list.
+3. **After the verdict.** It explains the result in plain words. If the case was never open, it also reads the notes only now.
+4. **When a person asks for fixes.** It drafts SQL for the broken step (section 11.3).
+5. **When an incident is given as files.** It suggests what an unknown file is and finds changes in messy logs (section 6.5).
 
-Our own code runs each check, and the fixed rules of section 10.6 look at the result. What the model says is never evidence, and a PROVEN result is never put to it. Before the first call, the connector ends its snapshot, so the pipeline can run while the model thinks.
+Our own code runs each check, and the fixed rules of section 10.6 look at the result. What the model says is never evidence, and a PROVEN result is never put to it. Before it reads the notes, the connector ends its snapshot, so the pipeline can run while the model thinks.
 
 | Job | Our code | LLM |
 | --- | --- | --- |
@@ -1074,6 +1118,7 @@ A case is open when the fixed rules would say INSUFFICIENT_EVIDENCE. Then there 
 | Call | Input | Output | What our code does with it |
 | --- | --- | --- | --- |
 | `extract_changes` | Masked notes | Possible changes, each with an exact quote | Looks for the same change in the platform's own records. Only a match becomes a suspect, marked "from a note". The others are shown as unconfirmed leads |
+| `first_suspicion` | The number, the first wrong step, what the wrong records share and the changes. No result of a replay | One change from the list, with a reason | Keeps it, and compares it with the proof at the end. Nothing else uses it |
 | `suggest_next_check` | The open case | The ID of one check | Runs that check, at most three times and only for an open case. A result is evidence; the suggestion is not. The fixed rules then decide |
 | `write_report` | The verdict and facts, already decided | Sentences with evidence IDs | Refuses unknown IDs and numbers that are not in the facts |
 | `write_fix` | The SQL of one step, now and earlier, the proven cause and column names | Up to two drafts, each with a title and SQL | Refuses anything but one `SELECT`, then runs the five tests |
@@ -1091,6 +1136,18 @@ A case is open when the fixed rules would say INSUFFICIENT_EVIDENCE. Then there 
 
 The prompts are in `faultline/llm/prompts.py`. Tests run every fault with a helpful, a broken and a hostile fake model, and the verdict, causes and impact are the same as without one.
 
+### 12.4 The agent's notebook
+
+The page tells the investigation in simple sentences: what it noticed, its suspects, what it tested, where it was wrong, what it did next and why it stopped (`faultline/notebook.py`).
+
+- Every line is made from one real step of the trace and links to it. The notebook is worked out when somebody reads it, so it can hold nothing that the trace or the report does not hold.
+- Every line says who did it: the AI or the code. With the AI off, the code's steps still tell the whole story.
+- It grows while the investigation runs.
+- **First suspicion** (`faultline/first_suspicion.py`): before the replays, the AI may name one change. The question is asked in a thread of its own, and the investigation never waits for the answer. If there is none at the end, the notebook says so. After a proof, the notebook says whether the AI was right. If nothing was proven, it says that nobody can tell.
+- It is not asked when fewer than two changes are left, because then there is nothing to choose.
+
+**How this could fail.** The AI's reason can sound convincing and still be wrong. So it is marked as the AI's, and the result of the proof stands below it.
+
 ---
 
 ## 13. Storage
@@ -1102,6 +1159,10 @@ FAULTLINE has no database of its own. It stores files in the folder `runs/`:
 | `INC-0001.json`, `INC-0002.json`, ... | One whole report each: detection, suspects, replays, evidence, verdict, impact and trace |
 | `packages/INC-0001.json` | The fixes for that incident: drafts, tests, decisions of all versions, and the recovery |
 | `earlier/INC-0001-0.json` | The report as it was before the incident was sent back. The last number is the round, and 0 is the first result |
+| `copies/INC-0001/` | What the sandbox used, for "Try it". Deleted after 30 days, or when all copies need more than 500 MB |
+| `tries/INC-0001.json` | What a person tried. It is no evidence |
+| `memory/INC-0001/` | A solved incident as a test (section 11.10). FAULTLINE never deletes it |
+| `recovery/INC-0001.json` | What the newest pipeline run showed for this incident |
 | `api_state.json` | Which pipeline run and which alert belong to which incident. Alert IDs are saved only as a hash |
 
 One investigation runs at a time, so files are enough. The formats are the Pydantic classes in `faultline/formats.py` and `faultline/fixes.py`. The folder is not in Git.
@@ -1146,6 +1207,10 @@ For Demo Parcel Network a run is due every day, with one hour of grace. Its date
 | --- | --- | --- |
 | GET | `/health` | Is the service up, and is a pipeline run missing? |
 | GET | `/connection` | Check the platform and the sandbox now, and say which verdicts are possible |
+| GET | `/memory` | The tests from solved incidents |
+| POST | `/memory/{id}/decision` | Retire a test or use it again. Needs `active`, `name` and `reason` |
+| GET | `/steps` | The steps that feed the number, with the SQL that runs now |
+| POST | `/check-change` | Run new SQL for one step in the sandbox. Needs `step` and `sql` |
 | GET | `/usage` | Token and tool-call totals |
 | POST | `/signals` | Send an alert and ask for an investigation. Needs the token |
 | GET | `/events` | Live stream: the list of incidents has changed |
@@ -1153,6 +1218,7 @@ For Demo Parcel Network a run is due every day, with one hour of grace. Its date
 | GET | `/incidents/{id}` | The full report of one incident, with progress |
 | GET | `/incidents/{id}/events` | Live progress stream |
 | GET | `/incidents/{id}/trace` | Reasoning trace, JSON or Markdown |
+| GET | `/incidents/{id}/notebook` | The same investigation in simple sentences, each with its step, `AI` or `code`, and its evidence |
 | POST | `/incidents/{id}/again` | Send an incident without a fix back with a note |
 | POST | `/incidents/{id}/package` | Draft and test fixes |
 | GET | `/incidents/{id}/fixes` | Fixes and test results |
@@ -1161,6 +1227,11 @@ For Demo Parcel Network a run is due every day, with one hour of grace. Its date
 | POST | `/incidents/{id}/decision` | Approve, reject or send back |
 | POST | `/incidents/{id}/applied` | Report that the patch was applied |
 | GET | `/incidents/{id}/verification` | Recovery check |
+| GET | `/incidents/{id}/try` | Which changes can be switched, or why none can |
+| POST | `/incidents/{id}/try` | Run the pipeline on the kept copy with these changes in place |
+| GET | `/incidents/{id}/handover` | How to apply the approved fix by hand and with Git. `?path=` is the file in the company's repository |
+| GET | `/incidents/{id}/handover/patch` | The patch for that file |
+| GET | `/incidents/{id}/recovery` | What the newest pipeline run showed for this incident |
 
 Examples show the format. They are shortened, and hashes are cut off with `...`.
 
@@ -1511,11 +1582,22 @@ Error: `409 wrong_state` when the patch is not approved.
 
 `result` is `waiting`, `resolved` or `not_recovered`. `409 wrong_state` when nothing was checked yet.
 
-### 14.20 The page's own files
+### 14.20 Try it, hand over and recovery
 
-When the web page is built, the API also serves it: `/`, `/live`, `/connect`, `/saved` and the pages below `/incidents` and `/saved/incidents`. They may load nothing from other websites.
+`POST /incidents/{id}/try` takes `{"on": ["SUS-02"], "viewer": "k3x"}`: the changes that stay in place, and a random word of the page. The answer:
 
-### 14.21 Errors
+```json
+{ "replaced": false, "on": ["SUS-02"], "value": 33278.62, "shown": "33,278.62 EUR", "is_bad": true, "broken_step": "order_lines", "wrong": 154,
+  "example": { "priority": "business", "today": "bad", "now": "good", "right": "good" }, "seconds": 0.1, "earlier": false }
+```
+
+`replaced` is true when the same viewer has chosen something newer. `409 wrong_state` for a state that never existed or when the copy is gone, `422` for a path that is not a plain file path.
+
+### 14.21 The page's own files
+
+When the web page is built, the API also serves it: `/`, `/live`, `/check`, `/connect`, `/saved` and the pages below `/incidents` and `/saved/incidents`. They may load nothing from other websites.
+
+### 14.22 Errors
 
 All errors use one shape. The message never repeats what was sent.
 
@@ -1554,6 +1636,7 @@ All errors use one shape. The message never repeats what was sent.
 | `/live` | The newest investigation. A new one opens by itself |
 | `/incidents/:id` | One investigation, live or finished |
 | `/incidents/:id/approval` | Draft, review and decide on a fix, and see the recovery |
+| `/incidents/:id/apply` | Apply the approved fix in the company's own system |
 | `/connect` | What FAULTLINE can read now, and how to connect another system |
 | `/files` | Open an incident that was given as files |
 | `/saved`, `/saved/incidents/:id` | Saved runs, clearly labelled. They need no API |
@@ -1574,13 +1657,15 @@ The page answers in this order. The first two parts fit on the first screen.
 | --- | --- |
 | What happened | One sentence from fixed templates with the connector's own words, such as "223 orders were counted as unpaid, but they were paid". Then the number and what is normal, the cause or one row for each separate cause, the verdict, confidence and severity. A link to the fix when the verdict is PROVEN |
 | The layers | The steps of the pipeline as layers, and the number in the lowest one. See below |
+| Try it yourself | One switch for each change that can be undone. The picture above, the number, the wrong records and one example change with it. "Back to today" ends it |
 | Proof and impact | A grid for one or two causes, a list of runs for more, and how many records got the wrong result |
 | How we know | The claims of the verdict, each with its evidence. When nothing is proven, this comes first, and then what we could not check and what would settle it |
 | What we could not check | What was missing for the verdict, and that changes from more than 30 days ago were not looked at. Also shown for a proof |
+| The agent's notebook | The investigation in simple sentences, each marked AI or code and linked to its step in the trace (section 12.4). While it runs, the newest lines. Afterwards the first six, and a button for all |
 | Only when needed | What a person can do now, "Sent back by an engineer", "Send it back with a note" |
 | Details, closed | Checks of an open case, the number by day, every change, each step, other numbers, timeline, the report as text, what the AI added, the trace and the evidence log |
 
-While an investigation runs, the page also shows its progress and the newest steps.
+While an investigation runs, the page also shows its progress, the notebook as it grows and the newest steps.
 
 **The layers.** Time runs from left to right. From the first wrong step on, the layers have slipped, by a distance that follows the size of the change. The picture shows no break when no wrong step was found, and says so. It also shows none for NOT_CAUSED_BY_KNOWN_CHANGE, because then the pipeline did its work. A step that stopped has a look of its own, the same for every company: from that step on, today's part of the layers is empty behind a wall, with the words "Stopped here". With more than six steps, healthy neighbours are drawn as one layer. The colours of the layers are too similar to tell steps apart, so every layer has its name on it.
 
@@ -1591,18 +1676,22 @@ While an investigation runs, the page also shows its progress and the newest ste
 | Part | Behaviour |
 | --- | --- |
 | Draft and test fixes | Starts the drafting. It is offered again after no fix passed, a send-back or a failed recovery |
-| Now, and with the fix | "Recommended: passed all 5 tests", only when that is true. The number and the wrong records now and in the sandbox with the recommended fix, and why the other fixes did not pass |
+| Now, and with the fix | "Recommended: passed all 5 tests", only when that is true. The number and the wrong records now and in the sandbox with the recommended fix, how many records are repaired, how many really were bad and stay bad, and one record as an example. The layers can be shown today and with the fix. Below are the other fixes, each with one sentence that says what it would hide or leave broken |
 | Every fix and its five tests | One block for each fix: title, who wrote it (fixed rules, AI or engineer), changed lines, the number, then the five tests below each other with Pass or Fail and the reason, and the result. Nothing needs sideways scrolling on a phone. A line below says what the AI did |
 | Patch | The diff of the recommended fix, its SHA-256 and a download link |
 | Before you decide | Risks, past data, how to take it back, and what is unknown |
 | Your decision | Needs a name, which is not verified. Approve this patch, Send back, Reject. The last two need a note |
-| After the approval | Download the approved patch, and "I have applied this". The page looks for the recovery every 5 seconds and shows each check |
+| After the approval | A link to "Apply it in your own system", and "I have applied this". The page looks for the recovery every 5 seconds and shows each check |
 
 ### 15.5 Connect page: `/connect`
 
 What FAULTLINE can read now comes first, then the best verdict that is possible, and every connector with its state, how we tested it and its best verdict. At the end are the three steps to connect a system. No login is typed here.
 
-### 15.6 Design rules for all pages
+### 15.6 Check a change: `/check`
+
+A form with the step and its SQL, which starts with what runs today. Below it the answer, one row for today's data and one for each solved incident, with up to three examples. Then the tests from solved incidents: from which incident, how large, last used, active or retired.
+
+### 15.7 Design rules for all pages
 
 - Never use colour alone; every status also has a word.
 - Each claim has a link that opens its evidence at the side: source, exact request, masked result, time and ID. Several pieces are one link, such as "5 pieces of evidence", which opens the list.
@@ -1734,6 +1823,7 @@ The company's own programs use `PIPELINE_DB_URL` and, for the website, `FAULTLIN
 | `faultline investigate` | One investigation in the terminal. Add `--connector demo_connectors.demo_courier:DemoCourierConnector` for the second company |
 | `faultline again INC-0007 --note ... --name ...` | Investigate again with a note |
 | `faultline fix INC-0007` | Draft and test fixes. Add `--try STEP=FILE` for your own SQL |
+| `faultline check-change STEP FILE.sql` | Run new SQL of a step on today's data and on every solved incident, before it goes live |
 | `faultline open-files <folder or ZIP>` | Investigate an incident that was given as files |
 | `faultline check` | Check the connection to a platform, and say which verdicts are possible |
 | `faultline start` | Start the API, the watcher and the page, on this computer only. Add `--port <n>` for another port |

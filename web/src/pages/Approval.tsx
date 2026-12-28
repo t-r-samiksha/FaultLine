@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { Layers } from "../components/Layers";
 import { Top } from "../components/Top";
 import { NotFound, readReport } from "../data";
 import { checkRecovery, chosenFix, decide, draftPackage, patchLink, readPackage, reportApplied } from "../decide";
 import { FIX_WORDS, inWords, metricValue, timeText, titleOf } from "../format";
+import { exampleText, reportWith } from "../tryIt";
 import type { AgainAnswer, Fix, FixTest, Package, Report } from "../types";
 
 /** The five tests, in this order. */
@@ -90,6 +92,7 @@ export function Approval({ id, pack, problem, busy, note, setNote, name, setName
         {pack === null && <section className="panel"><p>FAULTLINE can draft fixes and test each one in its sandbox. It never applies one.</p>{draft}</section>}
         {pack && (
           <>
+            {chosen?.healed && report?.detection && <Healed fix={chosen} report={report} />}
             <div className="columns wide-left">
               <Compared pack={pack} chosen={chosen} report={report} />
             <section className="panel" aria-live="polite">
@@ -110,7 +113,7 @@ export function Approval({ id, pack, problem, busy, note, setNote, name, setName
                 {pack.status === "approved" && (
                   <>
                     <p>Now apply it with your own system and run your pipeline. FAULTLINE cannot do that. It looks at every new run and shows here whether the number recovered.</p>
-                    <p className="buttons"><a className="button" href={patchLink(id)}>Download the approved patch</a>
+                    <p className="buttons"><a className="button" href={`/incidents/${id}/apply`}>Apply it in your own system</a>
                       <button disabled={busy} onClick={() => act(() => reportApplied(id))}>I have applied this</button></p>
                   </>
                 )}
@@ -179,13 +182,27 @@ function Compared({ pack, chosen, report }: { pack: Package; chosen?: Fix | null
           <thead><tr><td /><th scope="col">Now</th><th scope="col">With the fix, on the copy</th></tr></thead>
           <tbody>
             <tr><th scope="row">{titleOf(d.metric, report?.names)}</th><td className="bad-text">{metricValue(d.actual, d)}</td><td className="ok-text">{metricValue(chosen.value, d)}</td></tr>
+            {chosen.healed && <tr><th scope="row">Repaired</th><td /><td className="ok-text">{chosen.healed.repaired}</td></tr>}
+            {chosen.healed && <tr><th scope="row">Really {report?.names?.bad ?? "bad"}, and still shown</th><td /><td>{chosen.healed.stay_bad}</td></tr>}
             {!!wrong && typeof left === "number" && <tr><th scope="row">{titleOf(report?.names?.records ?? "records")} with a wrong result</th><td className="bad-text">{wrong}</td><td className={left ? "bad-text" : "ok-text"}>{left}</td></tr>}
           </tbody>
         </table>)}
+      {chosen?.healed?.example && <p>{exampleText(chosen.healed.example, report?.names, "with the fix")}</p>}
       {others.length > 0 && <ul className="others">{others.map((fix) => (
         <li key={fix.fix_id}><b>{report ? inWords(fix.title, report) : fix.title}</b> <b className={fix.result === "pass" ? "" : "bad-text"}>{fix.result === "pass" ? "Also passed" : "Did not pass"}</b>
-          {fix.result !== "pass" && <p>{Object.values(fix.tests).filter((test) => !test.passed).map((test) => test.text).join(". ")}</p>}</li>))}</ul>}
+          {fix.result !== "pass" && <p>{fix.would ?? Object.values(fix.tests).filter((test) => !test.passed).map((test) => test.text).join(". ")}</p>}</li>))}</ul>}
     </section>
+  );
+}
+
+/** The layers as they are today and with the fix. Both are results of the sandbox. */
+function Healed({ fix, report }: { fix: Fix; report: Report }) {
+  const [healed, setHealed] = useState(true);
+  return (
+    <div className="ground">
+      <p className="either" role="group" aria-label="Show the pipeline"><button aria-pressed={!healed} onClick={() => setHealed(false)}>Today</button><button aria-pressed={healed} onClick={() => setHealed(true)}>With the fix, on the copy</button></p>
+      <Layers report={healed ? reportWith(report, { value: fix.value, is_bad: fix.tests.recovered?.passed ? false : true, wrong: fix.tests.repaired?.records ?? 0, broken_step: null, stopped_step: null }) : report} />
+    </div>
   );
 }
 

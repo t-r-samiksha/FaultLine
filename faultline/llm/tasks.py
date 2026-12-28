@@ -1,13 +1,14 @@
-"""Three things we ask the LLM to do during an investigation. The others: file_reader.py and fix_writer.py. Each returns an LLMResult and never raises because of the model."""
+"""Four things we ask the LLM to do during an investigation. The others: file_reader.py and fix_writer.py. Each returns an LLMResult and never raises because of the model."""
 from faultline.formats import Claim, Verdict
 from faultline.llm import prompts
 from faultline.llm.client import LLMClient
-from faultline.llm.formats import (AllowedCheck, ExtractedChanges, FoundInstruction, LLMResult, NextCheck, Report,
+from faultline.llm.formats import (AllowedCheck, ExtractedChanges, FirstGuess, FoundInstruction, LLMResult, NextCheck, Report,
                                    ReportText, SourceText)
 from faultline.llm.safety import (Rejected, as_data, check_ids, check_no_judgement, check_quote, check_sentence,
                                   mask_source, mask_text, scan_for_orders)
 
 MAX_IDEAS = 5
+MAX_REASON = 300
 
 
 def extract_changes(client: LLMClient, texts: list[SourceText]) -> LLMResult:
@@ -44,6 +45,21 @@ def suggest_next_check(client: LLMClient, situation: list[SourceText], checks: l
 
     prompt = prompts.SUGGEST_NEXT_CHECK.format(checks=as_data(checks), data=as_data(situation))
     return run(client, "suggest_next_check", prompt, NextCheck, check, situation)
+
+
+def name_first_suspicion(client: LLMClient, facts: list[SourceText], suspects: list[str]) -> LLMResult:
+    """Before any replay: which of these changes would you look at first?"""
+    facts = [mask_source(fact) for fact in facts]
+
+    def check(answer: FirstGuess) -> None:
+        if answer.suspect_id not in suspects:
+            raise Rejected("it named a change that is not in the list")
+        if len(answer.reason) > MAX_REASON:
+            raise Rejected(f"its reason was longer than {MAX_REASON} characters")
+        check_ids(answer.evidence_ids, facts)
+        check_no_judgement([answer.reason])
+
+    return run(client, "first_suspicion", prompts.FIRST_SUSPICION.format(suspects=", ".join(suspects), data=as_data(facts)), FirstGuess, check, facts)
 
 
 def write_report(client: LLMClient, verdict: Verdict, facts: list[Claim]) -> LLMResult:
