@@ -4,7 +4,8 @@
 FROM node:24-slim AS page
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+# npm says nothing when the download of an optional part fails, such as the compiler for Linux. So look, and try once more.
+RUN npm ci --no-audit --no-fund && (npx --no-install tsc --version || (npm ci --no-audit --no-fund && npx --no-install tsc --version))
 COPY web/ ./
 RUN npm run build
 
