@@ -1,4 +1,4 @@
-# Only the framework, the folder faultline/, is installed. The demo companies, the injector, the tests and the demo data stay in this repository.
+# Only the framework, the folder faultline/, is installed. The tests, the benchmark and the documents stay in this repository.
 [build-system]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"

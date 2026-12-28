@@ -11,7 +11,7 @@ import fleet
 from faultline.api import worker as worker_module
 from faultline.api.app import create_app
 from faultline.connectors.base import PlatformError
-from fleet_faults import FAULTS
+from fleet_faults import FAULTS, load
 
 ROOT = Path(__file__).parents[1]
 WORDS = r"parcel|station|shipment|courier|fedex|tadam|raw_scan|\bscanner|\bscans\b|healthcare|delivery|\bhub\b|ferry|\bon_time"
@@ -65,8 +65,7 @@ def test_the_framework_imports_nothing_from_a_company_or_a_test():
 
 
 def test_a_login_that_can_write_is_refused():
-    with fleet.connect():
-        pass
+    load(None)
     with pytest.raises(PlatformError, match="can write"):
         fleet.Fleet(fleet.OWNER_URL)
 
