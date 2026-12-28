@@ -90,5 +90,5 @@ it("holds no token, and sends nothing but GET requests outside decide.ts", () =>
   for (const file of files) expect(text(file)).not.toMatch(file === "decide.ts" ? /MONITOR_TOKEN|authorization|\/signals/i : /MONITOR_TOKEN|authorization|\/signals|method:/i);
   expect(text("decide.ts").match(/post(<\w+>)?\(`[^`]*`/g)).toEqual([
     "post<Package>(`${incident(id)}/package`", "post<AgainAnswer>(`${incident(id)}/decision`", "post(`${incident(id)}/again`", "post(`${incident(id)}/applied`",
-    "post<Opened>(`/files/open`"]);
+    "post<CheckAnswer>(`/check-change`", "post<Memory>(`/memory/${encodeURIComponent(id)}/decision`", "post<Opened>(`/files/open`"]);
 });

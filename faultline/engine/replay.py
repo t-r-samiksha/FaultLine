@@ -14,6 +14,7 @@ from faultline.security.masking import mask
 
 MAX_RUNS = 60
 MAX_SECONDS = 600
+FEW_ENOUGH = 20     # with more changes, every run is needed for the search, so a hint gets none of its own
 # Changes of these kinds can be undone, as long as the old version is still known.
 CAN_BE_UNDONE = {Layer.CODE, Layer.CONFIG, Layer.SCHEMA, Layer.SOURCE, Layer.NETWORK}
 
@@ -160,8 +161,9 @@ class Search:
     """First the recent changes, with the older ones left in place. After that, older changes can be tested too."""
 
     def __init__(self, suspects: list[Suspect], run: Callable[[set[str]], dict], detection: Detection, log,
-                 others: list[Detection] | None = None):
-        """others are further numbers that must be normal before a run counts as good."""
+                 others: list[Detection] | None = None, first: tuple[list[str], str] | None = None):
+        """others are further numbers that must be normal before a run counts as good.
+        first: changes to undo before the search starts, and why. It only changes the order: the search is the same, and uses this result."""
         self.suspects, self.log = suspects, log
         self.outcome = outcome = ReplayOutcome(no_live_number=detection.actual is None)
         self.tested = [s.suspect_id for s in suspects if s.replayable and not s.older]
@@ -171,7 +173,7 @@ class Search:
         self.runner.stay_on = older
         self.as_found = [(s, s.status, s.reason, list(s.evidence_ids)) for s in suspects]
         with self.limits():
-            search([s for s in suspects if not s.older], self.tested, self.runner, detection, outcome)
+            search([s for s in suspects if not s.older], self.tested, self.runner, detection, outcome, first)
 
     @contextmanager
     def limits(self):
@@ -240,7 +242,7 @@ class Search:
 
 
 def search(suspects: list[Suspect], ids: list[str], runner: Runner,
-           detection: Detection, outcome: ReplayOutcome) -> None:
+           detection: Detection, outcome: ReplayOutcome, first: tuple[list[str], str] | None = None) -> None:
     everything = runner.try_set(ids, "All replayable changes on")
     if everything.is_bad is None:
         outcome.missing.append(f"The sandbox could not run the pipeline{why_failed(everything)}")
@@ -265,6 +267,8 @@ def search(suspects: list[Suspect], ids: list[str], runner: Runner,
         outcome.undone_matches_live = False
         measure_moves(ids, everything, runner, outcome)
     if not outcome.could_not_undo and not outcome.still_bad_with_all_undone:
+        if first and len(ids) <= FEW_ENOUGH and (hinted := with_later(suspects, first[0])):
+            runner.try_set([i for i in ids if i not in hinted], first[1])
         find_causes(ids, runner, outcome)
 
 

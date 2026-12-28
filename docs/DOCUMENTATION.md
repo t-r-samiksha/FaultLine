@@ -1035,7 +1035,31 @@ FAULTLINE applies nothing. After the approval, the page "Apply it in your own sy
 
 After every pipeline run, FAULTLINE also looks at the newest 20 incidents that are not over and have no approved fix (`faultline/recovery.py`). It does not ask how the company repaired them. For a proven cause it compares the company's number, and how many records have each result, with the healed copy. A right number with other records is "Not recovered". For a number that was missing, it looks whether the number is back and normal. The connector function is `result_counts`. Without it only the number is checked, and the text says so.
 
-### 11.10 Limits
+### 11.10 Incident memory
+
+Every solved incident becomes a test (`faultline/memory.py`). It is saved after the pipeline run in which the watcher saw the repair, and only for a `PROVEN` cause.
+
+- **What is kept**, in `runs/memory/INC-0007/`: the masked input tables of the affected day, the SQL and settings of that day, the right and the wrong result of every record, and the link to the incident. If the affected day alone does not give the same results, for example because a step looks back a week, the other copied days are kept as well.
+- **The data stay as they were, when that is possible.** Some mistakes only do harm together with a change of the data. If the right SQL gives the right results on the data of that day, those data are the test. If the data themselves were wrong, they are repaired in the test.
+- **It is tried when it is saved.** The SQL that caused the incident is run on the test, and the list says when no SQL caused it.
+- Nothing is deleted. A person can retire a test, with name and reason, when a rule was changed on purpose, and can use it again.
+
+**Check a change before it goes live** (`faultline/check_change.py`). A person gives the new SQL of one step on the page, through the API or with `faultline check-change STEP FILE.sql`. It runs in the sandbox on today's data and on every active test, and the results are compared record by record.
+
+| Answer | When | Exit code of the command |
+| --- | --- | --- |
+| No known problem found | Nothing is different. It never says "safe", because it knows only today's data and past incidents | 0 |
+| This changes results | Records or numbers are different. With the number of records and examples | 2 |
+| This brings back INC-0007 | At least a tenth of the records that were wrong in that incident are wrong in the same way again. If no single record shows the incident, the number decides | 3 |
+| The new SQL does not run | With the words of the database | 4 |
+
+A test runs first with the other steps as they were on that day, and with those of today if that cannot run. If the new SQL does not fit the data of that day at all, the answer says that this incident could not be tested. A difference that today's SQL already has is not blamed on the change.
+
+**Seen before.** After the suspects are listed, an investigation is compared with the solved ones: the first wrong step, the group of records, and the kind of change. If two of the three are the same, the page shows "This looks like INC-0007", and that kind of change is undone first. The search itself stays the same, so the hint cannot change a cause or a verdict, and it is no evidence.
+
+**How this could fail.** A mistake that never happened before is not known to any test. If a repair was confirmed although the earlier SQL was also wrong, the test keeps that older error as right.
+
+### 11.11 Limits
 
 - The comparison is the same data without the causes. If the earlier SQL was also wrong in some way, putting it back passes the tests and brings that old error back.
 - The sandbox holds copies of the days that the check needs, not the whole history.
@@ -1137,6 +1161,7 @@ FAULTLINE has no database of its own. It stores files in the folder `runs/`:
 | `earlier/INC-0001-0.json` | The report as it was before the incident was sent back. The last number is the round, and 0 is the first result |
 | `copies/INC-0001/` | What the sandbox used, for "Try it". Deleted after 30 days, or when all copies need more than 500 MB |
 | `tries/INC-0001.json` | What a person tried. It is no evidence |
+| `memory/INC-0001/` | A solved incident as a test (section 11.10). FAULTLINE never deletes it |
 | `recovery/INC-0001.json` | What the newest pipeline run showed for this incident |
 | `api_state.json` | Which pipeline run and which alert belong to which incident. Alert IDs are saved only as a hash |
 
@@ -1182,6 +1207,10 @@ For Demo Parcel Network a run is due every day, with one hour of grace. Its date
 | --- | --- | --- |
 | GET | `/health` | Is the service up, and is a pipeline run missing? |
 | GET | `/connection` | Check the platform and the sandbox now, and say which verdicts are possible |
+| GET | `/memory` | The tests from solved incidents |
+| POST | `/memory/{id}/decision` | Retire a test or use it again. Needs `active`, `name` and `reason` |
+| GET | `/steps` | The steps that feed the number, with the SQL that runs now |
+| POST | `/check-change` | Run new SQL for one step in the sandbox. Needs `step` and `sql` |
 | GET | `/usage` | Token and tool-call totals |
 | POST | `/signals` | Send an alert and ask for an investigation. Needs the token |
 | GET | `/events` | Live stream: the list of incidents has changed |
@@ -1566,7 +1595,7 @@ Error: `409 wrong_state` when the patch is not approved.
 
 ### 14.21 The page's own files
 
-When the web page is built, the API also serves it: `/`, `/live`, `/connect`, `/saved` and the pages below `/incidents` and `/saved/incidents`. They may load nothing from other websites.
+When the web page is built, the API also serves it: `/`, `/live`, `/check`, `/connect`, `/saved` and the pages below `/incidents` and `/saved/incidents`. They may load nothing from other websites.
 
 ### 14.22 Errors
 
@@ -1658,7 +1687,11 @@ While an investigation runs, the page also shows its progress, the notebook as i
 
 What FAULTLINE can read now comes first, then the best verdict that is possible, and every connector with its state, how we tested it and its best verdict. At the end are the three steps to connect a system. No login is typed here.
 
-### 15.6 Design rules for all pages
+### 15.6 Check a change: `/check`
+
+A form with the step and its SQL, which starts with what runs today. Below it the answer, one row for today's data and one for each solved incident, with up to three examples. Then the tests from solved incidents: from which incident, how large, last used, active or retired.
+
+### 15.7 Design rules for all pages
 
 - Never use colour alone; every status also has a word.
 - Each claim has a link that opens its evidence at the side: source, exact request, masked result, time and ID. Several pieces are one link, such as "5 pieces of evidence", which opens the list.
@@ -1790,6 +1823,7 @@ The company's own programs use `PIPELINE_DB_URL` and, for the website, `FAULTLIN
 | `faultline investigate` | One investigation in the terminal. Add `--connector demo_connectors.demo_courier:DemoCourierConnector` for the second company |
 | `faultline again INC-0007 --note ... --name ...` | Investigate again with a note |
 | `faultline fix INC-0007` | Draft and test fixes. Add `--try STEP=FILE` for your own SQL |
+| `faultline check-change STEP FILE.sql` | Run new SQL of a step on today's data and on every solved incident, before it goes live |
 | `faultline open-files <folder or ZIP>` | Investigate an incident that was given as files |
 | `faultline check` | Check the connection to a platform, and say which verdicts are possible |
 | `faultline start` | Start the API, the watcher and the page, on this computer only. Add `--port <n>` for another port |

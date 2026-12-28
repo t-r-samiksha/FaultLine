@@ -202,3 +202,10 @@ dialog pre, .patch, .look { background: var(--air); padding: 14px; overflow: aut
 .trace li i { font-style: normal; } .trace li:has(i:focus) { background: #e8eefb; } .trace li i:focus { outline: none; }
 .link { border: 0; background: none; padding: 3px 2px; font-weight: 500; text-decoration: underline; text-decoration-color: #9db4da; text-underline-offset: 3px; }
 @media (max-width: 860px) { .notebook li { grid-template-columns: minmax(0, 1fr); } .notebook li.same > span:first-child { display: none; } }
+
+/* Check a change, and the tests from solved incidents */
+.check select { display: block; margin-top: 6px; min-width: 18rem; } .check textarea.sql { max-width: none; min-height: 14rem; font: 15px/1.5 Consolas, "Cascadia Mono", monospace; tab-size: 2; }
+.parts > li, .tests > li { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 4px 20px; padding: 16px 0; border-top: 1px solid var(--rule); max-width: none; }
+.parts, .tests { margin-top: 18px; } .parts h3, .tests h3 { font-size: 18px; margin: 0; max-width: 40em; } .tests details form { max-width: 40rem; }
+.examples { margin-top: 12px; width: auto; min-width: min(100%, 34rem); } .examples caption { text-align: left; color: var(--soft); padding-bottom: 4px; } .examples th, .examples td { text-align: left; padding: 6px 18px 6px 0; border-top: 1px solid var(--rule); }
+@media (max-width: 860px) { .parts > li, .tests > li { grid-template-columns: minmax(0, 1fr); } .check select { min-width: 0; width: 100%; } .examples th, .examples td { padding-right: 10px; overflow-wrap: anywhere; } }

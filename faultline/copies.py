@@ -2,6 +2,7 @@
 
 It is recorded while it goes to the sandbox, so the company is not asked twice, and the connector has replaced the record IDs already.
 A copy with something that looks like an e-mail address, a phone number or a secret is not kept."""
+import copy
 import gzip
 import hashlib
 import json
@@ -70,15 +71,29 @@ class Recorder:
 
     def copy_table(self, table: str, days: list[date]):
         columns, blocks = self.connector.copy_table(table, days)
-        return columns, self.write(table, columns, blocks)
+        return columns, self.write(table, columns, blocks, self.tables)
 
-    def write(self, table: str, columns, blocks):
+    def copy_the_day(self, day: date) -> list[dict] | None:
+        """The same tables for the affected day alone, for incident memory. It is small, and it is only made when a cause was proven.
+
+        None when the connector could not give it. Then the memory uses the whole copy."""
+        made = []
+        try:
+            for table in list(self.tables):
+                columns, blocks = self.connector.copy_table(table["name"], [day])
+                for _ in self.write(table["name"], columns, blocks, made, "day"):
+                    pass
+        except Exception:       # any database's own error. The investigation has its result already
+            return None
+        return made
+
+    def write(self, table: str, columns, blocks, tables: list[dict], prefix: str = "table"):
         """A disk problem or private text only means that there is no copy later. The investigation goes on."""
-        file, name = None, f"table-{len(self.tables) + 1}.gz"
+        file, name = None, f"{prefix}-{len(tables) + 1}.gz"
         try:
             self.place.mkdir(parents=True, exist_ok=True)
             file = gzip.open(self.place / name, "wb", compresslevel=3)
-            self.tables.append({"name": table, "columns": [list(column) for column in columns], "file": name})
+            tables.append({"name": table, "columns": [list(column) for column in columns], "file": name})
         except OSError as error:
             self.problem = f"The copy could not be saved ({type(error).__name__})"
         try:
@@ -99,16 +114,17 @@ class Recorder:
         except OSError as error:
             self.problem = f"The copy could not be saved ({type(error).__name__})"
 
-    def finish(self, sandbox, undos: dict[str, Undo], results: dict, **what) -> str | None:
+    def finish(self, sandbox, undos: dict[str, Undo], results: dict, proven_day: date | None = None, **what) -> str | None:
         """Save what is needed to run it again. Returns why there is no copy, or None if there is one."""
         try:
+            day_tables = self.copy_the_day(proven_day) if proven_day and not self.problem else None
             if self.problem:
                 raise NoCopy(self.problem)
             if type(sandbox).__name__ not in ("Sandbox", "DuckSandbox"):
                 raise NoCopy("This company uses a sandbox of its own, and its copies are not kept")
             as_it_is = next((rows for on, rows in results.items() if set(undos) <= on), None)
             text = json.dumps({
-                "made": datetime.now(timezone.utc).isoformat(), "sandbox": type(sandbox).__name__, "tables": self.tables,
+                "made": datetime.now(timezone.utc).isoformat(), "sandbox": type(sandbox).__name__, "tables": self.tables, "day_tables": day_tables,
                 "places": {"schemas": sandbox.places.schemas, "tables": sorted(sandbox.places.tables), "steps": sandbox.places.steps},
                 "undos": {name: {"label": undo.label, "name": undo.name, "sql": undo.sql, "version": undo.version, "params": pack(undo.params), "changes_shape": undo.changes_shape,
                                  "needs": [{"source": n.source, "name": n.name, "columns": n.columns, "rows": pack(n.rows)} for n in undo.needs]} for name, undo in undos.items()},
@@ -147,8 +163,9 @@ class SavedCopy:
     """A kept copy, which looks like a connector to the sandbox. It never asks the company."""
     title = "Saved copy of the"
 
-    def __init__(self, folder: Path, incident_id: str):
-        self.place = folder / "copies" / incident_id
+    def __init__(self, folder: Path, incident_id: str, place: Path | None = None):
+        """place: a copy that is kept somewhere else, such as in incident memory."""
+        self.place = place or folder / "copies" / incident_id
         try:
             self.about = json.loads((self.place / "copy.json").read_text(encoding="utf-8"))
         except FileNotFoundError:
@@ -161,6 +178,22 @@ class SavedCopy:
         self.undos = {name: Undo(**undo | {"params": tuple(unpack(undo["params"])), "needs": [NeededRows(**need | {
             "columns": [tuple(column) for column in need["columns"]], "rows": [tuple(row) for row in unpack(need["rows"])]}) for need in undo["needs"]]})
             for name, undo in self.about["undos"].items()}
+
+    def only_the_day(self) -> "SavedCopy | None":
+        """The same copy with nothing but the affected day in it."""
+        if not self.about.get("day_tables"):
+            return None
+        small = copy.copy(self)
+        small.about = self.about | {"tables": self.about["day_tables"]}
+        small.tables = {table["name"]: table for table in small.about["tables"]}
+        return small
+
+    def save_to(self, place: Path) -> None:
+        """A second copy for incident memory, which is kept after this one is deleted."""
+        place.mkdir(parents=True)
+        for table in self.tables.values():
+            shutil.copyfile(self.place / table["file"], place / table["file"])
+        (place / "copy.json").write_text(json.dumps(self.about | {"day_tables": None}), encoding="utf-8")
 
     def table_places(self) -> Places:
         found = self.about["places"]

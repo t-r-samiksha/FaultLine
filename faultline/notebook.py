@@ -114,6 +114,11 @@ class Notebook:
         if shared:
             self.add(step, f"the wrong {self.names.records} have something in common: {' and '.join(f'{self.title(s.field)} {s.value}' for s in shared)}", "noticed", evidence_ids=shared[0].evidence_ids)
 
+    def on_rule_seen_before(self, step, d):
+        same = ([f"the first wrong step is the same, “{self.title(d['step'])}”"] if d["step"] else []) + (["the same group of " + self.names.records + " is wrong"] if d["groups"] else []) \
+            + (["the same kind of change was made"] if d["suspect_ids"] else [])
+        self.add(step, f"this looks like {d['incident_id']}: {' and '.join(same)}. That is only a hint" + (", so that kind of change is tested first" if d["suspect_ids"] else ""), "suspects")
+
     # --- What the AI suspects ---
 
     def on_rule_first_suspicion_asked(self, step, d):

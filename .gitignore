@@ -20,3 +20,4 @@ build/
 runs/copies/
 runs/tries/
 runs/recovery/
+runs/memory/

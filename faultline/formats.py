@@ -405,6 +405,16 @@ class Suspicion(BaseModel):
     asked_at: datetime
 
 
+class SeenBefore(BaseModel):
+    """A solved incident that looked like this one. A hint for a person and for the order of the tests. It is no evidence."""
+    incident_id: str
+    title: str
+    step: str | None = None         # the same first wrong step
+    groups: list[str] = []          # the same groups of records
+    suspect_ids: list[str] = []     # changes of the same kind as its cause
+    causes: list[str] = []          # what caused it
+
+
 class WrittenReport(BaseModel):
     """The verdict in plain words. The verdict itself is in Verdict."""
     written_by: Literal["llm", "template"]
@@ -528,6 +538,7 @@ class Investigation(BaseModel):
     story: Story | None = None
     report: WrittenReport | None = None         # None when nothing is wrong
     assistant: Assistant | None = None          # None when nothing is wrong
+    seen_before: SeenBefore | None = None       # a hint from incident memory
     first_suspicion: Suspicion | None = None    # None when the AI was off, did not answer, or had nothing to choose
     trace: Trace = Field(default_factory=Trace)
     evidence: list[Evidence] = []

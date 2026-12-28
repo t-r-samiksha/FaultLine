@@ -100,7 +100,7 @@ On a proven incident, **Draft and review a fix** opens the approval page. FAULTL
 
 A person approves one exact patch, downloads it and applies it (use the number of your incident): `python manage.py apply INC-0002.patch`. In Docker, from the folder with the patch: `docker compose run --rm -v "./INC-0002.patch:/fix.patch" platform apply /fix.patch`. FAULTLINE then only reads whether the number and the records are right again.
 
-It drafts fixes for SQL and for settings, there is no login for the approval, and [section 11.10](docs/DOCUMENTATION.md#1110-limits) lists the other limits.
+It drafts fixes for SQL and for settings, there is no login for the approval, and [section 11.11](docs/DOCUMENTATION.md#1111-limits) lists the other limits.
 
 Real packages, as FAULTLINE wrote them, are in [`docs/packages/`](docs/packages/README.md).
 

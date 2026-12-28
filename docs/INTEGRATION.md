@@ -104,6 +104,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/signals -H "Authorization: Bearer $MON
 | --- | --- |
 | `faultline investigate` | Look at the newest number once, in the terminal |
 | `faultline fix INC-0001` | Draft and test fixes for a proven incident |
+| `faultline check-change STEP FILE.sql` | Before a change goes live: run it on today's data and on every solved incident |
 | `faultline again INC-0001 --name NAME --note TEXT` | Investigate again with what an engineer knows |
 | `faultline open-files FOLDER_OR_ZIP` | An incident given as files. This needs no connector |
 

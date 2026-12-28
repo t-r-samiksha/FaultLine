@@ -23,6 +23,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from faultline.again import CannotLookAgain, prepare as prepare_again
 from faultline.api.files import add_files
 from faultline.api.heal import add_heal
+from faultline.api.memory import add_memory
 from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown, usage_of
 from faultline.api.worker import Live, Worker
 from faultline.connect import Connection, check_connection
@@ -210,10 +211,12 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
 
     check_fixes = add_fixes(api, find, packages, lambda: connector(platform_url), sandbox_url, worker)
     check_incidents, desk, states = add_heal(api, find, store, packages, lambda: connector(platform_url), sandbox_url, worker, from_our_page, ApiError)
+    learn = add_memory(api, store, packages, states, lambda: connector(platform_url), sandbox_url, worker, from_our_page, ApiError)
 
     def after_run() -> None:
         check_fixes()
         check_incidents()
+        learn()             # last, because it needs to know which incidents are repaired
     worker.after_run, worker.when_idle = after_run, desk.close_if_idle
     add_files(api, worker, from_our_page, ApiError)
     app.include_router(api)
@@ -395,7 +398,7 @@ def add_page(app: FastAPI, folder: Path) -> None:
 
     def show():
         return FileResponse(folder / "index.html", headers=only_here)
-    for path in ("/", "/live", "/connect", "/files", "/saved", "/incidents/{incident_id}", "/incidents/{incident_id}/approval", "/incidents/{incident_id}/apply", "/saved/incidents/{incident_id}"):
+    for path in ("/", "/live", "/connect", "/files", "/check", "/saved", "/incidents/{incident_id}", "/incidents/{incident_id}/approval", "/incidents/{incident_id}/apply", "/saved/incidents/{incident_id}"):
         app.get(path, include_in_schema=False)(show)
 
 

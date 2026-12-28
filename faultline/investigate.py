@@ -34,6 +34,7 @@ from faultline.llm.client import LLMClient
 from faultline.load import ConnectorProblem, load_connector
 from faultline.next_checks import look_further
 from faultline.recovery import healed
+from faultline.memory import seen_before
 from faultline.sandbox import SANDBOX_URL, SandboxError, open_sandbox, pipeline_with
 
 RUNS = Path("runs")        # in the folder where FAULTLINE was started
@@ -157,6 +158,9 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
     run.suspects, undos = list_suspects(connector, log, metric, day, run.location, lineage.result, order, noted, run.detection)
     oldest = datetime.combine(run.detection.since or day, day_time(), timezone.utc) - LOOK_BACK_FURTHER
     run.not_looked_at = [f"Changes from before {day_text(oldest)}. FAULTLINE looks back {LOOK_BACK_FURTHER.days} days, and tests an older change only when a person names it"]
+    run.seen_before = seen_before(log.path.parent, run)
+    if alike := run.seen_before:
+        log.trace.rule("seen_before", incident_id=alike.incident_id, step=alike.step, groups=alike.groups, suspect_ids=alike.suspect_ids)
     code, metric_sql = connector.code_that_ran(), {
         d.metric: connector.metric_sql(d.metric) for d in [run.detection] + others}
 
@@ -188,13 +192,14 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
                 by_run[frozenset(on)] = histories
                 return histories if others else histories[metric]
 
-            search = Search(run.suspects, run_with, run.detection, log, others)
+            first = (alike.suspect_ids, f"Undo first what is like the cause of {alike.incident_id}") if alike and alike.suspect_ids else None
+            search = Search(run.suspects, run_with, run.detection, log, others, first)
             run.replay = search.outcome
             guess.take()
             run.replay.evidence_ids = [lineage_id, copied_id, *more_ids]
             due = settle(connector, log, metric, jobs, llm, search)
             run.no_copy = "This incident came from files, and they are never saved" if connector.name == "files" else recorder.finish(
-                sandbox, undos, results, order=order, code=code, metrics=metric_sql, records=connector.record_results_sql(), day=day.isoformat())
+                sandbox, undos, results, day if decide_verdict(run.replay, run.checks)[0] == VerdictType.PROVEN else None, order=order, code=code, metrics=metric_sql, records=connector.record_results_sql(), day=day.isoformat())
     except (SandboxError, NotAvailable) as error:
         log.trace.add("tool_call", "sandbox", {"error": str(error)})
         run.replay = no_replay(run, str(error), lineage_id)

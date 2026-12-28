@@ -238,6 +238,7 @@ export interface Report {
   recovery?: RecoveryState | null; // only from the API
   report?: { written_by: "llm" | "template"; sentences: Claim[] } | null;
   assistant?: Assistant | null;
+  seen_before?: SeenBefore | null;
   complete: boolean;
   detection: Detection | null;
   watched?: Detection[];
@@ -278,6 +279,23 @@ export interface Connection {
 
 // Level 2: a tested fix that waits for a person.
 export interface FixTest { passed: boolean; text: string; records: number | null }
+/** A solved incident that looked like this one. Only a hint. */
+export interface SeenBefore { incident_id: string; title: string; step: string | null; groups: string[]; suspect_ids: string[]; causes: string[] }
+
+export interface StepSql { step: string; title: string; sql: string }
+/** What new SQL does on one copy: today's data (incident_id is null) or one solved incident. */
+export interface CheckPart {
+  incident_id: string | null; title: string; text: string; records: number; of: number; repeats: number;
+  result: "same" | "changes" | "brings_back" | "already" | "not_tested" | "failed";
+  number_before: string | null; number_after: string | null; examples: { priority: string | null; before: string; after: string }[];
+}
+export interface CheckAnswer { step: string; step_title: string; result: "no_known_problem" | "changes" | "brings_back" | "does_not_run"; headline: string; text: string; same_sql: boolean; parts: CheckPart[]; at: string }
+/** A solved incident that is kept as a test. */
+export interface Memory {
+  incident_id: string; title: string; day: string; causes: string[]; saved_at: string; usable: boolean; why_not: string | null; records: number; record_word: string; wrong: number;
+  catches: string[]; bytes: number; active: boolean; last_used: string | null; decisions: { active: boolean; name: string; reason: string; at: string }[];
+}
+
 /** One line of the agent's notebook. step_id is the step of the trace that it comes from. */
 export interface NotebookLine { step_id: number; by: "AI" | "code"; kind: "noticed" | "suspects" | "tested" | "wrong" | "next" | "stopped" | "wrote"; text: string; evidence_ids: string[] }
 

@@ -7,13 +7,16 @@ import pytest
 import ferry
 from demo_connectors.mini_fedex import READER_URL
 from faultline.api.app import create_app
+from faultline.check_change import check_change
 from faultline.connect import check_connection
 from faultline.connectors.base import PlatformBusy, PlatformError, PlatformUnavailable, Undo
 from faultline.connectors.dbt import DbtRun
 from faultline.fixes import Bench, Packages, check_recovery, propose
 from faultline.investigate import investigate
+from faultline.memory import remember
 from faultline.names import Layout, Places, after_from
-from faultline.sandbox import SandboxError
+from faultline.sandbox import SANDBOX_URL, SandboxError
+from faultline.try_it import Session
 from ferry import Ferry
 from mini_fedex import settings
 from test_api import TOKEN, Api, wait_for
@@ -258,3 +261,24 @@ def test_dbt_with_a_source_and_a_model_of_the_same_name(tmp_path):
     assert run.sql("scans") == 'SELECT * FROM "ops"."scans"' and run.sql("late") == 'SELECT * FROM "build"."scans"'
     places = Places(("ops", "build"), frozenset({("ops", "scans"), ("build", "scans")}), run.models_at)
     assert places.find("scans") == ("build", "scans") and places.called(run.places["source.p.ops.scans"]) == "ops.scans"
+
+
+def test_try_it_and_memory_with_several_schemas(company, tmp_path):
+    """The kept copy knows in which schema each table was. No name of the sandbox's own schemas is shown."""
+    both_changes(company)
+    report = look(tmp_path)
+    session = Session(tmp_path, report, SANDBOX_URL)
+    try:
+        assert session.choose(set(session.saved.undos)).is_bad is True
+        assert session.choose(set(session.saved.undos) - set(report.verdict.cause_ids)).is_bad is False
+    finally:
+        session.close()
+    memory = remember(tmp_path, report, SANDBOX_URL)
+    assert memory.usable and memory.catches == ["punctual"] and not memory.data_repaired, memory.why_not
+    ferry.deploy(company, "punctual", ferry.PUNCTUAL)
+    ferry.run(company)
+    company.commit()
+    with Ferry() as connector:
+        found, fine = (check_change(connector, tmp_path, "punctual", sql, SANDBOX_URL) for sql in (ferry.NO_UNIT, ferry.PUNCTUAL))
+    assert found.result == "brings_back" and fine.result == "no_known_problem"
+    assert "inputs_" not in found.model_dump_json() and "run_1" not in found.model_dump_json()
