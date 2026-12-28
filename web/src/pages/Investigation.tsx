@@ -90,7 +90,7 @@ function Lead({ report, isSaved, running, fromFiles }: { report: Report; isSaved
         {d?.looks_better && d.status === "incident" && <p className="sub"><b>{proven ? "The number looks better than it really is." : "The number is better than usual. That can be wrong too."}</b></p>}
         {d?.warning && <p><b>{d.warning}.</b></p>}
         {d?.why && <p>{d.why}.</p>}
-        {alsoWrong.map((w) => <p key={w.metric}>Also wrong: <b>{titleOf(w.metric, report.names)} {metricValue(w.actual, w)}</b>, normally {metricValue(w.expected, w)} <Tags ids={w.evidence_ids} /></p>)}
+        {alsoWrong.map((w) => <p key={w.metric}>Also wrong: <b>{titleOf(w.metric, report.names)} {w.actual === null ? "has no number" : metricValue(w.actual, w)}</b>, normally {metricValue(w.expected, w)} <Tags ids={w.evidence_ids} /></p>)}
         {causes.length > 0 && separate.length < 2 && <p className="cause">{causes.length > 1 ? "Causes" : "Cause"}: <b>{causes.map((c) => c.summary).join(" + ")}</b></p>}
         {report.story?.causes && <p>{report.story.causes}</p>}
         {causes.length > 0 && separate.length > 1 && (

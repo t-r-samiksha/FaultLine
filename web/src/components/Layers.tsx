@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { dayText, metricValue, titleOf } from "../format";
+import { dayText, metricValue, orNoNumber, titleOf } from "../format";
 import type { Report, Step } from "../types";
 import { dailyValues } from "./MetricChart";
 
@@ -81,7 +81,7 @@ export function Layers({ report }: { report: Report }) {
   const state = d.actual === null || wrong ? "var(--broken)" : d.status === "normal" ? "var(--whole)" : "var(--unsure)";
 
   // A long amount gets smaller letters, so that it is never cut off.
-  const now = metricValue(d.actual, d).replace("not available", "No number"), normally = `normally ${metricValue(d.expected, d)}`, room = width - beside - 6;
+  const now = orNoNumber(metricValue(d.actual, d)), normally = `normally ${metricValue(d.expected, d)}`, room = width - beside - 6;
   const fit = (text: string, size: number, wide: number) => Math.min(size, room / (text.length * wide));
   const moved = layers.map((l, i) => ({ l, i })).filter(({ l }) => l.broken);
   const says = broken ? `They break at ${layers[breakAt].title}.` : happened ? "No layer is broken: the pipeline did its work, and the number shows what came in." : wrong ? "The step where it goes wrong was not found, so no break is drawn." : "No layer is broken.";

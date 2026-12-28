@@ -2,6 +2,8 @@
 import type { Detection, Names, ReplayRun, Report, Suspect, VerdictType } from "./types";
 
 export const NOT_AVAILABLE = "not available";
+/** The number itself, when the day has none. */
+export const orNoNumber = (text: string) => (text === NOT_AVAILABLE ? "No number" : text);
 
 /** A number and what kind it is. Reports from before the kinds only have the name of the metric. */
 export type Named = Pick<Detection, "metric" | "measure">;

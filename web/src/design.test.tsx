@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Layers, layersOf, slipOf } from "./components/Layers";
 import { inWords, metricValue } from "./format";
+import { Incidents } from "./pages/Incidents";
 import { Investigation } from "./pages/Investigation";
-import type { Measure, Report, Step } from "./types";
+import type { IncidentRow, Measure, Report, Step } from "./types";
 
 const sample = (id: string): Report => JSON.parse(readFileSync(new URL(`../sample/${id}.json`, import.meta.url), "utf8"));
 const steps = (n: number): Step[] => Array.from({ length: n }, (_, i) => ({ name: `s${i + 1}`, ok: true, finding: null, notes: [], evidence_ids: [] }) as unknown as Step);
@@ -59,4 +60,16 @@ it("shows money with both digits and its unit", () => {
   const measure = { kind: "amount", unit: "EUR", digits: 2 } as Measure;
   expect(metricValue(30212.4, { metric: "revenue", measure })).toBe("30,212.40 EUR");
   expect(metricValue(1800000, { metric: "revenue", measure })).toBe("1,800,000 EUR");
+});
+
+it("names every missing number in the list, and draws a break only when a wrong step was found", () => {
+  const row: IncidentRow = {
+    incident_id: "INC-0002", status: "verdict_ready", metric: "revenue", day: "2027-03-18", result: "incident", actual: null, expected: 40, severity: "S1", breaks: false,
+    also_wrong: [{ metric: "orders_counted", title: "Orders counted", actual: null, expected: 100 }], verdict: "INSUFFICIENT_EVIDENCE", finding: null, causes: [], headline: "Revenue is missing",
+  };
+  const list = (r: IncidentRow) => renderToStaticMarkup(<Incidents rows={[r]} isSaved={false} />);
+  expect(list(row).match(/No number/g)).toHaveLength(2);
+  expect(list(row)).toContain("Orders counted");
+  const cut = (html: string) => html.split("small-layers")[1].split("</svg>")[0];
+  expect(cut(list(row))).not.toBe(cut(list({ ...row, breaks: true })));
 });

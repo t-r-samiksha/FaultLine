@@ -207,7 +207,8 @@ export interface IncidentRow {
   actual: number | null;
   expected: number | null;
   severity: string | null;
-  also_wrong: { metric: string; measure?: Measure; actual: number | null; expected: number | null }[];
+  breaks?: boolean; // a first wrong step was found
+  also_wrong: { metric: string; title?: string | null; measure?: Measure; actual: number | null; expected: number | null }[];
   verdict: VerdictType | null;
   finding: string | null;
   headline?: string | null;
