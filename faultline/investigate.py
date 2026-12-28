@@ -17,7 +17,7 @@ from faultline.engine.evidence import EvidenceLog, UnknownEvidence, reject_unkno
 from faultline.engine.impact import measure_impact
 from faultline.engine.locate import locate, steps_in_order
 from faultline.engine.replay import Search, label_suspects
-from faultline.engine.story import how_causes_work
+from faultline.engine.story import headline, how_causes_work, names_of
 from faultline.engine.suspects import list_suspects
 from faultline.engine.timeline import timeline
 from faultline.engine.trace import TracedConnector
@@ -40,7 +40,7 @@ def investigate(connector, metric: str, folder: Path = RUNS, sandbox_url: str = 
 
     Without an LLM client the LLM is off. Use a new client for each investigation, because it holds the limits."""
     log = log or EvidenceLog(folder)
-    log.run.platform, log.run.platform_title = connector.name, connector.title
+    log.run.platform, log.run.platform_title, log.run.names = connector.name, connector.title, names_of(connector)
     newest = getattr(connector, "last_run", lambda: None)()
     log.run.run_key = newest and newest.key
     log.trace.state("detecting")
@@ -103,6 +103,8 @@ def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> 
         run.next_steps = next_steps(run)
         run.timeline = timeline(run)
         log.trace.state("verdict_ready")
+    run.story = run.story or Story()
+    run.story.headline = headline(run)
     reject_unknown_ids(run)
     run.complete = True
     log.save()

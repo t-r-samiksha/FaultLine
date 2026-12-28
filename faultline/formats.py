@@ -100,6 +100,7 @@ class CheckResult(BaseModel):
     text: str
     finding: str | None = None      # what it means if it holds, in the connector's words
     domain: str | None = None       # the failure domain that this finding belongs to, if the connector says so
+    real: bool | None = None        # True: the records really are bad. False: the source data is wrong. None: the connector does not say
     evidence_ids: list[str] = Field(min_length=1)
 
 
@@ -455,8 +456,17 @@ class Event(BaseModel):
     evidence_ids: list[str] = []
 
 
+class Names(BaseModel):
+    """The connector's own words, so that the page can speak them. Without them it shows the technical names in a readable form."""
+    records: str = "records"
+    good: str = "good"
+    bad: str = "bad"
+    titles: dict[str, str] = {}     # of steps and metrics
+
+
 class Story(BaseModel):
     """The result in plain sentences, from fixed templates."""
+    headline: str | None = None     # what happened, in one sentence
     causes: str | None = None       # whether the causes work together or each alone
 
 
@@ -482,6 +492,7 @@ class Investigation(BaseModel):
     impact: Impact | None = None        # None when nothing is wrong
     domains: list[FailureDomain] = []   # which part of the platform failed
     timeline: list[Event] = []
+    names: Names | None = None
     story: Story | None = None
     report: WrittenReport | None = None         # None when nothing is wrong
     assistant: Assistant | None = None          # None when nothing is wrong

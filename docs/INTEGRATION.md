@@ -154,6 +154,7 @@ Helpers that you get from it:
 | `main_metric`, `metrics` | The number to watch, and all numbers |
 | `numbers` | Optional. What kind each number is: `{"revenue": Number("amount", "EUR", "lower")}`. Kinds: percent (the default), rate (0 to 1), count, amount, duration. The last value says in which direction it gets worse |
 | `rows_to_copy(table, days)` | Optional. About how many rows would be copied, so that FAULTLINE can refuse a copy that is too big before it starts |
+| `plain_names` | Optional. Plain words for steps and metrics: `{"fct_orders": "Paid or unpaid"}`. Without them the page shows the technical names |
 | `record_words` | What to call the records, and a good and a bad one: `{"records", "good", "bad"}` |
 | `priority_limit` | This many bad priority records make an incident the most severe |
 | `history_tables` | Optional. Tables that only grow and keep earlier results. Writing to them makes nothing suspicious |
@@ -176,7 +177,7 @@ Helpers that you get from it:
 | `first_bad_at(metric, day, field, value)` | One row `first_bad_at`: the earliest time among the bad records, at which the event itself happened. A time without a time zone is read as UTC. A change of kind `source` or `network` that began more than an hour later is dropped. Code and settings are never dropped for this |
 | `records_due(day)` | Rows `priority, records`: how many records the number should cover. The priorities are your own words |
 | `record_results_sql()` | A query with the day as its only parameter, for exactly three columns: record, priority, result, with the same priorities as `records_due`. The result is `good`, `bad` or `missing`. It also runs in the sandbox |
-| `domain_checks(metric, days, field, value)` | `(None, [])` when you have none. Otherwise a `Fact` and a list of `DomainCheck`: questions that only you can ask, such as "was there really a delay?" A `DomainCheck` is `DomainCheck(kind, found, text, finding)`: `found` is true, false, or None when there was nothing to check, and `finding` is what a yes means, such as `"bad source data"` |
+| `domain_checks(metric, days, field, value)` | `(None, [])` when you have none. Otherwise a `Fact` and a list of `DomainCheck`: questions that only you can ask, such as "was there really a delay?" A `DomainCheck` is `DomainCheck(kind, found, text, finding)`: `found` is true, false, or None when there was nothing to check, and `finding` is what a yes means, such as `"bad source data"`. Add `real=True` if a yes means that the records really are bad, or `real=False` if the source data is wrong |
 | `changes(since, until)` | See below |
 | `undo(change, days)` | See [Undo a change](#undo-a-change) |
 | `code_that_ran()` | `{step: SELECT}`: the SQL that each step used in its last run |
@@ -341,7 +342,7 @@ For the second case a person approved the fix on the page, the company applied t
 
 - **No login on the page or the approval.** Use it only on one computer.
 - **You must write Python and SQL.** There is no form or wizard, and no connector without code.
-- **Only numbers on a scale like a percentage**, one value for each day. The limits cannot be set. Hourly numbers and money do not work directly.
+- **One value for each day.** Hourly numbers do not work directly. The limits follow from the kind of number and cannot be set.
 - **Only SQL steps that PostgreSQL or DuckDB can run.** No Python or Spark steps, no BigQuery, Snowflake or Airflow, no streaming. A first BigQuery connector is unfinished on the branch `bigquery-wip`.
 - **The sandbox has only tables.** SQL that needs your own functions, types or extensions cannot be replayed. `faultline check` names the step. A schema in front of a table is understood, but not a table in another database.
 - **Nothing is proven without earlier versions.** If your platform overwrites its SQL or settings, FAULTLINE cannot undo a change.
