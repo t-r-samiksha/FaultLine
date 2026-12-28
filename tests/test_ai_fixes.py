@@ -83,6 +83,11 @@ def test_a_wrong_setting_is_corrected_from_start_to_finish(tmp_path):
     load("wrong_clock_setting")
     report, folder = look(tmp_path), tmp_path
     before = contents()
+    # The company may measure no step, so nobody knows where it goes wrong first. Then the AI has no SQL to work on, and the setting is still repaired.
+    unknown = report.model_copy(deep=True)
+    unknown.location.first_bad_step = None
+    package, model = draft(unknown, [RIGHT])
+    assert package.chosen().kind == "setting" and package.ai.drafts == 0 and "first wrong step is not known" in package.ai.reason and model.answers
     with Fleet() as connector:
         package = propose(connector, report)
     assert contents() == before and package.status == "awaiting_approval"
@@ -107,10 +112,13 @@ def test_a_wrong_setting_is_corrected_from_start_to_finish(tmp_path):
             fleet.run(conn)
         answer = api.get(f"{path}/verification")
         assert answer["status"] == "resolved" and all(check["passed"] for check in answer["checks"].values())
-    fix.after_sha256 = "another value was approved"         # then this is a repair in another way, and no copy to compare with is normal
+    fix.after_sha256 = "another value was approved"         # then this is a repair in another way
     with Fleet() as connector:
         other = check_recovery(connector, report, package)
-    assert other.result == "resolved" and other.another_way and "could not be compared" in other.text and list(other.checks) == ["recovered"]
+        alone = check_recovery(connector, report, package, "postgresql://nobody:nothing@127.0.0.1:1/none")      # no sandbox, so no copy to compare with
+    assert other.result == "resolved" and other.another_way and "the records are right again" in other.text
+    assert len(other.checks) > 1 and all(check.passed for check in other.checks.values())
+    assert alone.result == "resolved" and alone.another_way and "could not be compared" in alone.text and list(alone.checks) == ["recovered"]
 
 
 def test_a_refused_permission_gets_steps_that_say_they_are_not_tested(tmp_path):

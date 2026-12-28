@@ -433,6 +433,8 @@ def draft_with_ai(bench: Bench, report: Investigation, llm: LLMClient, connector
     """The AI drafts, our code tests. A draft that fails goes back once, with its reasons."""
     if llm.model is None:
         return AIDrafts(status="off" if llm.is_off else "unavailable", reason=llm.why_off)
+    if report.location.first_bad_step is None and all(bench.undos[cause.suspect_id].version is None for cause in bench.causes):
+        return AIDrafts(status="unavailable", reason="no SQL was changed, and the first wrong step is not known")
     getattr(connector, "release", lambda: None)()       # or waiting for the AI would keep the pipeline waiting too
     drafts, answer = ask_ai(bench, report, llm, [])
     done = AIDrafts(status=answer.status, reason=answer.reason, drafts=len(drafts), calls=answer.calls)

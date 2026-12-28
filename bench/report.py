@@ -37,7 +37,7 @@ def misses(rows: list[dict]) -> str:
             if r[m]["grade"] == "right":
                 continue
             truth = r["truth"]
-            real = " + ".join(f"`{c}`" for c in truth["causes"]) or truth["finding"] or "nothing was wrong"
+            real = " + ".join(f"`{c}`" for c in truth["causes"]) or truth["finding"] or ("nobody can tell, because nobody recorded what happened" if truth["incident"] else "nothing was wrong")
             given = " + ".join(f"`{c}`" for c in r[m].get("causes", [])) or r[m].get("said", r[m].get("why", "")).replace("_", " ")
             lines.append(f"- **{NAMES[m]}, `{r['fault']}`:** said {given}. True answer: {real}.")
     return "\n".join(lines) or "None."
