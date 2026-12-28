@@ -11,7 +11,7 @@ from faultline.engine.detect import severity
 from faultline.engine.evidence import EvidenceLog
 from faultline.engine.impact import measure_impact
 from faultline.engine.locate import all_priority_bad
-from faultline.formats import Detection, ReplayOutcome, ReplayRun, Suspect, Verdict
+from faultline.formats import Detection, Moved, ReplayOutcome, ReplayRun, Suspect, Verdict
 from injector import faults
 from mini_fedex import generate, pipeline, settings
 from test_step3 import change, saved_copy
@@ -76,15 +76,16 @@ class FakePlatform:
         return Fact("fake", "count", [{"priority": "a", "records": 2}])
 
 
-def impact_of(folder, cause_sets, runs, records=None):
+def impact_of(folder, cause_sets, runs, records=None, moved=()):
     """runs maps the changes that are on to the results of two orders."""
-    log, ids = EvidenceLog(folder), [i for cause in cause_sets for i in cause]
+    log, ids = EvidenceLog(folder), [i for cause in cause_sets for i in cause] or sorted(set("".join(runs)))
     evidence = log.record(Fact("fake", "run", []))
     run = log.run
     run.detection = Detection(status="incident", metric="m", day=date(2030, 1, 8), actual=1.0, evidence_ids=[evidence])
     run.suspects = [Suspect(suspect_id=i, change_ref=f"ref-{i}", summary=f"change {i}", layer="code", target="t",
                             effective_at="2030-01-08T00:00:00Z", replayable=True, evidence_ids=[evidence]) for i in ids]
-    run.replay = ReplayOutcome(ran=True, reproduced_live=True, cause_ids=ids, cause_sets=cause_sets,
+    run.replay = ReplayOutcome(ran=True, reproduced_live=True, cause_ids=ids if cause_sets else [], still_bad_with_all_undone=not cause_sets,
+                               moved=[Moved(suspect_ids=list(moved), metric="m", before=1.0, after=2.0, evidence_ids=[evidence])] if moved else [], cause_sets=cause_sets,
                                confirmed_both_ways=len(cause_sets) == 1, confirmed_separately=len(cause_sets) > 1,
                                runs=[ReplayRun(run_id=f"RUN-{on or 'none'}", purpose="", changes_on=list(on),
                                                duration_ms=1, evidence_id=evidence) for on in runs])

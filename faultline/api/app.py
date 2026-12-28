@@ -26,6 +26,7 @@ from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, st
 from faultline.api.worker import Live, Worker
 from faultline.connect import Connection, check_connection
 from faultline.connectors.base import PlatformError, PlatformUnavailable
+from faultline.engine.timeline import of_package
 from faultline.formats import Investigation, Trace
 from faultline.fixes import CannotFix, Decision, Package, Packages, as_markdown, check_recovery, propose
 from faultline.investigate import RUNS
@@ -173,7 +174,9 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
             status = status_of(report)
         if incident_id in worker.again_problem:
             progress["again_problem"] = worker.again_problem[incident_id]
-        return report | {"status": status, "created_at": store.created_at(report), "progress": progress, "fix": packages.status(incident_id)}
+        package = packages.read(incident_id)
+        decided = [event.model_dump(mode="json") for event in of_package(package)] if package else []
+        return report | {"timeline": (report.get("timeline") or []) + decided, "status": status, "created_at": store.created_at(report), "progress": progress, "fix": package and package.status}
 
     @api.get("/incidents/{incident_id}/trace")
     def trace(incident_id: str, format: Literal["json", "md"] = "json"):
@@ -353,7 +356,7 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
         found = ask_platform(lambda platform, report: check_recovery(platform, report, package, sandbox_url), package.incident_id)
         if found.result != "waiting":
             package.status = found.result
-        elif package.status == "approved":
+        elif package.status != "verifying":     # nothing new to say
             return
         package.recovery = found
         packages.save(package)

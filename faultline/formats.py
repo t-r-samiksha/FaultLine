@@ -76,6 +76,7 @@ class Suspect(BaseModel):
     system: str | None = None       # the company's other system that listed it. None: the platform itself
     from_note: bool = False         # a team note led to it, and our own search had not listed it
     older: bool = False             # made more than a week before the number went wrong
+    replaced_by: str | None = None  # the next change of the same thing, which started from what this one left
     evidence_ids: list[str] = Field(min_length=1)
 
 
@@ -98,11 +99,13 @@ class CheckResult(BaseModel):
     result: CheckOutcome
     text: str
     finding: str | None = None      # what it means if it holds, in the connector's words
+    domain: str | None = None       # the failure domain that this finding belongs to, if the connector says so
     evidence_ids: list[str] = Field(min_length=1)
 
 
 class Verdict(BaseModel):
     verdict: VerdictType
+    confidence: Literal["High", "Medium", "Low"] | None = None    # by the fixed rule in verdict.py. None in older reports
     finding: str | None = None      # what happened, when no known change is to blame
     cause_ids: list[str] = []
     causal_chain: list[Claim] = []
@@ -125,6 +128,18 @@ class DetectionStatus(StrEnum):
     UNCERTAIN = "uncertain"     # too little history to tell
 
 
+class Measure(BaseModel):
+    """What kind of number it is, and from which difference on it counts. Set once, and then used by every part of FAULTLINE."""
+    kind: Literal["percent", "rate", "count", "amount", "duration"] = "percent"
+    unit: str | None = None                             # such as EUR or minutes, in the company's words
+    bad_when: Literal["lower", "higher"] | None = None  # None when the connector does not say it
+    min_change: float = 2.0     # a smaller change is never an incident
+    min_spread: float = 0.5     # the smallest normal variation from day to day
+    past_change: float = 0.1    # a past day that moved less than this only differs by rounding
+    gap: float = 0.5            # the sandbox must match the live number this closely
+    digits: int = 2
+
+
 class ChangedDay(BaseModel):
     """A past day that no longer shows the number it was first published with."""
     day: date
@@ -136,7 +151,7 @@ class ChangedDay(BaseModel):
 class JobError(BaseModel):
     """Why a job stopped, read from its log."""
     job: str
-    kind: str                   # denial, quota, outage, schema or other
+    kind: str                   # denial, quota, outage, schema, code or other
     object: str | None          # what it could not use
     account: str | None
     text: str
@@ -152,13 +167,22 @@ class Detection(BaseModel):
     change: float | None = None
     score: float | None = None
     severity: str | None = None
+    measure: Measure = Field(default_factory=Measure)
+    looks_better: bool | None = None    # it moved in the good direction, and can still be wrong. None when we do not know the direction
+    why: str | None = None              # why we cannot judge it
+    warning: str | None = None          # a slow change, or a level that has lasted for weeks. Never a proof
+    since: date | None = None           # the first day of a problem that has lasted for weeks
+    compare_days: list[date] = []       # the days that count as normal, if they are not simply the past eight weeks
+    wrong_days: list[date] = []         # past days with an incident of their own, so they are not normal
     jobs: str | None = None     # how the pipeline's last run went
     failed_step: str | None = None      # set when the number is missing and the sandbox could repeat the failure
     failed_error: str | None = None
     job_error: JobError | None = None   # the first job that stopped, whatever the reason
     past: dict[date, float] = {}        # past values as first published. Empty when the platform keeps no record
+    seen: dict[date, float] = {}        # then these: the past values that today was compared with, as the platform shows them now
     changed_days: list[ChangedDay] = []
     past_check: str | None = None       # what comparing the past days with their first numbers showed
+    jobs_evidence: str | None = None    # where the job runs were read
     evidence_ids: list[str] = Field(min_length=1)
 
 
@@ -166,6 +190,7 @@ class StepResult(BaseModel):
     """One pipeline step compared with normal. ok is None when it could not be checked."""
     name: str
     ok: bool | None
+    has_checks: bool = True     # False when the company has no check for this step. That is not a gap in the investigation
     finding: str | None = None
     notes: list[str] = []       # unusual, but not a fault on its own
     evidence_ids: list[str] = []
@@ -177,7 +202,7 @@ class SharedValue(BaseModel):
     value: str
     records: int
     bad: int
-    explains_pct: float         # how much of the extra bad records it accounts for
+    explains_pct: float         # how much of the extra bad records it accounts for, never more than 100
     evidence_ids: list[str] = []
 
 
@@ -185,6 +210,8 @@ class Location(BaseModel):
     first_bad_step: str | None = None
     steps: list[StepResult] = []
     shared_by_affected: list[SharedValue] = []
+    few_records: str | None = None      # when the day has so few records that chance alone could move a share
+    few_records_evidence: list[str] = []
     priority_bad: int | None = None     # in the shared group, or the whole day if there is none, plus any other wrong number
     first_bad_at: datetime | None = None
     first_bad_evidence: str | None = None
@@ -228,6 +255,7 @@ class ReplayOutcome(BaseModel):
     not_ruled_out: list[str] = []       # not tested, and able to alter the source data or the calculation
     undone_matches_live: bool = True    # False when undoing every change moved the number but did not fix it
     moved: list[Moved] = []             # which undos moved it
+    also_moved: list[Moved] = []        # with every cause undone: changes that still move the number, but too little to make it wrong
     lost_old_version: list[str] = []    # those that could be undone if the old version were still known
     older_not_tested: list[str] = []    # older changes that touch the same steps, and stayed on in every run
     not_read: list[str] = []            # systems of the company that did not answer, so a change may be missing here
@@ -248,6 +276,7 @@ class ImpactGroup(BaseModel):
     records: int
     by_priority: dict[str, int]
     truly_bad: int | None = None    # only for missing records: how many are bad once they are counted
+    difference: float | None = None     # the values of these records in the bad run, less their right values. None when records have no value
 
 
 class ImpactResult(BaseModel):
@@ -256,6 +285,21 @@ class ImpactResult(BaseModel):
     label: str
     run_id: str
     groups: list[ImpactGroup]
+
+
+class Alone(BaseModel):
+    """One change of a cause that needs several, with the others taken back."""
+    suspect_id: str
+    records: int | None         # None when no run shows it
+
+
+class CauseImpact(BaseModel):
+    """What one cause did by itself, with every other cause taken back."""
+    cause_ids: list[str]
+    records: int                # with a wrong result because of it
+    run_id: str
+    difference: float | None = None     # in the unit of the number, when records have a value
+    alone: list[Alone] = []     # only when the cause needs several changes
 
 
 class Impact(BaseModel):
@@ -267,6 +311,10 @@ class Impact(BaseModel):
     summary: str | None = None          # only when there is more than one cause
     groups: list[ImpactGroup] = []      # empty when the results differ, because we do not know which is right
     results: list[ImpactResult] = []    # one for each run it was compared with, when there is more than one
+    difference: float | None = None     # the total of every record in the bad run, less the right total
+    difference_text: str | None = None
+    partly: bool = False                # the changes explain only a part. The number is still wrong without them
+    causes: list[CauseImpact] = []      # one for each separate cause, when the runs show it
     not_compared: list[str] = []        # comparisons that were not possible, and why
     compared_runs: list[str] = []       # the bad run, then the runs it was compared with
     reasons: list[str] = []             # why there are no groups
@@ -392,6 +440,27 @@ class SentBack(BaseModel):
     points_to: list[NotedChange]
 
 
+class FailureDomain(BaseModel):
+    """The part of the platform that failed."""
+    name: str
+    why: str
+    evidence_ids: list[str]
+
+
+class Event(BaseModel):
+    """One line of the timeline. A decision of a person has no evidence ID."""
+    at: datetime
+    kind: Literal["change", "run", "first_bad", "detected", "verdict", "decision", "recovery"]
+    text: str
+    suspect_id: str | None = None
+    evidence_ids: list[str] = []
+
+
+class Story(BaseModel):
+    """The result in plain sentences, from fixed templates."""
+    causes: str | None = None       # whether the causes work together or each alone
+
+
 class Investigation(BaseModel):
     """One saved run."""
     incident_id: str
@@ -412,6 +481,9 @@ class Investigation(BaseModel):
     rounds_stopped: str | None = None   # why they ended early
     verdict: Verdict | None = None      # None when nothing is wrong
     impact: Impact | None = None        # None when nothing is wrong
+    domains: list[FailureDomain] = []   # which part of the platform failed
+    timeline: list[Event] = []
+    story: Story | None = None
     report: WrittenReport | None = None         # None when nothing is wrong
     assistant: Assistant | None = None          # None when nothing is wrong
     trace: Trace = Field(default_factory=Trace)

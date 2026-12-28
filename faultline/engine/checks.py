@@ -3,12 +3,12 @@ import re
 from collections import defaultdict
 from datetime import datetime, time, timedelta, timezone
 
-from faultline.engine.detect import same_weekdays
+from faultline.engine.detect import compare_days
 from faultline.engine.suspects import CLOCK_MARGIN, DATA_LAYERS, named_tables
 from faultline.formats import CheckOutcome, CheckResult, Detection, JobError, Layer, Suspect, SuspectStatus
 
 CLOSE = timedelta(hours=24)
-NOT_IN_SANDBOX = {"denial", "quota", "outage"}      # the sandbox has other permissions, limits and services
+NOT_IN_SANDBOX = {"denial", "quota", "outage", "code"}      # the sandbox has other permissions, limits and services, and runs only SQL
 # These can harm a later step while the step that uses them works, so a working job does not clear them.
 FLOWS_ON = DATA_LAYERS | {Layer.CODE, Layer.SCHEMA}
 SUPPORTS, CONTRADICTS, UNKNOWN = CheckOutcome.SUPPORTS, CheckOutcome.CONTRADICTS, CheckOutcome.UNKNOWN
@@ -18,7 +18,8 @@ def read_jobs(connector, log, detection: Detection) -> dict[str, dict]:
     """The last run of each job. Also says whether a missing number is due to a failure or just late."""
     start = datetime.combine(detection.day, time(), timezone.utc)
     fact = connector.job_runs(start - timedelta(days=1), start + timedelta(days=2))
-    detection.evidence_ids.append(log.record(fact))
+    detection.jobs_evidence = log.record(fact)
+    detection.evidence_ids.append(detection.jobs_evidence)
     jobs = {row["job"]: row for row in fact.result}
     failed = [f"{job} failed: {row['error']['text'] if row['error'] else 'no error in the log'}"
               for job, row in jobs.items() if row["status"] == "failed"]
@@ -62,13 +63,13 @@ def run_checks(connector, log, metric: str, jobs: dict[str, dict]) -> list[Check
 
     if run.detection.actual is not None:        # without a number there are no bad records to ask about
         group = run.location.shared_by_affected[0] if run.location.shared_by_affected else None
-        fact, checks = connector.domain_checks(metric, same_weekdays(run.detection.day) + [run.detection.day],
+        fact, checks = connector.domain_checks(metric, compare_days(run.detection) + [run.detection.day],
                                                group and group.field, group and group.value)
         fact_id = log.record(fact) if fact else None
         if fact and not checks:
             run.location.evidence_ids.append(fact_id)
         results += [CheckResult(kind=c.kind, result=SUPPORTS if c.found else UNKNOWN, text=c.text,
-                                finding=c.finding, evidence_ids=[fact_id]) for c in checks]
+                                finding=c.finding, domain=c.domain, evidence_ids=[fact_id]) for c in checks]
     for c in results:
         log.trace.rule(f"check: {c.kind}", suspect_id=c.suspect_id, result=c.result, text=c.text)
     return results
@@ -102,10 +103,13 @@ def audit(suspect: Suspect, jobs: dict[str, dict]) -> tuple[CheckOutcome, str]:
         suspect.target, suspect.summary, suspect.before_ref, suspect.after_ref))).lower()))
     for job, row in jobs.items():
         error = row["error"]
-        if not error or not error["object"] or not error["account"]:
+        program = bool(error) and error["kind"] == "code"       # a program's error names its file. No account belongs to it
+        if not error or not error["object"] or not (error["account"] or program):
             continue
         later = datetime.fromisoformat(row["started_at"]) >= suspect.effective_at
-        if later and {error["object"].lower(), error["account"].lower()} <= words:
+        if later and {error["object"].lower()} | (set() if program else {error["account"].lower()}) <= words:
+            if program:
+                return SUPPORTS, f"{job} stopped afterwards with an error in {error['object']}, which this change touched"
             return SUPPORTS, f"{job} had a {error['kind']} on {error['object']} for {error['account']} afterwards"
     return UNKNOWN, "No job error names the same object and account"
 

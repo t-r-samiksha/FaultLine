@@ -6,7 +6,7 @@ Copy this folder, replace the examples with your own data, and leave out what yo
 
 | File | What it holds | Without it |
 | --- | --- | --- |
-| `incident.json` | The name of the number, the step and columns that hold it, the time zone, and where the result of each record is | Default names, times in UTC, no replay |
+| `incident.json` | The name of the number, its `kind` (percent, rate, count, amount or duration), `unit` and `bad_when` (lower or higher), the step and columns that hold it, the time zone, and where the result of each record is | Default names, times in UTC, no replay |
 | `metric.csv` | `day, value`, eight weeks back. `first` is the number as it was first published | We cannot say how wrong the number is |
 | `runs.csv` | `job, version, status, started_at, finished_at, message` | Runs are read from the logs, if they are there |
 | `changes.csv` | `ref, layer, target, summary, before_ref, after_ref, effective_at`. A layer is code, config, schema, permission, infra, source or network | Only changes that a log describes |
@@ -14,7 +14,7 @@ Copy this folder, replace the examples with your own data, and leave out what yo
 | `steps.csv` | `day, step, measure, value`: checks of each step | We cannot say where it goes wrong |
 | `records.csv` | `day, record, result` (good, bad or missing), `priority, at`, and any other column that describes the record | No impact by group |
 | `notes.csv` | `at, author, text` | |
-| `logs/` | Any text log. A line counts when it has a time | |
+| `logs/` | Any text log, or JSON lines as Google Cloud exports them. A line counts when it has a time | |
 | `sql/<step>/<version>.sql` | One SELECT for each version of each step | **No replay, so no proof** |
 | `tables/<table>.csv` | The input tables, for the day and the same weekday of the 8 weeks before | **No replay, so no proof** |
 | `tables/types.json` | The type of each column, if a guess is not good enough | Types are guessed |

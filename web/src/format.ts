@@ -1,12 +1,17 @@
 // Small helpers that turn report values into readable words. They never invent a value.
-import type { ReplayRun, Suspect, VerdictType } from "./types";
+import type { Detection, ReplayRun, Suspect, VerdictType } from "./types";
 
 export const NOT_AVAILABLE = "not available";
 
-/** 87.7 becomes "87.7%" when the metric's own name says it is a percentage. */
-export function metricValue(value: number | null | undefined, metric: string): string {
+/** A number and what kind it is. Reports from before the kinds only have the name of the metric. */
+export type Named = Pick<Detection, "metric" | "measure">;
+
+/** 87.7 becomes "87.7%", and 1800000 becomes "1,800,000 EUR", as the connector says it. */
+export function metricValue(value: number | null | undefined, { metric, measure }: Named): string {
   if (value === null || value === undefined) return NOT_AVAILABLE;
-  return metric.endsWith("_pct") ? `${value}%` : String(value);
+  if (!measure || measure.kind === "percent") return metric.endsWith("_pct") ? `${value}%` : String(value);
+  if (measure.kind === "rate") return String(value);
+  return value.toLocaleString("en-US", { maximumFractionDigits: measure.digits }) + (measure.unit ? ` ${measure.unit}` : "");
 }
 
 /** "same_day_pct" becomes "Same day". */

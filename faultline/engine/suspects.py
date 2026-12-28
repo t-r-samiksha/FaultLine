@@ -3,12 +3,14 @@ import re
 from datetime import date, datetime, time, timedelta, timezone
 
 from faultline.connectors.base import Undo
-from faultline.engine.detect import same_weekdays
-from faultline.formats import Commit, Layer, Location, Suspect, SuspectStatus
+from faultline.engine.chains import link_changes
+from faultline.engine.detect import compare_days, same_weekdays
+from faultline.formats import Commit, Detection, Layer, Location, Suspect, SuspectStatus
 
 LOOK_BACK = timedelta(days=7)
 LOOK_BACK_FURTHER = timedelta(days=30)      # for changes to the same steps that were harmless when they were made
 LOOK_BACK_FOR_A_NOTE = timedelta(days=90)   # only for changes that a person pointed to
+FAR_AHEAD = timedelta(days=3650)            # a change with a later time than the newest run. Its time may be wrong, so it is not left out
 CLOCK_MARGIN = timedelta(hours=1)
 DATA_LAYERS = {Layer.NETWORK, Layer.SOURCE}
 # A change of these kinds names the thing it changed. For the others we may not be able to tell.
@@ -16,8 +18,9 @@ NAMED_LAYERS = DATA_LAYERS | {Layer.CODE, Layer.SCHEMA}
 
 
 def list_suspects(connector, log, metric: str, day: date, location: Location,
-                  lineage: list[list[str]], steps: list[str], noted: tuple = ()) -> tuple[list[Suspect], dict[str, Undo]]:
+                  lineage: list[list[str]], steps: list[str], noted: tuple = (), found: Detection | None = None) -> tuple[list[Suspect], dict[str, Undo]]:
     """lineage holds pairs of [input, step], in any stored version. steps are those that feed the metric.
+    found says since when a problem has lasted, if not since `day`, and which days are normal.
     noted holds change IDs that a person pointed to. They are tested like the others, however old they are."""
     sources = {source for source, step in lineage if step in steps} - set(steps)
     upstream = sources | set(steps) if lineage else None     # without any lineage we cannot tell what feeds the number
@@ -27,11 +30,16 @@ def list_suspects(connector, log, metric: str, day: date, location: Location,
     # A record that only grows cannot change an earlier result, so writing to one makes nothing suspicious.
     history = set(getattr(connector, "history_tables", ()))
     components = {row["name"]: [table for table in row["can_alter"] if table not in history] for row in inventory.result}
-    start = datetime.combine(day, time(), timezone.utc)
-    changes, changes_ids = read_changes(connector, log, start - LOOK_BACK, start + timedelta(days=2))
+    began, days = found.since if found and found.since else day, (compare_days(found) if found else same_weekdays(day)) + [day]
+    start = datetime.combine(began, time(), timezone.utc)
+    changes, changes_ids = read_changes(connector, log, start - LOOK_BACK, datetime.combine(day, time(), timezone.utc) + timedelta(days=2))
+
+    end = datetime.combine(day, time(), timezone.utc) + timedelta(days=2)
+    ahead, ahead_ids = read_changes(connector, log, end, end + FAR_AHEAD, only_if_any=True)
+    changes, changes_ids, wrong_time = changes + ahead, changes_ids + ahead_ids, {change["ref"] for change, _ in ahead}
 
     group = location.shared_by_affected[0] if location.shared_by_affected else None
-    first = connector.first_bad_at(metric, day, group and group.field, group and group.value)
+    first = connector.first_bad_at(metric, began, group and group.field, group and group.value)
     first_id = log.record(first)
     first_bad = first.result[0]["first_bad_at"] if first.result else None
     first_bad = datetime.fromisoformat(first_bad) if first_bad else None
@@ -54,12 +62,12 @@ def list_suspects(connector, log, metric: str, day: date, location: Location,
                        reason=suspect.could_alter_reason)
         if suspect.layer in DATA_LAYERS and first_bad:
             suspect.evidence_ids.append(first_id)
-        suspect.reason = reason_to_drop(suspect, change, first_bad)
+        suspect.reason = reason_to_drop(suspect, change, None if change["ref"] in wrong_time else first_bad)
         log.trace.rule("drop_suspect", suspect_id=suspect.suspect_id, result=bool(suspect.reason), reason=suspect.reason)
         if suspect.reason:
             suspect.status = SuspectStatus.DROPPED
             continue
-        undo, why_not, undo_fact = connector.undo(change, same_weekdays(day) + [day])
+        undo, why_not, undo_fact = connector.undo(change, days)
         if undo_fact:
             suspect.evidence_ids.append(log.record(undo_fact))
         if undo and upstream is not None and not is_read(undo, upstream):
@@ -69,14 +77,20 @@ def list_suspects(connector, log, metric: str, day: date, location: Location,
             undos[suspect.suspect_id] = undo
         else:
             suspect.reason = why_not
-    add_older(connector, log, suspects, undos, start, upstream, same_weekdays(day) + [day], set(noted))
+        if change["ref"] in wrong_time:
+            suspect.reason = ". ".join(filter(None, (suspect.reason, "We do not know when it was really made, because its recorded time is in the future")))
+    add_older(connector, log, suspects, undos, start, upstream, days, set(noted))
+    undos = link_changes(suspects, undos)
+    log.trace.rule("same_thing", replaced={s.suspect_id: s.replaced_by for s in suspects if s.replaced_by})
     link_commits(connector, log, suspects)
     return suspects, undos
 
 
-def read_changes(connector, log, since: datetime, until: datetime) -> tuple[list[tuple[dict, str]], list[str]]:
+def read_changes(connector, log, since: datetime, until: datetime, only_if_any: bool = False) -> tuple[list[tuple[dict, str]], list[str]]:
     """Every change with the evidence that names it. Each system of the company gives its own list, and so its own evidence."""
     facts = [connector.changes(since, until), *getattr(connector, "other_changes", lambda *_: [])(since, until)]
+    if only_if_any:
+        facts = [fact for fact in facts if fact.result]
     ids = [log.record(fact) for fact in facts]
     return [(change, evidence_id) for fact, evidence_id in zip(facts, ids) for change in fact.result], ids
 

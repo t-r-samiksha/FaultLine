@@ -8,6 +8,7 @@ import json
 import re
 import secrets
 from datetime import date, datetime, timedelta, timezone
+from functools import reduce
 from typing import Iterator, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -15,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from faultline.llm.fix_writer import not_one_select
 
-from .base import Check, DomainCheck, Fact, LastRun, NotAvailable, PlatformError, Undo
+from .base import Check, DomainCheck, Fact, LastRun, NotAvailable, Number, PlatformError, Undo
 from .bundle import Bundle, Table
 from ..names import Places, after_from, plain_name
 from .postgres import CURRENT_TIME, describe_error, tables_read, without_comments
@@ -58,6 +59,9 @@ class About(BaseModel):
     step: str = Field("the_number", pattern=NAME)       # the step or table that holds the number
     day_column: str = Field("day", pattern=NAME)
     value_column: str = Field("value", pattern=NAME)
+    kind: Literal["percent", "rate", "count", "amount", "duration"] = "percent"
+    unit: str | None = Field(None, max_length=20)       # such as EUR or minutes
+    bad_when: Literal["lower", "higher"] | None = None
     timezone: str = "UTC"                               # of times without one
     words: dict[str, str] = {"records": "records", "good": "good", "bad": "bad"}
     priority: str | None = None                         # the value of the priority field that matters most
@@ -148,6 +152,29 @@ STARTED = re.compile(r"\b(?:start(?:ed|ing)?|running)\b", re.IGNORECASE)
 ENDED = re.compile(r"\b(?:succeeded|finished|completed|done|success)\b", re.IGNORECASE)
 
 
+def readable(line: str) -> str:
+    """One entry of a log in JSON lines, as Google Cloud and others export it, written as an ordinary line. Any other line stays as it is."""
+    if not line.lstrip().startswith("{"):
+        return line
+    try:
+        entry = json.loads(line)
+    except (ValueError, RecursionError):
+        return line
+    inside = lambda *path: reduce(lambda found, name: found.get(name) if isinstance(found, dict) else None, path, entry)      # noqa: E731
+    first = lambda *paths: next((found for path in paths if isinstance(found := inside(*path), (str, int)) and found != ""), None)      # noqa: E731
+    at, text = first(("timestamp",), ("time",), ("receiveTimestamp",)), first(("textPayload",), ("jsonPayload", "message"), ("protoPayload", "status", "message"), ("message",), ("msg",))
+    if at is None or text is None:
+        return line
+    job = first(("resource", "labels", "job_name"), ("resource", "labels", "service_name"), ("resource", "labels", "function_name"), ("labels", "job"), ("job",))
+    account = first(("protoPayload", "authenticationInfo", "principalEmail"), ("account",))
+    return " ".join(str(part) for part in (at, first(("severity",), ("level",)), job and f"job={job}", account and f"account={account}", " ".join(str(text).split())) if part)
+
+
+def log_text(bundle: Bundle, file: str) -> str:
+    """A log with one ordinary line for each line of the file, so that line numbers stay right."""
+    return "\n".join(map(readable, bundle.text(file).splitlines()))
+
+
 def runs_in_log(table: str, text: str, zone) -> list[dict]:
     """What a log says about each job: when it started, how it ended, and its error. Only lines with a time and a job count."""
     runs: dict[str, dict] = {}
@@ -181,6 +208,7 @@ class FilesConnector:
         self.title, self.record_words, self.priority_limit = self.about.title, self.about.words, self.about.priority_limit
         self.main_metric = self.about.metric
         self.metrics = [self.about.metric]
+        self.numbers = {self.about.metric: Number(self.about.kind, self.about.unit, self.about.bad_when)}
         self._salt = secrets.token_hex(16)
         try:
             self.zone = timezone.utc if self.about.timezone.upper() == "UTC" else ZoneInfo(self.about.timezone)
@@ -291,7 +319,7 @@ class FilesConnector:
 
     def _last_day(self) -> date | None:
         times = [datetime.fromisoformat(row["started_at"]) for row in self._runs()] + [
-            when for item in self._files("log") for line in self.bundle.text(item.file).splitlines() if (when := moment(line, self.zone))]
+            when for item in self._files("log") for line in log_text(self.bundle, item.file).splitlines() if (when := moment(line, self.zone))]
         return max(times).astimezone(timezone.utc).date() if times else None
 
     # --- The steps ---
@@ -310,7 +338,7 @@ class FilesConnector:
                          "error": describe_error(message, account) if state == "failed" and message else None})
         named = {row["job"] for row in rows}
         for item in self._files("log"):         # a log only adds what no table of runs says
-            rows += [{**row, "version": None} for row in runs_in_log(item.file, self.bundle.text(item.file), self.zone) if row["job"] not in named]
+            rows += [{**row, "version": None} for row in runs_in_log(item.file, log_text(self.bundle, item.file), self.zone) if row["job"] not in named]
         return sorted(rows, key=lambda row: row["started_at"])
 
     def job_runs(self, since: datetime, until: datetime) -> Fact:

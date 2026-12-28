@@ -192,7 +192,7 @@ def test_further_checks_only_when_unresolved_and_at_most_three(merged, tmp_path)
 
 def test_every_allowed_check_only_reads(merged):
     with MiniFedexConnector() as connector:
-        found = type("Found", (), {"day": settings.TODAY, "metric": "on_time_pct"})
+        found = type("Found", (), {"day": settings.TODAY, "metric": "on_time_pct", "compare_days": []})
         for name, (_, read) in assistant.CHECKS.items():
             assert isinstance(read(connector, found).result, list), name
 

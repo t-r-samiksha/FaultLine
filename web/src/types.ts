@@ -51,6 +51,7 @@ export type VerdictType = "PROVEN" | "SUPPORTED" | "NOT_CAUSED_BY_KNOWN_CHANGE" 
 
 export interface Verdict {
   verdict: VerdictType;
+  confidence?: "High" | "Medium" | "Low" | null;
   finding: string | null;
   cause_ids: string[];
   causal_chain: Claim[];
@@ -68,7 +69,13 @@ export interface Detection {
   evidence_ids: string[];
   changed_days?: ChangedDay[];
   past_check?: string | null;
+  measure?: Measure;
+  looks_better?: boolean | null; // it moved in the good direction, and can still be wrong
+  why?: string | null; // why it cannot be judged
+  warning?: string | null; // a slow change, or a problem that has lasted for weeks
 }
+
+export interface Measure { kind: "percent" | "rate" | "count" | "amount" | "duration"; unit: string | null; digits: number }
 
 /** What the LLM added. The AI can choose what to check next. It never decides the verdict. */
 export interface Assistant {
@@ -100,6 +107,7 @@ export interface ChangedDay {
 export interface Step {
   name: string;
   ok: boolean | null;
+  has_checks?: boolean; // false when the company has no check for this step
   finding: string | null;
   notes: string[];
   evidence_ids: string[];
@@ -119,6 +127,7 @@ export interface Location {
   steps: Step[];
   shared_by_affected: SharedValue[];
   priority_bad: number | null;
+  few_records?: string | null;
   missing: string[];
 }
 
@@ -159,8 +168,10 @@ export interface Impact {
   due: number | null;
   due_by_priority: Record<string, number>;
   summary?: string | null;
+  difference_text?: string | null; // when records have a value
   groups: ImpactGroup[]; // empty when the results differ
   results?: ImpactResult[]; // one for each comparison, when there is more than one
+  causes?: { cause_ids: string[]; records: number; run_id: string; alone: { suspect_id: string; records: number | null }[] }[]; // one for each separate cause
   not_compared?: string[];
   reasons: string[];
   past_days?: ChangedDay[];
@@ -187,12 +198,13 @@ export interface IncidentRow {
   incident_id: string;
   status: string;
   metric: string | null;
+  measure?: Measure;
   day: string | null;
   result: Detection["status"] | null;
   actual: number | null;
   expected: number | null;
   severity: string | null;
-  also_wrong: { metric: string; actual: number | null; expected: number | null }[];
+  also_wrong: { metric: string; measure?: Measure; actual: number | null; expected: number | null }[];
   verdict: VerdictType | null;
   finding: string | null;
   causes: string[];
@@ -201,6 +213,9 @@ export interface IncidentRow {
 
 export interface Report {
   progress?: { again_problem?: string } | null; // only from the API
+  story?: { causes: string | null } | null; // plain sentences from fixed templates
+  domains?: { name: string; why: string; evidence_ids: string[] }[];
+  timeline?: { at: string; kind: string; text: string; suspect_id: string | null; evidence_ids: string[] }[];
   next_steps?: string[]; // for a job that a permission, a limit or a service stopped
   sent_back?: SentBack | null; earlier?: EarlierResult[]; // only after an engineer sent it back
   incident_id: string;

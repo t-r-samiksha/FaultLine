@@ -8,7 +8,7 @@
 import re
 from datetime import datetime, time, timedelta, timezone
 
-from faultline.engine.detect import same_weekdays
+from faultline.engine.detect import compare_days
 from faultline.engine.suspects import LOOK_BACK
 from faultline.formats import Assistant, Claim, FoundOrder, Lead, Suspect, WrittenReport
 from faultline.llm.client import LLMClient
@@ -37,7 +37,7 @@ CHECKS = {
     "records_due_a_week_before": ("The same count, one week earlier",
                                   lambda c, d: c.records_due(d.day - timedelta(days=7))),
     "affected_groups": ("Good and bad records in each group, on the bad day and the same weekday before",
-                        lambda c, d: c.affected_groups(d.metric, same_weekdays(d.day)[-1:] + [d.day])),
+                        lambda c, d: c.affected_groups(d.metric, compare_days(d)[-1:] + [d.day])),
     "system_inventory": ("The parts of the platform, and the tables each one can write to", lambda c, d: c.components()),
 }
 

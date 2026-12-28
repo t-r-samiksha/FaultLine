@@ -22,7 +22,7 @@ export function dailyValues(report: Report): { id: string; days: Day[] } | null 
 }
 
 export function MetricChart({ report }: { report: Report }) {
-  const { metric, expected } = report.detection!;
+  const number = report.detection!, { metric, expected } = number;
   const found = dailyValues(report);
   if (!found) return <section className="panel"><h2>By day</h2><p>Daily values: {NOT_AVAILABLE}</p></section>;
   const { id } = found, days = withFirst(report, found.days);
@@ -33,7 +33,7 @@ export function MetricChart({ report }: { report: Report }) {
     <section className="panel">
       <h2>{metricName(metric)} by day <Tags ids={[id]} /></h2>
       <div className="chart" role="img"
-        aria-label={`${metricName(metric)} from ${dayText(days[0].day)} to ${dayText(last.day)}. Last value ${metricValue(last.value, metric)}, normally ${metricValue(expected, metric)}.`}>
+        aria-label={`${metricName(metric)} from ${dayText(days[0].day)} to ${dayText(last.day)}. Last value ${metricValue(last.value, number)}, normally ${metricValue(expected, number)}.`}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={days} margin={{ top: 22, right: 30, bottom: 0, left: 0 }} accessibilityLayer={false}>
             <CartesianGrid vertical={false} stroke="var(--line)" />
@@ -41,18 +41,18 @@ export function MetricChart({ report }: { report: Report }) {
               tick={{ fontSize: 12, fill: "var(--quiet)" }} tickLine={false} />
             <YAxis domain={["auto", "auto"]} width={40} tick={{ fontSize: 12, fill: "var(--quiet)" }} tickLine={false} axisLine={false} />
             <Tooltip isAnimationActive={false} labelFormatter={(d) => dayText(String(d))}
-              formatter={(v, name) => [metricValue(Number(v), metric), name === "first" ? "First published" : metricName(metric)]} />
+              formatter={(v, name) => [metricValue(Number(v), number), name === "first" ? "First published" : metricName(metric)]} />
             {expected !== null && <ReferenceLine y={expected} stroke="var(--quiet)" strokeDasharray="5 4" />}
             <Line dataKey="value" stroke="var(--link)" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls={false} />
             {moved > 0 && <Line dataKey="first" stroke="var(--ok)" strokeWidth={2} strokeDasharray="2 3" dot={false} isAnimationActive={false} />}
             {last.value !== null && (
               <ReferenceDot x={last.day} y={last.value} r={5} fill={bad ? "var(--bad)" : "var(--link)"} stroke="var(--panel)" strokeWidth={2}
-                label={{ value: metricValue(last.value, metric), position: bad ? "left" : "top", fontSize: 14, fontWeight: 700, fill: bad ? "var(--bad)" : "var(--ink)" }} />
+                label={{ value: metricValue(last.value, number), position: bad ? "left" : "top", fontSize: 14, fontWeight: 700, fill: bad ? "var(--bad)" : "var(--ink)" }} />
             )}
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <p className="quiet">Dashed line: normal, {metricValue(expected, metric)}. The scale does not start at zero.{moved > 0 && ` Dotted green line: as first published. ${moved} past days show another number now.`}</p>
+      <p className="quiet">Dashed line: normal, {metricValue(expected, number)}. The scale does not start at zero.{moved > 0 && ` Dotted green line: as first published. ${moved} past days show another number now.`}</p>
       <details>
         <summary>Show as a table</summary>
         <div className="scroll" tabIndex={0} role="region" aria-label="Daily values">
@@ -60,7 +60,7 @@ export function MetricChart({ report }: { report: Report }) {
             <thead><tr><th scope="col">Day</th><th scope="col">Value</th></tr></thead>
             <tbody>
               {[...days].reverse().map((d) => (
-                <tr key={d.day}><td>{dayText(d.day)}</td><td>{metricValue(d.value, metric)}</td></tr>
+                <tr key={d.day}><td>{dayText(d.day)}</td><td>{metricValue(d.value, number)}</td></tr>
               ))}
             </tbody>
           </table>

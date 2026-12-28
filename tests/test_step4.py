@@ -202,6 +202,20 @@ def test_two_separate_causes_are_proven(tmp_path):
     assert run.replay.confirmed_separately and not run.replay.confirmed_both_ways
 
 
+def test_a_real_delay_and_a_wrong_change_are_counted_separately(tmp_path):
+    """The delay is real, so undoing the change cannot make the number normal. Nothing is called proven, and both parts are counted."""
+    load("station_merge")
+    with settings.connect() as conn:
+        conn.execute("UPDATE raw_scans SET event_at = event_at + interval '3 hours', received_at = received_at + interval '3 hours' WHERE event_type = 'DELIVERED' "
+                     "AND tracking_no IN (SELECT s.tracking_no FROM shipments s JOIN raw_scans r USING (tracking_no) WHERE s.promise_date = %s "
+                     "AND r.event_type = 'DELIVERED' AND r.station_code = 'S04')", (TODAY,))
+        pipeline.run(conn)
+    run = investigate_and_check(tmp_path)
+    assert run.verdict.verdict == "INSUFFICIENT_EVIDENCE" and run.replay.moved
+    groups = {g.name: g.records for g in run.impact.groups}
+    assert run.impact.partly and groups["wrongly_bad"] > 100 and groups["truly_bad"] > 40, groups
+
+
 # --- The search, without a database ---
 
 def test_separate_causes_are_confirmed_one_by_one(tmp_path):

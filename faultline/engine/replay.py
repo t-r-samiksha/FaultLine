@@ -5,7 +5,8 @@ from datetime import date
 from typing import Callable
 
 from faultline.connectors.base import Fact
-from faultline.engine.detect import compare, same_weekdays
+from faultline.engine.chains import chains, with_earlier, with_later
+from faultline.engine.detect import compare_with
 from faultline.formats import (Detection, DetectionStatus, Layer, Moved, ReplayOutcome, ReplayRun, Suspect,
                                SuspectStatus)
 from faultline.sandbox import SandboxError
@@ -13,7 +14,6 @@ from faultline.security.masking import mask
 
 MAX_RUNS = 60
 MAX_SECONDS = 600
-MAX_GAP = 0.5       # the sandbox must match the live number this closely, in percentage points
 # Changes of these kinds can be undone, as long as the old version is still known.
 CAN_BE_UNDONE = {Layer.CODE, Layer.CONFIG, Layer.SCHEMA, Layer.SOURCE, Layer.NETWORK}
 
@@ -26,15 +26,15 @@ class Runner:
     """Runs each set of changes at most once, and records every run."""
 
     def __init__(self, run: Callable[[set[str]], dict], ids: list[str],
-                 detection: Detection, log, outcome: ReplayOutcome, others: list[Detection]):
-        self.run, self.ids, self.detection, self.others = run, ids, detection, others
+                 detection: Detection, log, outcome: ReplayOutcome, others: list[Detection], suspects: list[Suspect] = ()):
+        self.run, self.ids, self.detection, self.others, self.suspects = run, ids, detection, others, list(suspects)
         self.log, self.outcome = log, outcome
         self.done: dict[frozenset, ReplayRun] = {}
         self.seconds = 0.0                  # of replay. Waiting for the AI between two runs does not count
         self.stay_on: list[str] = []        # older changes, while they are on in every run
 
     def try_set(self, on: list[str], purpose: str) -> ReplayRun:
-        key = frozenset(on) | frozenset(self.stay_on)
+        key = frozenset(with_earlier(self.suspects, set(on) | set(self.stay_on)))
         if key in self.done:
             return self.done[key]
         if len(self.done) >= MAX_RUNS:
@@ -77,8 +77,8 @@ class Runner:
                 and problem.error is not None and mask(problem.error)[:300] == live.failed_error)
 
     def judge(self, histories: dict[str, dict[date, float]]) -> bool | None:
-        """The same rule as detection, against the same past: as first published, if the platform keeps that.
-        Otherwise a change that shifts every day would look normal here. Bad: a number is wrong the way it is live. Good: every number is normal.
+        """The same rule as detection, against the same past: as first published, or else as the platform shows it. The sandbox builds the past days
+        again, so next to its own past a change that shifts every day would look normal here. Bad: a number is wrong the way it is live. Good: every number is normal.
 
         None: something else is wrong, such as records lost by an undo. That is neither proof nor a fix."""
         same_problem = another_problem = False
@@ -86,8 +86,9 @@ class Runner:
             history, day = histories[live.metric], self.detection.day
             if day not in history:
                 return None
-            past = live.past or history
-            result = compare(history[day], [past[d] for d in same_weekdays(day) if d in past])
+            result = compare_with(live, history[day], live.past or live.seen or history)
+            if live.seen and not live.past and result.abnormal and live.change is not None and (result.change > 0) != (live.change > 0):
+                result = compare_with(live, history[day], history)      # an undone change may have moved the platform's past days as well
             if result.abnormal is None:
                 return None
             if result.abnormal and live.status == DetectionStatus.INCIDENT and live.change is not None \
@@ -108,10 +109,10 @@ class Runner:
             same = run.is_bad is True
         else:
             shown = self.values(run)
-            same = all(shown[d.metric] is not None and abs(shown[d.metric] - d.actual) <= MAX_GAP
+            same = all(shown[d.metric] is not None and abs(shown[d.metric] - d.actual) <= d.measure.gap
                        for d in [self.detection] + self.others if d.actual is not None)
         self.log.trace.rule("sandbox_matches_live", run_id=run.run_id, sandbox=run.metric_value,
-                            live=self.detection.actual, max_gap=MAX_GAP, result=same)
+                            live=self.detection.actual, max_gap=self.detection.measure.gap, result=same)
         return same
 
     def is_bad(self, on: list[str], purpose: str = "Search for a smaller set") -> bool:
@@ -166,7 +167,7 @@ class Search:
         self.tested = [s.suspect_id for s in suspects if s.replayable and not s.older]
         older = [s.suspect_id for s in suspects if s.replayable and s.older]
         outcome.older_not_tested = [s.suspect_id for s in suspects if s.older]
-        self.runner = Runner(run, self.tested + older, detection, log, outcome, others or [])
+        self.runner = Runner(run, self.tested + older, detection, log, outcome, others or [], suspects)
         self.runner.stay_on = older
         self.as_found = [(s, s.status, s.reason, list(s.evidence_ids)) for s in suspects]
         with self.limits():
@@ -210,7 +211,7 @@ class Search:
         with self.limits():
             runner.stay_on = [i for i in before if i not in chosen]
             if outcome.proven:
-                runs = [runner.try_set(cause, "Only the cause on, with older changes undone too") for cause in outcome.cause_sets]
+                runs = [runner.try_set(with_later(self.suspects, cause), "Only the cause on, with older changes undone too") for cause in outcome.cause_sets]
                 answer = None if any(r.is_bad is None for r in runs) else not all(r.is_bad for r in runs)
             else:
                 undone = runner.try_set([], "Older changes undone too")
@@ -229,7 +230,7 @@ class Search:
     def search_again(self, chosen: list[str]) -> None:
         """What was found without these changes is incomplete, so it is not kept if this search cannot finish."""
         outcome = self.outcome
-        outcome.cause_ids, outcome.cause_sets, outcome.moved, outcome.missing = [], [], [], []
+        outcome.cause_ids, outcome.cause_sets, outcome.moved, outcome.also_moved, outcome.missing = [], [], [], [], []
         outcome.confirmed_both_ways = outcome.confirmed_separately = False
         outcome.still_bad_with_all_undone, outcome.undone_matches_live = False, True
         for run in outcome.runs:            # from now on they are changes like any other
@@ -274,13 +275,19 @@ def why_failed(run: ReplayRun) -> str:
 
 def measure_moves(ids: list[str], everything: ReplayRun, runner: Runner, outcome: ReplayOutcome) -> None:
     """The number moved but is still bad. Undo each change alone, then all together, and note how far it moved."""
-    before = runner.values(everything)
-    for undone in [[i] for i in ids] + ([ids] if len(ids) > 1 else []):
+    for undone in chains(runner.suspects, ids) + ([ids] if len(ids) > 1 else []):
         run = runner.try_set([i for i in ids if i not in undone], f"Undo {' and '.join(undone)} only")
-        for metric, after in runner.values(run).items() if run.is_bad is not None else ():
-            if before[metric] is not None and after is not None and abs(after - before[metric]) > MAX_GAP:
-                outcome.moved.append(Moved(suspect_ids=undone, metric=metric, before=before[metric], after=after,
-                                           evidence_ids=[everything.evidence_id, run.evidence_id]))
+        outcome.moved += moves(undone, everything, run, runner)
+
+
+def moves(undone: list[str], before: ReplayRun, after: ReplayRun, runner: Runner) -> list[Moved]:
+    """How far each watched number is apart in these two runs, if that is more than a rounding difference."""
+    if after.is_bad is None:
+        return []
+    then, now = runner.values(before), runner.values(after)
+    gap = {d.metric: d.measure.gap for d in [runner.detection] + runner.others}
+    return [Moved(suspect_ids=undone, metric=metric, before=then[metric], after=value, evidence_ids=[before.evidence_id, after.evidence_id])
+            for metric, value in now.items() if then[metric] is not None and value is not None and abs(value - then[metric]) > gap[metric]]
 
 
 def hidden_changes(suspects: list[Suspect]) -> list[Suspect]:
@@ -288,42 +295,80 @@ def hidden_changes(suspects: list[Suspect]) -> list[Suspect]:
 
 
 def find_causes(ids: list[str], runner: Runner, outcome: ReplayOutcome) -> None:
-    """Find each separate cause, then confirm every one of them with the others undone."""
-    causes, rest = [], ids
-    while rest and runner.is_bad(rest):
-        cause = smallest_failing_set(rest, runner.is_bad)
-        causes.append(cause)
-        rest = [i for i in rest if i not in cause]
+    """Find each separate cause, then confirm every one of them with the others undone.
 
-    confirmed = runner.is_good(rest, "Undo every cause found")
-    found = list(causes)
+    Changes of the same thing are searched as one, because only the newest value is in force. After that, the one that broke it is named."""
+    flat = lambda groups: [i for group in groups for i in group]       # noqa: E731
+    breaks = lambda groups: runner.is_bad(flat(groups))                 # noqa: E731
+    causes, rest = [], chains(runner.suspects, ids)
+    while rest and breaks(rest):
+        cause = smallest_failing_set(rest, breaks)
+        causes.append(cause)
+        rest = [group for group in rest if group not in cause]
+
+    confirmed = runner.is_good(flat(rest), "Undo every cause found")
+    found, blamed = [flat(cause) for cause in causes], []
     for cause in causes:
-        others = {i for other in causes if other != cause for i in other}
+        others = set(flat(flat(other) for other in causes if other is not cause))
         base = [i for i in ids if i not in others]
-        if not runner.is_bad(cause, "Only this cause on") or not runner.is_bad(base, "Undo the other causes"):
+        if not runner.is_bad(flat(cause), "Only this cause on") or not runner.is_bad(base, "Undo the other causes"):
             confirmed = False
-        for change in cause:
-            without = [i for i in base if i != change]
-            if runner.is_good(without, f"Undo {change}" + (" and the other causes" if others else " only")):
+        blamed.append([])
+        for group in cause:
+            without = [i for i in base if i not in group]
+            if runner.is_good(without, f"Undo {' and '.join(group)}" + (" and the other causes" if others else " only")):
+                broke = who_broke_it(group, base, runner)
+                blamed[-1] += [broke] if broke else group
+                confirmed = confirmed and broke is not None
                 continue
             confirmed = False
+            blamed[-1] += group
             if runner.is_bad(without):      # another set, sharing a change with this one, also breaks it
-                overlap = smallest_failing_set(without, runner.is_bad)
+                overlap = flat(smallest_failing_set(chains(runner.suspects, without), breaks))
                 if overlap not in found:
                     found.append(overlap)
+                    blamed.append(overlap)
 
-    outcome.cause_sets = causes
-    outcome.cause_ids = [i for i in ids if any(i in cause for cause in found)]
+    outcome.cause_sets = blamed[:len(causes)] if confirmed else found[:len(causes)]
+    named = outcome.cause_sets if confirmed else found
+    outcome.cause_ids = [i for i in ids if any(i in cause for cause in named)]
     outcome.confirmed_both_ways = confirmed and len(causes) == 1
     outcome.confirmed_separately = confirmed and len(causes) > 1
+    if confirmed:
+        find_small_damage(rest, flat(rest), runner, outcome)
     if not outcome.confirmed_both_ways:
-        sets = " and ".join("+".join(cause) for cause in found)
+        sets = " and ".join("+".join(cause) for cause in named)
         outcome.missing.append(f"No single undo fixes the number. Sets that each break it: {sets}")
+
+
+def who_broke_it(group: list[str], base: list[str], runner: Runner) -> str | None:
+    """Step back from the newest change until the number is right. Older versions than that are not tried: they were replaced.
+
+    None when a step in between could not be tested."""
+    for number in range(len(group) - 1, 0, -1):
+        run = runner.try_set([i for i in base if i not in group[number:]], f"Step back to before {group[number]}")
+        if run.is_bad is None:
+            return None
+        if run.is_bad is False:
+            return group[number]
+    return group[0]
+
+
+def find_small_damage(rest: list[list[str]], on: list[str], runner: Runner, outcome: ReplayOutcome) -> None:
+    """With the causes undone the number is normal, but is it what it was? If not, say which other change still moves it."""
+    healed, undone = runner.try_set(on, "Undo every cause found"), runner.try_set([], "All replayable changes undone")
+    if not rest or not moves(on, healed, undone, runner):
+        return
+    for group in rest:
+        run = runner.try_set([i for i in on if i not in group], f"Undo every cause and {' and '.join(group)}")
+        outcome.also_moved += moves(group, healed, run, runner)
 
 
 def label_suspects(suspects: list[Suspect], outcome: ReplayOutcome) -> None:
     """Only a confirmed cause blames or clears anything. Otherwise every suspect stays open."""
     label_older([s for s in suspects if s.older], outcome)
+    kept_it = set(with_later(suspects, outcome.cause_ids)) - set(outcome.cause_ids) if outcome.proven else set()
+    small = {i for item in outcome.also_moved for i in item.suspect_ids}
     suspects = [s for s in suspects if not s.older]
     waiting, lost = [], [s for s in hidden_changes(suspects) if s.layer in CAN_BE_UNDONE]
     # A proven cause settles the question. Without one, a change that could be involved must stay open.
@@ -349,6 +394,10 @@ def label_suspects(suspects: list[Suspect], outcome: ReplayOutcome) -> None:
         suspect.evidence_ids += [r.evidence_id for r in outcome.runs]
         if suspect.suspect_id in outcome.cause_ids:
             suspect.status, suspect.reason = SuspectStatus.CAUSE, "The number breaks with it and is fixed without it"
+        elif suspect.suspect_id in kept_it:
+            suspect.status, suspect.reason = SuspectStatus.CLEARED, "It changed the same thing later and did not repair it"
+        elif suspect.suspect_id in small:
+            suspect.status, suspect.reason = SuspectStatus.CLEARED, "Not the cause, but it still moves the number a little"
         elif suspect.replayable:
             suspect.status, suspect.reason = SuspectStatus.CLEARED, "The problem appears without this change"
         else:

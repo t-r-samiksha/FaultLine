@@ -1,0 +1,2 @@
+{"timestamp": "2030-02-04T15:10:00Z", "severity": "NOTICE", "resource": {"type": "audited_resource", "labels": {"service": "bigquery"}}, "logName": "projects/example-project/logs/run.googleapis.com%2Fstderr", "textPayload": "The label of a dashboard was changed"}
+{"timestamp": "2030-02-04T21:40:12Z", "severity": "NOTICE", "resource": {"type": "audited_resource", "labels": {"service": "bigquery"}}, "logName": "projects/example-project/logs/run.googleapis.com%2Fstderr", "textPayload": "bigquery quota 'Read requests per minute' lowered from 3000 to 300 for loader"}

@@ -1,7 +1,7 @@
 """Tables in more than one schema: which table a name means, and SQL that names its schemas, in the sandbox.
 
-One rule everywhere: a table has its plain name, such as clean_scans. If two of the company's schemas have a table with that name, each is called with
-its schema, such as ops.scans and pipeline.scans.
+One rule everywhere: a table has its plain name, such as clean_rows. If two of the company's schemas have a table with that name, each is called with
+its schema, such as sales.items and build.items.
 
 The company's SQL is never changed. Only the copy that is sent to the sandbox gets the names of the sandbox's own schemas."""
 import re
@@ -31,7 +31,7 @@ def plain_name(word: str) -> str:
 
 
 def chain(found: list[re.Match], at: int) -> list[re.Match]:
-    """The words of a name with dots, such as ops . scans, that starts here."""
+    """The words of a name with dots, such as sales . items, that starts here."""
     words = []
     while at < len(found) and found[at]["word"]:
         words.append(found[at])
@@ -44,7 +44,7 @@ def chain(found: list[re.Match], at: int) -> list[re.Match]:
 def with_schema(text: str, known: Callable[[Place], bool]) -> Iterator[tuple[int, int, Place]]:
     """Every place where a known table is named with its schema: where the schema starts and ends in the text, and the table.
 
-    A database in front, as in warehouse.ops.scans, belongs to the schema. An alias or a column is not a known table, so it is left alone."""
+    A database in front, as in company.sales.items, belongs to the schema. An alias or a column is not a known table, so it is left alone."""
     found, at = tokens(text), 0
     while at < len(found):
         words = chain(found, at)

@@ -1,4 +1,4 @@
-import { metricValue, NOT_AVAILABLE, runWith } from "../format";
+import { metricValue, type Named, NOT_AVAILABLE, runWith } from "../format";
 import { isOver } from "../live";
 import type { ReplayRun, Report, Suspect } from "../types";
 import { Tags } from "./Evidence";
@@ -7,7 +7,7 @@ function resultWord(bad: boolean | null) {
   return bad === null ? "Run failed" : bad ? "Wrong" : "Normal";
 }
 
-function Cell({ run, metric, running }: { run?: ReplayRun; metric: string; running?: boolean }) {
+function Cell({ run, metric, running }: { run?: ReplayRun; metric: Named; running?: boolean }) {
   if (!run) return <td>{running ? "Not run yet" : NOT_AVAILABLE}</td>;
   return (
     <td className={run.is_bad === null ? "" : run.is_bad ? "bad" : "ok"}>
@@ -17,7 +17,7 @@ function Cell({ run, metric, running }: { run?: ReplayRun; metric: string; runni
 }
 
 /** One cause gives one row. Two causes give two rows, so all four combinations are visible. */
-function Grid({ causes, runs, harmless, metric, running }: { causes: Suspect[]; runs: ReplayRun[]; harmless: string[]; metric: string; running?: boolean }) {
+function Grid({ causes, runs, harmless, metric, running }: { causes: Suspect[]; runs: ReplayRun[]; harmless: string[]; metric: Named; running?: boolean }) {
   const across = causes[causes.length - 1];
   const down = causes.length === 2 ? causes[0] : null;
   const rows = down ? [[], [down.suspect_id]] : [[]];
@@ -43,7 +43,7 @@ function Grid({ causes, runs, harmless, metric, running }: { causes: Suspect[]; 
   );
 }
 
-function RunList({ runs, metric, anyReplayable }: { runs: ReplayRun[]; metric: string; anyReplayable: boolean }) {
+function RunList({ runs, metric, anyReplayable }: { runs: ReplayRun[]; metric: Named; anyReplayable: boolean }) {
   return (
     <ul className="runs">
       {runs.map((r) => (
@@ -58,7 +58,7 @@ function RunList({ runs, metric, anyReplayable }: { runs: ReplayRun[]; metric: s
 }
 
 /** While replay runs: the same grid, filled by each run as it finishes. */
-function ProofSoFar({ report, runs, metric }: { report: Report; runs: ReplayRun[]; metric: string }) {
+function ProofSoFar({ report, runs, metric }: { report: Report; runs: ReplayRun[]; metric: Named }) {
   const older = (report.suspects ?? []).filter((s) => s.older).map((s) => s.suspect_id);        // tested last, on their own
   const tested = (report.suspects ?? []).filter((s) => s.replayable && !s.older);
   const small = tested.length === 1 || tested.length === 2;
@@ -75,7 +75,7 @@ function ProofSoFar({ report, runs, metric }: { report: Report; runs: ReplayRun[
 }
 
 export function Proof({ report }: { report: Report }) {
-  const metric = report.detection!.metric;
+  const metric: Named = report.detection!;
   const runs = report.replay?.runs ?? [];
   const verdict = report.verdict;
   const anyReplayable = (report.suspects ?? []).some((s) => s.replayable);

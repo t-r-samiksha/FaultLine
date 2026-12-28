@@ -1,0 +1,5 @@
+2030-02-04 01:00:01 UTC INFO  job=fetch_rates started
+2030-02-04 01:00:48 UTC INFO  job=fetch_rates finished, 31 rows
+2030-02-05 01:00:01 UTC INFO  job=fetch_rates started
+2030-02-05 01:00:03 UTC ERROR job=fetch_rates TypeError in rates/convert.py line 41: unsupported operand type for *: 'str' and 'float'
+2030-02-05 01:00:03 UTC WARN  the jobs after it were not started
