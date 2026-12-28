@@ -11,6 +11,11 @@ class Fact:
     request: str
     result: Any         # plain JSON values only
 
+    def why_empty(self) -> str | None:
+        """The error, if the first question of this fact could not be answered because a table or a column is not there."""
+        _, failed, error = self.request.split("\n-- and:")[0].split("\n-- ran:")[0].partition("\n-- not available: ")
+        return error.splitlines()[0] if failed else None
+
 
 class PlatformError(Exception):
     """The platform cannot be read safely."""

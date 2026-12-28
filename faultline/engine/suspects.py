@@ -92,6 +92,9 @@ def read_changes(connector, log, since: datetime, until: datetime, only_if_any: 
     if only_if_any:
         facts = [fact for fact in facts if fact.result]
     ids = [log.record(fact) for fact in facts]
+    for fact in facts:
+        if (error := fact.why_empty()) and (text := f"The list of changes could not be read: {error}") not in log.changes_not_read:
+            log.changes_not_read.append(text)
     return [(change, evidence_id) for fact, evidence_id in zip(facts, ids) for change in fact.result], ids
 
 

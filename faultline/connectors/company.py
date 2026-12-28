@@ -129,15 +129,18 @@ class Setting:
     keys: dict[str, str]
     layer: str = "config"
     as_text: str | None = None  # how to write the value of the column as `changes` writes it, if that is different
+    since: str | None = None    # the column with the time from which a value counts, if the table keeps every earlier value too
 
     def make(self, company, change: dict) -> Undo | None:
         keys = [change.get(name) for name in self.keys.values()]
         if None in (*keys, change.get("before_ref"), change.get("after_ref")):
             return None
-        where = " AND ".join(f"{column} = %s" for column in [*self.keys, self.column])
+        where, which = " AND ".join(f"{column} = %s" for column in [*self.keys, self.column]), (*keys, change["after_ref"])
+        if self.since:          # the same value of an earlier time stays as it is
+            where, which = f"{where} AND {self.since} = (SELECT max({self.since}) FROM {self.table} WHERE {where})", which * 2
         file = "/".join(["settings", self.table, self.column, *map(str, keys)])
         return Undo(f"Set {self.column} of {' '.join(map(str, keys))} to {change['before_ref']} again instead of {change['after_ref']}", self.table,
-                    f"UPDATE {self.table} SET {self.column} = %s WHERE {where}", params=(change["before_ref"], *keys, change["after_ref"]),
+                    f"UPDATE {self.table} SET {self.column} = %s WHERE {where}", params=(change["before_ref"], *which),
                     changes_shape=bool(change.get("newest")),       # of two changes of one setting, the newer one is undone first
                     setting=SettingFix(file, str(change["after_ref"]), str(change["before_ref"]), change["effective_at"]))
 
@@ -145,8 +148,25 @@ class Setting:
         parts = file.split("/")
         if parts[:3] != ["settings", self.table, self.column] or len(parts) != 3 + len(self.keys):
             return None
-        row = company.conn.execute(company._safe(f"SELECT {self.as_text or self.column} FROM {self.table} WHERE ") + " AND ".join(f"{column} = %s" for column in self.keys), tuple(parts[3:])).fetchone()
+        row = company.conn.execute(company._safe(f"SELECT {self.as_text or self.column} FROM {self.table} WHERE ") + " AND ".join(f"{column} = %s" for column in self.keys) + (f" ORDER BY {self.since} DESC LIMIT 1" if self.since else ""), tuple(parts[3:])).fetchone()
         return None if row is None else str(row[0])
+
+
+@dataclass
+class ChangedColumn:
+    """Undo a new name or a new type of a source column. target is the table. before_ref and after_ref are `name`, or `name type`."""
+    layer: str = "schema"
+
+    def make(self, company, change: dict) -> Undo | None:
+        table = re.fullmatch(r"\w+(\.\w+)?", change["target"])
+        old, new = (re.fullmatch(r"(\w+)(?: ([a-z][a-z ]*(?:\(\d+(?:, ?\d+)?\))?))?", str(change.get(ref) or "")) for ref in ("before_ref", "after_ref"))
+        if not (table and old and new):
+            return None
+        if old[1] != new[1]:
+            return Undo(f"Name the column {old[1]} again instead of {new[1]}", table[0], f"ALTER TABLE {table[0]} RENAME COLUMN {quoted(new[1])} TO {quoted(old[1])}", changes_shape=True)
+        if not old[2] or old[2] == new[2]:
+            return None
+        return Undo(f"Store {old[1]} as {old[2]} again", table[0], f"ALTER TABLE {table[0]} ALTER COLUMN {quoted(old[1])} TYPE {old[2]} USING {quoted(old[1])}::{old[2]}", changes_shape=True)
 
 
 NEEDED = {"number": TheNumber, "records": Records, "steps": Steps, "runs": Runs, "changes": Changes}
@@ -238,7 +258,8 @@ class Described:
     def metric_sql(self, metric: str) -> str:
         if metric == self.number.name:
             return self.number.sql
-        return f"SELECT day, 100.0 * sum(CASE WHEN result <> 'missing' THEN 1 ELSE 0 END) / count(*) AS value FROM ({self.records.sql}) every_record GROUP BY day"
+        # A day on which no record at all has a result has no number yet. That is not the same as 0%.
+        return f"SELECT day, 100.0 * nullif(sum(CASE WHEN result <> 'missing' THEN 1 ELSE 0 END), 0) / count(*) AS value FROM ({self.records.sql}) every_record GROUP BY day"
 
     def _newest_day(self) -> str:
         """The newest day that a run should have counted. Without it a day that is still open would look like a missing number."""

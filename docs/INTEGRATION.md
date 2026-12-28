@@ -214,7 +214,7 @@ Everything below is optional:
 
 | Part | What it gives |
 | --- | --- |
-| `undo` | `Setting(table, column, keys={column of the table: column of changes})` puts an earlier value back. `ReplaceValue(layer, table, column, old="...", new="...")` puts an old value back in a whole column, for example after a code got a new name. An earlier version of SQL needs nothing here |
+| `undo` | `Setting(table, column, keys={column of the table: column of changes})` puts an earlier value back. If the table keeps every value with its time, add `since="valid_from"`. `ChangedColumn()` gives a source column its old name or type back, when the change log says both (`seen_at` and `noted_at`, or `price numeric` and `price text`). `ReplaceValue(layer, table, column, old="...", new="...")` puts an old value back in a whole column, for example after a code got a new name. An earlier version of SQL needs nothing here |
 | `checks` | `StepCheck(step, name, sql)` with `day, number`: shows the first step that goes wrong |
 | `published` | `Published(sql)` with `day, run, value`: finds changes that also rewrite earlier days |
 | `notes` | `Notes(sql)` with `ref, at, author, text` |

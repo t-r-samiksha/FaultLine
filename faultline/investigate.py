@@ -152,7 +152,8 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
     run, day, others = log.run, log.run.detection.day, log.run.watched
     lineage = connector.lineage(all_versions=True)
     lineage_id = log.record(lineage)
-    order = steps_in_order(lineage.result, connector.metric_step(metric))
+    # Every number that is watched is counted again in the sandbox, so every step that one of them needs runs there.
+    order = list(dict.fromkeys(step for name in [metric] + [other.metric for other in others] for step in steps_in_order(lineage.result, connector.metric_step(name))))
     inputs = {source for source, step in lineage.result if step in order}
     noted = tuple(change.change_ref for change in run.sent_back.points_to) if run.sent_back else ()
     run.suspects, undos = list_suspects(connector, log, metric, day, run.location, lineage.result, order, noted, run.detection)
@@ -213,7 +214,7 @@ def settle(connector, log, metric: str, jobs: dict, llm: LLMClient, search: Sear
 
     An open case gets up to three further checks. A proof, or "no known change", is final only after the older changes were tested."""
     run, due = log.run, None
-    run.replay.not_read = list(getattr(connector, "not_read", ()))
+    run.replay.not_read = list(getattr(connector, "not_read", ())) + log.changes_not_read
     if not run.replay.proven:
         log.trace.state("investigating", step="checks")
         run.checks = run_checks(connector, log, metric, jobs)

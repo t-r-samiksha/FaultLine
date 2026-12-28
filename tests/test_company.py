@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 
 from faultline.connectors.base import NotAvailable, PlatformError
-from faultline.connectors.company import Changes, Copy, DuckDbCompany, Records, ReplaceValue, Runs, Setting, SqlCompany, Steps, TheNumber, version_in
+from faultline.connectors.company import ChangedColumn, Changes, Copy, DuckDbCompany, Records, ReplaceValue, Runs, Setting, SqlCompany, Steps, TheNumber, version_in
 from faultline.investigate import investigate
 from tests.short_shop import ShortShop
 from tests.shop import DAY, Shop, make
@@ -59,6 +59,30 @@ def test_values_and_settings_are_put_back():
     assert ReplaceValue("source", "events", "place_code", old="gone").make(None, change) is None
     setting = Setting("limits", "closes_at", {"place": "place"}).make(None, change)
     assert setting.params == ("10:00", "X", "12:00") and setting.setting.file == "settings/limits/closes_at/X" and setting.setting.earlier == "10:00"
+
+
+def test_a_setting_whose_table_keeps_every_value_uses_the_newest_one():
+    class Conn:
+        def execute(self, query, params):
+            self.asked = query, params
+            return self
+        def fetchone(self): return ("12:00",)
+    way, conn = Setting("limits", "closes_at", {"place": "place"}, since="valid_from"), Conn()
+    undo = way.make(None, {"place": "X", "before_ref": "10:00", "after_ref": "12:00", "effective_at": "2030-01-01T00:00:00+00:00"})
+    assert undo.sql.endswith("AND valid_from = (SELECT max(valid_from) FROM limits WHERE place = %s AND closes_at = %s)")      # an equal value of an earlier year stays
+    assert undo.params == ("10:00", "X", "12:00", "X", "12:00") and undo.sql.count("%s") == len(undo.params)
+    company = type("Company", (), {"conn": conn, "_safe": lambda self, text: text})()
+    assert way.now(company, undo.setting.file) == "12:00" and conn.asked == ("SELECT closes_at FROM limits WHERE place = %s ORDER BY valid_from DESC LIMIT 1", ("X",))
+
+
+def test_a_changed_column_gets_its_old_name_or_type_back_and_nothing_is_guessed():
+    change = {"target": "ops.events", "before_ref": "seen_at", "after_ref": "noted_at"}
+    undo = ChangedColumn().make(None, change)
+    assert (undo.name, undo.sql, undo.changes_shape) == ("ops.events", 'ALTER TABLE ops.events RENAME COLUMN "noted_at" TO "seen_at"', True)
+    kind = ChangedColumn().make(None, {"target": "events", "before_ref": "seen_at timestamp with time zone", "after_ref": "seen_at text"})
+    assert kind.sql == 'ALTER TABLE events ALTER COLUMN "seen_at" TYPE timestamp with time zone USING "seen_at"::timestamp with time zone'
+    for wrong in ({"before_ref": None}, {"after_ref": "text, DROP"}, {"before_ref": "seen_at int); DROP TABLE x"}, {"target": "events; DROP TABLE x"}, {"after_ref": "seen_at"}):
+        assert ChangedColumn().make(None, change | wrong) is None
 
 
 def test_versions_are_read_from_text():

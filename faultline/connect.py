@@ -136,7 +136,7 @@ def all_systems(watched) -> list[System]:
 
 def gone(fact: Fact) -> bool:
     """The connector says so in the request when a table does not exist. The first question of a fact is the one we ask about."""
-    return "\n-- not available:" in fact.request.split("\n-- and:")[0].split("\n-- ran:")[0]
+    return fact.why_empty() is not None
 
 
 def count(number: int, one: str, many: str | None = None) -> str:

@@ -48,13 +48,14 @@ class EvidenceLog:
         self.path.touch(exist_ok=False)         # never overwrite an earlier run
         self.run = Investigation(incident_id=incident_id)
         self.trace = Tracer(self.run.trace, on_step)
+        self.changes_not_read: list[str] = []       # then nobody may say that no known change caused it
         self.save()
 
     @classmethod
     def again(cls, path: Path, run: Investigation, on_step=None) -> "EvidenceLog":
         """A new investigation under the ID of an earlier one. The caller has kept the earlier report."""
         log = cls.__new__(cls)
-        log.path, log.run = path, run
+        log.path, log.run, log.changes_not_read = path, run, []
         log.trace = Tracer(run.trace, on_step)
         log.save()
         return log
