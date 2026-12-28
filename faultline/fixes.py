@@ -157,8 +157,9 @@ def make_patch(step: str, before: str, after: str, file: str | None = None) -> s
 class Bench:
     """The sandbox, loaded with the platform's inputs as they are now. Use it with `with`."""
 
-    def __init__(self, connector, report: Investigation, sandbox_url: str):
-        self.connector, self.sandbox_url = connector, sandbox_url
+    def __init__(self, connector, report: Investigation, sandbox_url: str, setting_corrected: bool = False):
+        """`setting_corrected`: the approved value is in use. It is a later change of the same setting, and it must not be taken back with the cause."""
+        self.connector, self.sandbox_url, self.setting_corrected = connector, sandbox_url, setting_corrected
         self.folder = tempfile.TemporaryDirectory()
         self.log = EvidenceLog(Path(self.folder.name))      # goes on with the evidence numbers of the report
         self.log.run.evidence, self.known = list(report.evidence), len(report.evidence)
@@ -211,7 +212,7 @@ class Bench:
 
     def run(self, purpose: str, undone: list[str] = (), change: dict[str, str] | None = None, ask: str | None = None) -> dict:
         """Run the pipeline once, with some changes undone, or with other SQL for a step."""
-        steps, repairs = pipeline_with(self.order, self.code, self.undos, set(self.undos) - set(with_later(self.suspects, undone)))
+        steps, repairs = pipeline_with(self.order, self.code, self.undos, set(self.undos) - set(undone if self.setting_corrected else with_later(self.suspects, undone)))
         steps = [(step, (change or {}).get(step, text)) for step, text in steps]
         try:
             histories, records = self.sandbox.run(steps, repairs, {n.metric: self.connector.metric_sql(n.metric) for n in self.numbers},
@@ -461,7 +462,7 @@ def check_recovery(connector, report: Investigation, package: Package, sandbox_u
         what = f"{fix.step} does not have the approved value" if fix.kind == "setting" else f"the SQL of {fix.step} is not the approved one"
         changed_since = fix.before_sha256 is not None and sha(used or "") != fix.before_sha256
         return repaired_another_way(connector, report, sandbox_url, newest.key, what, changed_since)
-    with Bench(connector, report, sandbox_url) as bench:
+    with Bench(connector, report, sandbox_url, setting_corrected=fix.kind == "setting") as bench:
         run = bench.run("What runs now")
         checks = compare(run, bench.good, connector.record_words)
         live, wrong = bench.live.actual, [n.metric for n in bench.numbers if n.status != DetectionStatus.NORMAL]
@@ -489,6 +490,8 @@ def repaired_another_way(connector, report: Investigation, sandbox_url: str, run
     first = f"It was repaired in another way than the approved one: {what}. The approval does not count for what runs now. "
     try:
         with Bench(connector, report, sandbox_url) as bench:
+            if bench.good["is_bad"] is not False:
+                raise CannotFix("the copy without the causes is not normal itself")
             checks = compare(bench.run("What runs now"), bench.good, connector.record_words) | {"recovered": recovered}
             evidence = bench.new_evidence()
     except (CannotFix, SandboxError) as problem:

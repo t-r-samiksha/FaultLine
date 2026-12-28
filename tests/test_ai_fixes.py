@@ -4,7 +4,7 @@ import json
 import pytest
 
 from demo_connectors.mini_fedex import MiniFedexConnector
-from faultline.fixes import Packages, as_markdown, propose
+from faultline.fixes import Packages, as_markdown, check_recovery, propose
 from faultline.llm.client import LLMClient, ModelError
 from faultline.llm.fix_writer import new_fixed_values, not_one_select
 from mini_fedex import apply_patch, pipeline, settings
@@ -108,6 +108,10 @@ def test_a_wrong_setting_is_corrected_from_start_to_finish(tmp_path):
             pipeline.run(conn)
         answer = api.get(f"{path}/verification")
         assert answer["status"] == "resolved" and all(check["passed"] for check in answer["checks"].values())
+    fix.after_sha256 = "another value was approved"         # then this is a repair in another way, and no copy to compare with is normal
+    with MiniFedexConnector() as connector:
+        other = check_recovery(connector, report, package)
+    assert other.result == "resolved" and other.another_way and "could not be compared" in other.text and list(other.checks) == ["recovered"]
 
 
 def test_a_refused_permission_gets_steps_that_say_they_are_not_tested(tmp_path):
