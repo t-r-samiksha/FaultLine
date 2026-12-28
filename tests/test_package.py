@@ -11,7 +11,6 @@ from pathlib import Path
 import pytest
 import uvicorn
 
-from demo_connectors import CONNECTORS
 from faultline import cli, new_connector
 from faultline.api.__main__ import take_port
 from faultline.api.app import PAGE, create_setup_app
@@ -22,7 +21,7 @@ from test_api import WEB
 ROOT = Path(__file__).parents[1]
 CODE = ROOT / "faultline"
 FILES = [file for file in CODE.rglob("*") if file.is_file() and "__pycache__" not in file.parts]
-OURS = ["demo_connectors", "demo_courier", "mini_fedex", "mini_fedex_site", "injector", "bench", "tests", "manage"]
+OURS = ["bench", "tests", "fleet", "ferry", "shop"]
 DEMO = r"fedex|courier|parcel|shipment|tracking_no|\bon_time|station|depot|scanner|booking|\bhubs?\b|van_taps|healthcare|first_visit|promise_date"
 
 
@@ -70,8 +69,8 @@ def folder(tmp_path, monkeypatch):
     os.environ.update(before)
 
 
-@pytest.mark.parametrize("name", CONNECTORS.values())
-def test_the_demo_connectors_are_loaded_like_any_other(name, monkeypatch):
+@pytest.mark.parametrize("name", ["fleet:Fleet", "short_shop:ShortShop"])
+def test_a_connector_is_loaded_by_its_name(name, monkeypatch):
     monkeypatch.setenv("FAULTLINE_CONNECTOR", name)
     assert load_connector().__name__ == name.split(":")[1]
 
@@ -105,9 +104,9 @@ def test_each_missing_part_has_its_name():
 
 
 def test_a_report_of_another_platform_is_refused(folder, monkeypatch):
-    monkeypatch.setenv("FAULTLINE_CONNECTOR", CONNECTORS["demo_courier"])
-    report = type("Report", (), {"platform": "mini_fedex", "incident_id": "INC-0001"})
-    with pytest.raises(ConnectorProblem, match="INC-0001 is about mini_fedex, but"):
+    monkeypatch.setenv("FAULTLINE_CONNECTOR", "fleet:Fleet")
+    report = type("Report", (), {"platform": "another", "incident_id": "INC-0001"})
+    with pytest.raises(ConnectorProblem, match="INC-0001 is about another, but"):
         connector_of(report)
 
 

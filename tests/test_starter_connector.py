@@ -1,15 +1,14 @@
 """The starter connector (faultline/connectors/starter.py) on the shop that it is written for. This builds a tiny platform, breaks it in a known way, and checks four things:
 the connection, a healthy day, a known fault with the right cause, and that the platform's data did not change.
 
-READER_URL is the read-only login. The tiny shop is a schema of its own in the demo's database."""
-import psycopg
+READER_URL is the read-only login. The tiny shop is a schema of its own in the test database."""
 import pytest
 
 from faultline.connect import check_connection
-from demo_connectors.mini_fedex import READER_URL
 from faultline.connectors.starter import Connector as StarterConnector
 from faultline.investigate import investigate
-from mini_fedex import settings
+import fleet
+from fleet import READER_URL
 
 GOOD = "SELECT order_no, ordered_on, shipped_at::date <= ordered_on AS same_day FROM orders"
 BAD = "SELECT order_no, ordered_on, shipped_at + interval '6 hours' < ordered_on + 1 AS same_day FROM orders"
@@ -43,7 +42,7 @@ def run_shop(conn) -> None:
 
 @pytest.fixture
 def shop():
-    with settings.connect() as conn:
+    with fleet.connect() as conn:
         conn.execute(SHOP.replace("%%", "%"))
         conn.cursor().executemany("INSERT INTO sql_versions VALUES (%s, 1, %s)", [("order_results", GOOD), ("daily", DAILY)])
         run_shop(conn)
@@ -85,4 +84,4 @@ def test_a_known_fault_is_proven_and_the_data_stays_the_same(shop, tmp_path):
 
 def test_a_login_that_can_write_is_refused(shop):
     with pytest.raises(Exception, match="read-only"):
-        StarterConnector(settings.PIPELINE_URL)
+        StarterConnector(fleet.OWNER_URL)

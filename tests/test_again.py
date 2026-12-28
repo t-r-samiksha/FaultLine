@@ -1,15 +1,15 @@
 """An engineer sends an incident back with a note. These reset the ferry company's data and never use your runs/ folder."""
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 import pytest
 
 from faultline import again
-from faultline.again import CannotLookAgain, look_again, pointed_to, prepare, put_back, start
+from faultline.again import CannotLookAgain, look_again, prepare, put_back, start
 from faultline.api import worker as worker_module
 from faultline.fixes import propose
 from faultline.formats import Investigation
-from test_api import Api, platform_contents, wait_for
+from test_api import Api, wait_for
 import fleet
 from fleet import MIDNIGHT, RUN_HOUR, TODAY, Fleet
 from kit import blamed, check_evidence, contents, load, look

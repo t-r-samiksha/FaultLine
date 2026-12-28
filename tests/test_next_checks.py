@@ -11,8 +11,8 @@ from faultline.llm.client import LLMClient
 from faultline.next_checks import NOTED, OLDER
 from test_assistant import FAKE, Broken, Helpful, Hostile, look, no_waiting, note    # noqa: F401  no_waiting is used by every test
 import fleet
-from fleet import MIDNIGHT, READER_URL, Fleet
-from fleet_faults import FAULTS, PASSWORD
+from fleet import READER_URL, Fleet
+from fleet_faults import FAULTS
 from kit import blamed, load
 
 

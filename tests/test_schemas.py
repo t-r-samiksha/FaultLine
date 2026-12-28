@@ -5,7 +5,6 @@ import psycopg
 import pytest
 
 import ferry
-from demo_connectors.mini_fedex import READER_URL
 from faultline.api.app import create_app
 from faultline.check_change import check_change
 from faultline.connect import check_connection
@@ -18,7 +17,8 @@ from faultline.names import Layout, Places, after_from
 from faultline.sandbox import SANDBOX_URL, SandboxError
 from faultline.try_it import Session
 from ferry import Ferry
-from mini_fedex import settings
+import fleet
+from fleet import READER_URL
 from test_api import TOKEN, Api, wait_for
 
 PLACES = Places(("ops", "build"), frozenset({("ops", "scans"), ("build", "scans"), ("ops", "hubs"), ("build", "clean")}))
@@ -62,7 +62,7 @@ def test_a_missing_step_is_placed_by_the_sql_that_reads_it():
 
 @pytest.fixture
 def company():
-    with settings.connect() as conn:
+    with fleet.connect() as conn:
         ferry.build(conn)
         conn.commit()
         yield conn
@@ -196,7 +196,7 @@ def test_a_schema_that_cannot_be_used_is_named(company):
 def test_the_tables_of_every_schema_are_held(company):
     with Ferry.holding():
         for table in ("ferry_ops.crossings", "ferry_build.crossings", "ferry_control.log"):
-            with settings.connect() as other, pytest.raises(psycopg.errors.LockNotAvailable):
+            with fleet.connect() as other, pytest.raises(psycopg.errors.LockNotAvailable):
                 other.execute("SET lock_timeout = 200")
                 other.execute(f"DROP TABLE {table} CASCADE")
     company.execute("LOCK TABLE ferry_control.log IN ACCESS EXCLUSIVE MODE")

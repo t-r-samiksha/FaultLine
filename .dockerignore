@@ -8,8 +8,8 @@
 .overnight
 .claude
 runs
-bench/runs
+bench
+tests
 docs
-injector/answers
-injector/secret_faults.py
+injector
 web/screenshots

@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 
 from faultline.fixes import DEFAULT, CannotFix, Packages, as_markdown, check_recovery, make_patch, propose, sha
-from test_api import Api, platform_contents
+from test_api import Api
 import fleet
-from fleet import MIDNIGHT, STEPS, TODAY, Fleet
+from fleet import MIDNIGHT, STEPS, Fleet
 from kit import apply_patch, contents, load, look, patched
 
 TESTS = ["recovered", "repaired", "honest", "contained", "reversible"]
@@ -133,7 +133,7 @@ def test_a_decision_is_tied_to_the_patch_that_was_read_and_only_a_person_applies
 def test_a_number_that_does_not_recover_is_reported():
     """The approved SQL runs, but another change breaks the number at the same time."""
     load("two_changes")
-        with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory() as folder:
         report = look(Path(folder))
         package = draft(report)
         with fleet.connect() as conn:

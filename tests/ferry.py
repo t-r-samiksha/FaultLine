@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 
 from psycopg import sql
 
-from demo_connectors.mini_fedex import READER_URL
+from fleet import READER_URL
 from faultline.connectors.base import Check, Fact, NotAvailable, SettingFix, Undo
 from faultline.connectors.postgres import PostgresConnector, describe_error
 

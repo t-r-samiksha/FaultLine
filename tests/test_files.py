@@ -22,7 +22,7 @@ from faultline.investigate import investigate
 from faultline.open_files import confirmed, make_plan
 from test_api import NOWHERE, WEB, Api, wait_for
 from test_llm import client_with
-from test_step2 import check_evidence
+from kit import check_evidence
 
 FILES = Path(__file__).parents[1] / "incident_files"
 
@@ -60,10 +60,10 @@ def test_a_complete_set_is_proven_by_replay(tmp_path):
     plan, unknown, _ = make_plan(bundle)
     run = run_files(bundle, plan, tmp_path)
     assert not unknown and run.verdict.verdict == VerdictType.PROVEN and len(causes(run)) == 1
-    assert (run.detection.actual, run.detection.expected) == (82.5, 96.4)
+    assert (run.detection.actual, run.detection.expected) == (63.3, 96.05)
     check_evidence(tmp_path / f"{run.incident_id}.json")
     assert any(re.search(r"Read metric\.csv, lines \d+ to \d+", e.request) for e in run.evidence)
-    ids = {line.split(",")[0] for line in bundle.text("tables/shipments.csv").splitlines()[1:]}
+    ids = {line.split(",")[0] for line in bundle.text("tables/crossings.csv").splitlines()[1:]}
     saved = (tmp_path / f"{run.incident_id}.json").read_text(encoding="utf-8")
     assert not any(record in saved for record in list(ids)[:500])
 

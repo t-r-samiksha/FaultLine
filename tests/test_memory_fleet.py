@@ -1,21 +1,20 @@
 """Try it and incident memory with a PostgreSQL company, on an incident that needs a change of the data and a change of the SQL together."""
 import pytest
 
-from demo_connectors.mini_fedex import MiniFedexConnector
 from faultline.check_change import check_change
 from faultline.memory import remember
 from faultline.sandbox import SANDBOX_URL
 from faultline.try_it import Session
-from test_step4 import investigate_and_check, load
+from kit import Fleet, load, look
 
 
 @pytest.fixture(scope="module")
 def solved(tmp_path_factory):
     """Investigated, saved as a test, and then the company's data are healthy again."""
-    load("station_merge")
+    load("two_changes")
     folder = tmp_path_factory.mktemp("runs")
-    report = investigate_and_check(folder)
-    with MiniFedexConnector() as company:
+    report = look(folder)
+    with Fleet() as company:
         broken = company.code_that_ran()
     memory = remember(folder, report, SANDBOX_URL)
     load(None)
@@ -44,7 +43,7 @@ def test_the_test_keeps_the_data_as_they_were(solved):
 def test_the_same_sql_is_harmless_today_and_caught_by_memory(solved):
     folder, report, memory, broken = solved
     step = memory.catches[0]
-    with MiniFedexConnector() as company:
+    with Fleet() as company:
         found = check_change(company, folder, step, broken[step], SANDBOX_URL)
         same = check_change(company, folder, step, company.code_that_ran()[step], SANDBOX_URL)
     assert found.parts[0].result == "same", found.parts[0].text

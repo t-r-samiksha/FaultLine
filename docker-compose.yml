@@ -1,30 +1,65 @@
-# Everything:            docker compose up --build            then open http://127.0.0.1:8010 (the company) and http://127.0.0.1:8000/live (FAULTLINE)
-# Break the platform:    docker compose run --rm platform break station_merge
-# With the company's other systems (MongoDB and more):  docker compose --env-file connectors.env up --build
-# Only the databases:    docker compose up -d --wait platform-db sandbox-db
+# FAULTLINE watches Tadam, a demo parcel company of its own project. All data is synthetic.
+#   docker compose up --build        then open http://127.0.0.1:8000/live (FAULTLINE) and http://127.0.0.1:8030 (Tadam)
 #
-# Every port is open to this computer only, and no container can control Docker.
+# Tadam's code is not in this repository. Docker builds it from one fixed commit on GitHub, so everybody gets the same.
+# It works without a .env file. The passwords here are ONLY for this local demo: every port is open to this computer alone. A .env can replace each one.
+# Every service that Tadam needs has its own name, and no container can control Docker.
+x-tadam: &tadam https://github.com/trsanjith07-ops/tadam.git#5a044c5d4845defc2645752f8e51117ac5f90e5c
+x-tadam-settings: &tadam-settings
+  DB_HOST: tadam-db
+  DB_PORT: "5432"
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-demo-postgres}
+  TADAM_APP_PASSWORD: ${TADAM_APP_PASSWORD:-local-demo-app}
+  TADAM_PIPELINE_PASSWORD: ${TADAM_PIPELINE_PASSWORD:-local-demo-pipeline}
+  TADAM_READER_PASSWORD: ${TADAM_READER_PASSWORD:-local-demo-reader}
+  STAFF_PASSWORD_MEERA: ${STAFF_PASSWORD_MEERA:-local-demo-meera}
+  STAFF_PASSWORD_ARUN: ${STAFF_PASSWORD_ARUN:-local-demo-arun}
+  STAFF_PASSWORD_FARAH: ${STAFF_PASSWORD_FARAH:-local-demo-farah}
+  SEED_DAYS: ${SEED_DAYS:-57}
+
 services:
-  platform-db:
+  # --- The company ---
+  tadam-db:
     image: postgres:16
-    # Less waiting for the disk. This is safe here, because all data is synthetic and one command makes it again.
-    command: postgres -c wal_level=minimal -c max_wal_senders=0 -c synchronous_commit=off -c shared_buffers=384MB -c max_wal_size=2GB
     environment:
-      POSTGRES_USER: pipeline
-      POSTGRES_PASSWORD: pipeline
-      POSTGRES_DB: platform
-    ports:
-      - "127.0.0.1:5434:5432"
-    volumes:
-      - ./mini_fedex/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-demo-postgres}
+    ports: ["127.0.0.1:5440:5432"]
+    volumes: ["tadam-data:/var/lib/postgresql/data"]
     healthcheck:
-      # -h 127.0.0.1 waits for the real server, not the temporary one used while init.sql runs.
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U pipeline -d platform"]
+      # -h 127.0.0.1 waits for the real server, not the temporary one of the first start.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
       interval: 2s
       timeout: 3s
       retries: 30
 
-  # Replays run here. The data lives in memory only, and there is no route to the platform.
+  # Its website and staff pages. The first start fills the empty database, which takes about a minute.
+  tadam-web:
+    build: *tadam
+    image: faultline-tadam
+    environment: {<<: *tadam-settings, SITE_BIND: 0.0.0.0}
+    ports: ["127.0.0.1:8030:8030"]
+    depends_on:
+      tadam-db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8030/api/v1/company', timeout=4)"]
+      interval: 3s
+      timeout: 5s
+      retries: 200
+    init: true
+
+  # It runs the company's pipeline.
+  tadam-worker:
+    image: faultline-tadam
+    pull_policy: never
+    command: ["python", "-m", "worker.main"]
+    environment: *tadam-settings
+    depends_on:
+      tadam-web: {condition: service_healthy}
+    restart: unless-stopped
+    init: true
+
+  # --- FAULTLINE ---
+  # Replays run here, on copies. The data lives in memory only, and there is no route to the company.
   sandbox-db:
     image: postgres:16
     command: postgres -c max_wal_size=128MB -c min_wal_size=32MB -c fsync=off
@@ -32,87 +67,37 @@ services:
       POSTGRES_USER: admin
       POSTGRES_PASSWORD: admin
       POSTGRES_DB: sandbox
-    ports:
-      - "127.0.0.1:5435:5432"
-    tmpfs:
-      - /var/lib/postgresql/data:size=768m
-    volumes:
-      - ./faultline/db/sandbox.sql:/docker-entrypoint-initdb.d/sandbox.sql:ro
-    networks:
-      - sandbox
+    ports: ["127.0.0.1:5435:5432"]
+    tmpfs: ["/var/lib/postgresql/data:size=768m"]
+    volumes: ["./faultline/db/sandbox.sql:/docker-entrypoint-initdb.d/sandbox.sql:ro"]
+    networks: [sandbox]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U admin -d sandbox"]
       interval: 2s
       timeout: 3s
       retries: 30
 
-  # Creates healthy data the first time and then stops. Also used to break the platform.
-  platform:
-    build: {context: ., target: platform, args: {REQUIREMENTS: "${REQUIREMENTS:-requirements.txt}"}}
-    command: setup --if-empty
-    environment:
-      PIPELINE_DB_URL: postgresql://pipeline:pipeline@platform-db:5432/platform
-      COMPANY_SCANNERS: ${COMPANY_SCANNERS:-}
-      COMPANY_BOOKINGS: ${COMPANY_BOOKINGS:-}
-      COMPANY_CODE: ${COMPANY_CODE:-}
-    depends_on:
-      platform-db: {condition: service_healthy}
-      scanner-db: {condition: service_healthy, required: false}
-      booking-db: {condition: service_healthy, required: false}
-    volumes:
-      - code:/code
-
-  # The demo company's website. It has the company's own login, and tells FAULTLINE about a bad number like any monitoring tool.
-  company:
-    build: {context: ., target: platform, args: {REQUIREMENTS: "${REQUIREMENTS:-requirements.txt}"}}
-    entrypoint: ["python", "-m", "mini_fedex_site", "--host", "0.0.0.0"]
-    environment:
-      PIPELINE_DB_URL: postgresql://pipeline:pipeline@platform-db:5432/platform
-      COMPANY_SCANNERS: ${COMPANY_SCANNERS:-}
-      COMPANY_BOOKINGS: ${COMPANY_BOOKINGS:-}
-      COMPANY_CODE: ${COMPANY_CODE:-}
-      FAULTLINE_URL: http://faultline:8000
-      MONITOR_TOKEN: ${MONITOR_TOKEN:-local-demo-only}      # see the same line below
-    ports:
-      - "127.0.0.1:8010:8010"
-    volumes:
-      - code:/code
-    depends_on:
-      platform: {condition: service_completed_successfully}
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8010/health', timeout=4)"]
-      interval: 3s
-      timeout: 5s
-      retries: 20
-    init: true
-
-  # The API, the watcher and the web page. It has only the read-only login. Without LLM_API_KEY the LLM is off.
+  # The API, the watcher and the web page. It has only the read-only login. Without LLM_API_KEY the AI is off, and everything else works.
   faultline:
-    build: {context: ., target: faultline, args: {REQUIREMENTS: "${REQUIREMENTS:-requirements.txt}"}}
+    build:
+      context: .
+      additional_contexts:
+        company: *tadam         # only its connector is taken from there: monitoring/tadam_connector.py
     environment:
-      PLATFORM_DB_URL: postgresql://faultline_reader:reader@platform-db:5432/platform
+      FAULTLINE_CONNECTOR: tadam_connector:Connector
+      PLATFORM_DB_URL: postgresql://tadam_reader@tadam-db:5432/tadam
+      PGPASSWORD: ${TADAM_READER_PASSWORD:-local-demo-reader}
       SANDBOX_DB_URL: postgresql://sandbox:sandbox@sandbox-db:5432/sandbox
-      CONNECT_SCANNERS: ${CONNECT_SCANNERS:-}         # empty: not connected
-      CONNECT_BOOKINGS: ${CONNECT_BOOKINGS:-}
-      CONNECT_CODE: ${CONNECT_CODE:-}
-      CONNECT_STORAGE: ${CONNECT_STORAGE:-}
       LLM_ENABLED: ${LLM_ENABLED:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-}
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
-      # This default is ONLY for the local demo, where every port is open to this computer alone. For anything else, put your
-      # own secret MONITOR_TOKEN in .env. It replaces the default here and for the company above.
-      MONITOR_TOKEN: ${MONITOR_TOKEN:-local-demo-only}
-    ports:
-      - "127.0.0.1:8000:8000"
-    volumes:
-      - runs:/app/runs
-      - code:/code:ro
-    networks:
-      - default
-      - sandbox
+      MONITOR_TOKEN: ${MONITOR_TOKEN:-}         # only for alerts from another tool. Without it none is accepted
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["runs:/app/runs"]
+    networks: [default, sandbox]
     depends_on:
-      platform: {condition: service_completed_successfully}
+      tadam-web: {condition: service_healthy}
       sandbox-db: {condition: service_healthy}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4)"]
@@ -121,69 +106,9 @@ services:
       retries: 20
     init: true
 
-  # --- The company's other systems. They start only with connectors.env ---
-
-  # The scanner platform: how each scanner is set, and what it recorded.
-  scanner-db:
-    image: mongo:7
-    profiles: [connectors]
-    command: --wiredTigerCacheSizeGB 0.25
-    mem_limit: 512m
-    restart: on-failure:5       # at the first start, the image's own set-up server can still hold the port
-    environment: {MONGO_INITDB_ROOT_USERNAME: admin, MONGO_INITDB_ROOT_PASSWORD: admin}
-    ports:
-      - "127.0.0.1:27018:27017"
-    volumes:
-      - ./mini_fedex/db/scanners.js:/docker-entrypoint-initdb.d/scanners.js:ro
-    healthcheck:
-      # By name and not 127.0.0.1: that set-up server listens only there, and must not count.
-      test: ["CMD", "mongosh", "--quiet", "mongodb://faultline_reader:reader@scanner-db:27017/scanners", "--eval", "db.runCommand({ping: 1})"]
-      interval: 5s
-      timeout: 10s
-      retries: 20
-
-  # The booking system: the services of each station, and every booking.
-  booking-db:
-    image: mysql:8.4
-    profiles: [connectors]
-    command: --innodb-buffer-pool-size=64M --performance-schema=OFF --skip-log-bin --max-connections=30
-    mem_limit: 512m
-    environment: {MYSQL_ROOT_PASSWORD: admin, MYSQL_DATABASE: bookings, MYSQL_USER: booking_owner, MYSQL_PASSWORD: booking_owner}
-    ports:
-      - "127.0.0.1:3307:3306"
-    volumes:
-      - ./mini_fedex/db/bookings.sql:/docker-entrypoint-initdb.d/bookings.sql:ro
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "faultline_reader", "-preader"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
-
-  # The company's file storage, S3-compatible: incident folders and archived scans. python -m mini_fedex.storage fills it.
-  file-storage:
-    image: chrislusf/seaweedfs:4.59
-    profiles: [connectors]
-    command: server -dir=/data -s3 -s3.config=/etc/storage.json -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=64 -volume.max=20
-    mem_limit: 384m
-    ports:
-      - "127.0.0.1:8333:8333"
-    volumes:
-      - ./mini_fedex/db/storage.json:/etc/storage.json:ro
-
-  # Puts the example incidents in the storage, and then stops. It tries again until the server answers.
-  storage-setup:
-    build: {context: ., target: platform, args: {REQUIREMENTS: "${REQUIREMENTS:-requirements.txt}"}}
-    profiles: [connectors]
-    entrypoint: ["python", "-m", "mini_fedex.storage"]
-    environment: {COMPANY_STORAGE: "s3+http://company:company-secret@file-storage:8333/incidents-and-archive"}
-    volumes:
-      - ./incident_files:/app/incident_files:ro
-    depends_on: [file-storage]
-    restart: on-failure:10
-
 networks:
   sandbox:
 
 volumes:
-  code:         # the company's Git repository, when connectors.env is used. FAULTLINE can only read it
+  tadam-data:
   runs:

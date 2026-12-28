@@ -1,12 +1,11 @@
 """Fixes that the AI writes, and fixes of settings. With fake models. These reset the ferry company's data."""
-import json
 
 import pytest
 
 from faultline.fixes import Packages, as_markdown, check_recovery, propose
 from faultline.llm.client import LLMClient, ModelError
 from faultline.llm.fix_writer import new_fixed_values, not_one_select
-from test_api import Api, platform_contents
+from test_api import Api
 from test_assistant import FAKE, Pretend
 import fleet
 from fleet import STEPS, Fleet
