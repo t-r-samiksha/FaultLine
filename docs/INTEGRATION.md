@@ -152,6 +152,8 @@ Helpers that you get from it:
 | `run_every`, `run_grace` | How often a run should start, and how late it may be. `run_every = None` turns the warning off |
 | `time_now_sql` | Only for test data whose date stands still. A query for one time |
 | `main_metric`, `metrics` | The number to watch, and all numbers |
+| `numbers` | Optional. What kind each number is: `{"revenue": Number("amount", "EUR", "lower")}`. Kinds: percent (the default), rate (0 to 1), count, amount, duration. The last value says in which direction it gets worse |
+| `rows_to_copy(table, days)` | Optional. About how many rows would be copied, so that FAULTLINE can refuse a copy that is too big before it starts |
 | `record_words` | What to call the records, and a good and a bad one: `{"records", "good", "bad"}` |
 | `priority_limit` | This many bad priority records make an incident the most severe |
 | `history_tables` | Optional. Tables that only grow and keep earlier results. Writing to them makes nothing suspicious |

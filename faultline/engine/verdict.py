@@ -268,7 +268,7 @@ def what_happened(run: Investigation) -> list[Claim]:
         chain.append(Claim(text=f"The job {error.job} stopped because {stopped}" + (f" for {error.account}" if error.account else "")
                                 + f". Its log says: {error.text}", evidence_ids=found.evidence_ids[-1:]))
     if found.looks_better:
-        chain.append(Claim(text="The number looks better than it really is, or something really improved. It is checked like any other unusual number", evidence_ids=found.evidence_ids[:1]))
+        chain.append(Claim(text="The number is better than usual. That can be wrong too, so it is checked like any other unusual number", evidence_ids=found.evidence_ids[:1]))
     if found.warning:
         chain.append(Claim(text=found.warning, evidence_ids=found.evidence_ids[:1]))
     for other in run.watched:

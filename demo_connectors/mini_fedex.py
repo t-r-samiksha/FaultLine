@@ -7,7 +7,7 @@ from typing import Iterator
 
 from psycopg import sql
 
-from faultline.connectors.base import Check, DomainCheck, Fact, NotAvailable, PlatformError, SettingFix, Undo
+from faultline.connectors.base import Check, DomainCheck, Fact, NotAvailable, Number, PlatformError, SettingFix, Undo
 from .bookings import BookingSystem
 from faultline.connectors.code_history import CodeHistory
 from faultline.connectors.others import WithOtherSystems
@@ -304,6 +304,7 @@ class MiniFedexConnector(WithOtherSystems, PostgresConnector):
     priority_limit = PRIORITY_LIMIT
     record_words = {"records": "parcels", "good": "on time", "bad": "late"}
     main_metric, metrics = "on_time_pct", list(METRICS)
+    numbers = {name: Number("percent", bad_when="lower") for name in METRICS}
     history_tables = HISTORY_TABLES
 
     def _opened(self) -> None:

@@ -637,7 +637,22 @@ It is an incident when the score is above 4 **and** the change is at least 2 per
 
 **A second number is watched too.** Parcels can disappear while the on-time percentage still looks normal. So Detect also checks how many parcels were counted for every 100 shipments due, with the same rule. If either number is abnormal, it is an incident, and the report names the number. The raw count is not used, because it would raise an alarm on every quiet day.
 
-**Severity**
+**Other kinds of numbers.** The connector says what each number is. Without that, it is a percentage. The limits are set once, saved in the report as `measure`, and used by detection, replay and the check of fixes.
+
+| Kind | Smallest change | Smallest spread | Sandbox and live may differ by |
+| --- | --- | --- | --- |
+| Percent | 2 points | 0.5 points | 0.5 points |
+| Rate, 0 to 1 | 0.02 | 0.005 | 0.005 |
+| Count | 2% of normal, at least 2 | 0.5% of normal, at least 0.5 | 0.5% of normal |
+| Amount, duration | 2% of normal | 0.5% of normal | 0.5% of normal |
+
+**A slow change** gives a warning, never an incident and never a proof: today is far from the three oldest weeks, although each week alone looked normal.
+
+**A problem that lasts** is not the new normal. If the number moved to another level at least three values ago and stayed there, it is an incident since that day, and only the weeks before it count as normal. If the connector says that the new level is the better one, it is accepted. Days that already had an incident are never used as normal days; older weeks take their place, up to 26 weeks back.
+
+**A number that got better** is checked like any other, because it can be wrong too.
+
+**Severity** uses the change in points, or for other kinds the share of the normal value.
 
 | Level | Rule |
 | --- | --- |
@@ -773,7 +788,7 @@ Code, config, schema, source and network changes can be replayed. Permission and
 
 An older change that is part of the cause is reported as "harmless when it was made, and harmful since" the bad day. The number of the same weekday one week earlier was normal, and the change was already there. If *every* cause is older, something else must have woken it, so the report adds that something that is not in the change log may also have changed. If a limit stops the second search, no cause is named, because we then know that the first answer was incomplete.
 
-**How this could fail.** Changes older than 30 days are not tested unless a note points to them. If an older version of a step's SQL is inside a newer version that is also being tested, undoing only the older one has no effect.
+**How this could fail.** Changes older than 30 days are not tested unless a note points to them.
 
 **Keeping replay reliable**
 
@@ -783,6 +798,9 @@ An older change that is part of the cause is reported as "harmless when it was m
 - Save results by change set, so no set is run twice.
 - Stop after 60 runs. The incidents of Demo Parcel Network in the benchmark needed 0 to 7.
 - `is_bad` uses the same rule as detection, fixed before the first run.
+- A table with more than 5 million rows for these days is refused before the copy, if the connector can count. Any copy stops at 1,000 MB.
+
+**Only states that the company had.** Changes of the same thing form a chain: every SQL version of one step, or values of one setting where the later change starts from the earlier one's result. A later change is only on together with the earlier ones, and undoing one also undoes those built on it. So a mistake that was repaired never comes back to life in the sandbox. Inside a chain, FAULTLINE steps back from the newest state until the number is good, and names the change at that point. The code is `faultline/engine/chains.py`.
 
 ### 10.5 Evidence checks
 
@@ -831,6 +849,10 @@ def decide_verdict(replay, checks):
         return "SUPPORTED", best
     return "INSUFFICIENT_EVIDENCE", []
 ```
+
+**Confidence** follows from the verdict by a fixed rule, and is a word, not a percentage: PROVEN is High, SUPPORTED is Medium, INSUFFICIENT_EVIDENCE is Low. NOT_CAUSED_BY_KNOWN_CHANGE is High if every recorded change was really taken back in the sandbox, and Medium if one was ruled out only by the system inventory.
+
+**Failure domain** says which part of the platform failed, from the blamed change, the error of the job or a finding of the connector (`faultline/engine/domain.py`). If nothing shows it, it is "not known yet".
 
 **Details**
 
@@ -884,7 +906,11 @@ Parcels that are on time in both runs, missing in both, or counted only in the b
 - If every count is the same, there is one result, and the report says so.
 - If they differ, the report gives a range, with the words "depending on which change was intended", and then each result with the change that was undone. It does not guess which is right.
 - If replay has no run for a comparison, the report says so.
-- Separate causes each break the number alone. While one change is tested, the other separate causes stay undone.
+- Separate causes each break the number alone. While one change is tested, the other separate causes stay undone. The report also counts the records that each separate cause made wrong by itself.
+
+**Records with a value.** If the connector gives a value for each record, such as a price, a record with a wrong value is counted too, and the report shows the total difference in the unit of the number.
+
+**A real event and a wrong change together.** The number stays wrong with the change undone, so nothing is proven. Both parts are still counted: the records that the change made wrong, and those that really are bad.
 
 **When there is no count**
 
@@ -978,9 +1004,9 @@ Reject and send back need a note. Every decision needs a name. **The name is typ
 
 1. A person downloads the patch and applies it: `python manage.py apply INC-0007.patch`, or **Deploy approved patch** on the company's website. Both belong to the company, use its login and run the pipeline again. Both take patches of SQL and of settings. A patch that does not fit what runs now changes nothing.
 2. FAULTLINE looks at every new pipeline run by itself. The engineer can also click **I have applied this**, which starts the same read-only check.
-3. It waits for a new run that used exactly the approved SQL or setting. Times are not compared, because the demo's date stands still.
+3. It looks for a new run that used exactly the approved SQL or setting. Times are not compared, because the demo's date stands still. If something else was put in place, the approval does not count for it. The results alone decide, and the text says that it was repaired in another way.
 4. It then checks recovered, repaired, honest and contained again, and that live and sandbox differ by at most 0.5 percentage points.
-5. If everything passes, the state is `resolved`. If not, it is `not_recovered`, and FAULTLINE says to take the patch back and investigate again.
+5. If everything passes, the state is `resolved`. If not, it is `not_recovered`, and FAULTLINE says to take the patch back and investigate again. This is not final: the next run is judged again.
 
 ### 11.7 Limits
 
@@ -1780,7 +1806,9 @@ We wrote the faults ourselves, so they do not show how FAULTLINE does on inciden
 - **Expired history** stops replay.
 - **A sandbox that differs from live** can mislead, so the agent must reproduce the problem first.
 - **Next steps for outages, limits and permissions** cannot be tested and are marked "Not tested".
-- **Slow changes** over many weeks can look normal to the detector.
+- **A change whose recorded time is long ago, but wrong,** is not found. One with a time in the future is still looked at.
+- **A level that is worse on purpose** stays an incident until the older weeks are more than 26 weeks away.
+- **Cloud logs** were read only from invented files in the style of Google Cloud. FAULTLINE was not run on Google Cloud.
 - **Only steps in SQL** that PostgreSQL or DuckDB can run can be replayed.
 
 ---

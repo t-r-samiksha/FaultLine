@@ -52,6 +52,7 @@ export function Impact({ impact, running }: { impact?: ImpactData | null; runnin
           </tr>
         </tbody>
       </table>
+      {impact.difference_text && <p><b>{impact.difference_text}.</b></p>}
       {impact.summary && <p className="quiet">{impact.summary}.</p>}
       {(impact.not_compared ?? []).map((n) => <p key={n} className="quiet">{n}</p>)}
       <PastDays impact={impact} />

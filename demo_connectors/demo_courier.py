@@ -6,7 +6,7 @@ from typing import Iterator
 
 from psycopg import sql
 
-from faultline.connectors.base import Check, DomainCheck, Fact, NotAvailable, SettingFix, Undo
+from faultline.connectors.base import Check, DomainCheck, Fact, NotAvailable, Number, SettingFix, Undo
 from faultline.connectors.postgres import PostgresConnector, describe_error, in_utc
 
 COURIER_URL = os.getenv("COURIER_DB_URL", "postgresql://faultline_reader:reader@127.0.0.1:5436/courier")
@@ -100,6 +100,7 @@ class DemoCourierConnector(PostgresConnector):
     priority_limit = PRIORITY_LIMIT
     record_words = {"records": "parcels", "good": "delivered first time", "bad": "not delivered first time"}
     main_metric, metrics = "first_visit_pct", list(METRICS)
+    numbers = {name: Number("percent", bad_when="lower") for name in METRICS}
     history_tables = ["published_results"]
 
     # Numbers

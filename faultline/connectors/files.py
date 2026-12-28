@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from faultline.llm.fix_writer import not_one_select
 
-from .base import Check, DomainCheck, Fact, LastRun, NotAvailable, PlatformError, Undo
+from .base import Check, DomainCheck, Fact, LastRun, NotAvailable, Number, PlatformError, Undo
 from .bundle import Bundle, Table
 from ..names import Places, after_from, plain_name
 from .postgres import CURRENT_TIME, describe_error, tables_read, without_comments
@@ -59,6 +59,9 @@ class About(BaseModel):
     step: str = Field("the_number", pattern=NAME)       # the step or table that holds the number
     day_column: str = Field("day", pattern=NAME)
     value_column: str = Field("value", pattern=NAME)
+    kind: Literal["percent", "rate", "count", "amount", "duration"] = "percent"
+    unit: str | None = Field(None, max_length=20)       # such as EUR or minutes
+    bad_when: Literal["lower", "higher"] | None = None
     timezone: str = "UTC"                               # of times without one
     words: dict[str, str] = {"records": "records", "good": "good", "bad": "bad"}
     priority: str | None = None                         # the value of the priority field that matters most
@@ -205,6 +208,7 @@ class FilesConnector:
         self.title, self.record_words, self.priority_limit = self.about.title, self.about.words, self.about.priority_limit
         self.main_metric = self.about.metric
         self.metrics = [self.about.metric]
+        self.numbers = {self.about.metric: Number(self.about.kind, self.about.unit, self.about.bad_when)}
         self._salt = secrets.token_hex(16)
         try:
             self.zone = timezone.utc if self.about.timezone.upper() == "UTC" else ZoneInfo(self.about.timezone)

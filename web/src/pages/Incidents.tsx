@@ -58,11 +58,11 @@ export function Incidents({ rows, isSaved, connected }: { rows: IncidentRow[]; i
                       {row.day && <span className="quiet">{dayText(row.day)}</span>}
                     </td>
                     <td>
-                      {row.metric ? [{ metric: row.metric, actual: row.actual, expected: row.expected, wrong: row.result === "incident" },
+                      {row.metric ? [{ metric: row.metric, measure: row.measure, actual: row.actual, expected: row.expected, wrong: row.result === "incident" },
                         ...row.also_wrong.map((n) => ({ ...n, wrong: true }))].map((n) => (
                         <div key={n.metric}>
-                          {metricName(n.metric)} <b className={n.wrong ? "bad-text" : ""}>{metricValue(n.actual, n.metric)}</b>
-                          <span className="quiet"> normally {metricValue(n.expected, n.metric)}</span>
+                          {metricName(n.metric)} <b className={n.wrong ? "bad-text" : ""}>{metricValue(n.actual, n)}</b>
+                          <span className="quiet"> normally {metricValue(n.expected, n)}</span>
                         </div>
                       )) : running ? "being measured" : "not available"}
                     </td>

@@ -22,7 +22,7 @@ export function OtherNumbers({ report }: { report: Report }) {
       <h2>Other numbers checked</h2>
       {!report.watched ? <p>{NOT_AVAILABLE}</p> : report.watched.length === 0 ? <p>None</p> : report.watched.map((w) => (
         <p key={w.metric}>
-          {metricName(w.metric)} was {metricValue(w.actual, w.metric)}, normally {metricValue(w.expected, w.metric)}:{" "}
+          {metricName(w.metric)} was {metricValue(w.actual, w)}, normally {metricValue(w.expected, w)}:{" "}
           <b>{{ incident: "wrong", normal: "normal", uncertain: "uncertain" }[w.status]}</b> <Tags ids={w.evidence_ids} />
         </p>
       ))}

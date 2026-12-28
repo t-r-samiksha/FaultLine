@@ -34,7 +34,7 @@ function toRow(report: Report): IncidentRow {
   return {
     incident_id: report.incident_id,
     status: "verdict_ready",
-    metric: d?.metric ?? null, day: d?.day ?? null, result: d?.status ?? null,
+    metric: d?.metric ?? null, measure: d?.measure, day: d?.day ?? null, result: d?.status ?? null,
     actual: d?.actual ?? null, expected: d?.expected ?? null, severity: d?.severity ?? null,
     also_wrong: (report.watched ?? []).filter((w) => w.status === "incident"),
     verdict: report.verdict?.verdict ?? null,

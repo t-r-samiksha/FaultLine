@@ -59,9 +59,9 @@ export function SavedInvestigationPage({ id }: { id: string }) {
 function headline(report: Report): string {
   const d = report.detection;
   if (!d) return isOver(report.status ?? "failed") ? "Nothing was measured" : "Measuring the latest number";
-  const normally = d.expected === null ? "and what is normal is not known" : `normally ${metricValue(d.expected, d.metric)}`;
+  const normally = d.expected === null ? "and what is normal is not known" : `normally ${metricValue(d.expected, d)}`;
   if (d.actual === null) return `${metricName(d.metric)} ${metricName(d.metric) === "The number" ? "is missing" : "has no number"}, ${normally}`;
-  return `${metricName(d.metric)} was ${metricValue(d.actual, d.metric)}, ${normally}`;
+  return `${metricName(d.metric)} was ${metricValue(d.actual, d)}, ${normally}`;
 }
 
 /** What was found, in one line. Every word after the label comes from the report. */
@@ -72,7 +72,7 @@ function ResultLine({ report }: { report: Report }) {
   return (
     <div className="result">
       {alsoWrong.map((w) => (
-        <p key={w.metric}>Also wrong: <b>{metricName(w.metric)} {metricValue(w.actual, w.metric)}</b>, normally {metricValue(w.expected, w.metric)} <Tags ids={w.evidence_ids} /></p>
+        <p key={w.metric}>Also wrong: <b>{metricName(w.metric)} {metricValue(w.actual, w)}</b>, normally {metricValue(w.expected, w)} <Tags ids={w.evidence_ids} /></p>
       ))}
       {causes.length > 0 && <p>{causes.length > 1 ? "Causes" : "Cause"}: <b>{causes.map((c) => c.summary).join(" + ")}</b></p>}
       {report.story?.causes && <p>{report.story.causes}</p>}
@@ -100,6 +100,10 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
           <div>
             <p className="quiet"><a href={isSaved ? "/saved" : "/"}>{isSaved ? "All saved runs" : "All incidents"}</a>, {report.incident_id}{d && <>, {dayText(d.day)}, <code>{d.metric}</code></>}{report.platform_title && <>, {report.platform_title}</>}</p>
             <h1>{headline(report)}</h1>
+            {d?.looks_better && d.status === "incident" && <p><b>{report.verdict?.verdict === "PROVEN" ? "The number looks better than it really is." : "The number is better than usual. That can be wrong too."}</b></p>}
+            {d?.warning && <p><b>{d.warning}.</b></p>}
+            {d?.why && <p>{d.why}.</p>}
+            {report.location?.few_records && <p>{report.location.few_records}.</p>}
             <ResultLine report={report} />
           </div>
           <div className="right">
