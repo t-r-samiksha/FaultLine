@@ -1,4 +1,6 @@
 """The limits for each kind of number, and how to write it. The connector says the kind. Without that, it is a percentage."""
+import re
+
 from faultline.formats import Measure
 
 PERCENT = Measure()
@@ -30,17 +32,23 @@ def plain(value: float, digits: int = 2) -> str:
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
+def written(value: float, measure: Measure) -> str:
+    """Money keeps both digits: 30,212.40, not 30,212.4."""
+    text = plain(value, measure.digits)
+    return text + "0" if measure.kind == "amount" and re.search(r"\.\d$", text) else text
+
+
 def show(value: float | None, measure: Measure) -> str:
     """A percentage and a rate are written as they are, so old reports and new ones read the same."""
     if value is None:
         return "missing"
     if measure.kind in ("percent", "rate"):
         return str(value)
-    return plain(value, measure.digits) + (f" {measure.unit}" if measure.unit else "")
+    return written(value, measure) + (f" {measure.unit}" if measure.unit else "")
 
 
 def moved_by(change: float, measure: Measure) -> str:
     if measure.kind == "percent":
         return f"{change:+.1f} points"
-    text = ("+" if change >= 0 else "") + plain(change, measure.digits)
+    text = ("+" if change >= 0 else "") + written(change, measure)
     return text + (f" {measure.unit}" if measure.unit else "")

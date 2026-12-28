@@ -24,18 +24,10 @@ export const Guide = () => <a href="https://github.com/t-r-samiksha/FaultLine/bl
 export function Connect({ found, problem, busy, check }: { found: Connection | null; problem: string; busy: boolean; check: () => void }) {
   return (
     <main>
-      <header>
-        <h1>Connect your own system</h1>
-        <p>Works today: pipelines whose steps are SQL, in PostgreSQL, dbt or DuckDB. A developer writes one connector file for each system.</p>
+      <header className="page-head">
+        <h1>{found ? `${found.platform_title} is ${found.can_start ? "connected" : "not ready yet"}` : problem ? "The connection does not answer" : "Checking the connection"}</h1>
+        <p>FAULTLINE can only read. Works today: pipelines whose steps are SQL, in PostgreSQL, dbt or DuckDB. A developer writes one connector file for each system.</p>
       </header>
-      <section className="panel">
-        <h2>Three steps</h2>
-        <ol className="steps">
-          <li><b>Give a read-only login.</b> Put its address in <code>.env</code> on the computer that runs FAULTLINE. This page never asks for a password.</li>
-          <li><b>Add one connector file.</b> <code>faultline new-connector</code> makes a commented one with its test, in your own folder. Change its queries. <Guide /> explains each one.</li>
-          <li><b>Check and start.</b> <code>faultline check</code> says what works, and <code>faultline start</code> runs the watcher and this page. It sees every new pipeline run by itself.</li>
-        </ol>
-      </section>
       <section className="panel">
         <h2>{found ? <>The connection to {found.platform_title} now</> : "The connection now"}</h2>
         {problem && <p role="alert" className="bad-text">The check could not run: {problem}</p>}
@@ -66,6 +58,14 @@ export function Connect({ found, problem, busy, check }: { found: Connection | n
           </table></div>
         </section>
       )}
+      <section className="panel">
+        <h2>Connect your own system</h2>
+        <ol className="steps">
+          <li><b>Give a read-only login.</b> Put its address in <code>.env</code> on the computer that runs FAULTLINE. This page never asks for a password.</li>
+          <li><b>Add one connector file.</b> <code>faultline new-connector</code> makes a commented one with its test, in your own folder. Change its queries. <Guide /> explains each one.</li>
+          <li><b>Check and start.</b> <code>faultline check</code> says what works, and <code>faultline start</code> runs the watcher and this page. It sees every new pipeline run by itself.</li>
+        </ol>
+      </section>
     </main>
   );
 }

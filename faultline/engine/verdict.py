@@ -283,7 +283,7 @@ def what_happened(run: Investigation) -> list[Claim]:
         chain.append(Claim(text=where.few_records, evidence_ids=where.few_records_evidence))
     for step in where.steps:
         if step.name == where.first_bad_step:
-            chain.append(Claim(text=f"It goes wrong at {step.name}. {step.finding}", evidence_ids=step.evidence_ids))
+            chain.append(Claim(text=f"It first shows at {step.name}: {step.finding}", evidence_ids=step.evidence_ids))
     for item in where.shared_by_affected[:1]:
         chain.append(Claim(text=f"{item.bad} of {item.records} records with {item.field} = {item.value} are bad",
                            evidence_ids=item.evidence_ids))

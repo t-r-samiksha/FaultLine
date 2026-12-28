@@ -67,6 +67,7 @@ export interface Detection {
   expected: number | null;
   severity: string | null;
   evidence_ids: string[];
+  change?: number | null;
   changed_days?: ChangedDay[];
   past_check?: string | null;
   measure?: Measure;
@@ -193,6 +194,8 @@ export interface Trace {
   totals: { tool_calls: number; replay_runs: number; llm_calls: number; tokens_in: number; tokens_out: number };
 }
 
+export interface Names { records: string; good: string; bad: string; titles: Record<string, string> }
+
 /** One row of the Incidents page. */
 export interface IncidentRow {
   incident_id: string;
@@ -207,13 +210,15 @@ export interface IncidentRow {
   also_wrong: { metric: string; measure?: Measure; actual: number | null; expected: number | null }[];
   verdict: VerdictType | null;
   finding: string | null;
+  headline?: string | null;
   causes: string[];
   fix?: string | null; // the state of its fix, only from the API
 }
 
 export interface Report {
   progress?: { again_problem?: string } | null; // only from the API
-  story?: { causes: string | null } | null; // plain sentences from fixed templates
+  names?: Names | null; // the connector's own words
+  story?: { headline?: string | null; causes: string | null } | null; // plain sentences from fixed templates
   domains?: { name: string; why: string; evidence_ids: string[] }[];
   timeline?: { at: string; kind: string; text: string; suspect_id: string | null; evidence_ids: string[] }[];
   next_steps?: string[]; // for a job that a permission, a limit or a service stopped

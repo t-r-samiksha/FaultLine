@@ -4,7 +4,7 @@ from math import isclose
 
 from faultline.connectors.base import Fact
 from faultline.engine.chains import with_later
-from faultline.engine.measure import plain
+from faultline.engine.measure import show
 from faultline.engine.verdict import how_far
 from faultline.formats import Alone, CauseImpact, Impact, ImpactGroup, ImpactResult, Measure
 
@@ -220,7 +220,7 @@ def total_difference(groups: list[ImpactGroup]) -> float | None:
 def difference_text(difference: float, measure: Measure) -> str:
     if same_number(difference, 0.0):
         return "The total is right, although single records are not"
-    amount = plain(abs(difference), measure.digits) + (f" {measure.unit}" if measure.unit else "")
+    amount = show(round(abs(difference), measure.digits), measure)
     return f"The total is {amount} {'lower' if difference < 0 else 'higher'} than it should be"
 
 

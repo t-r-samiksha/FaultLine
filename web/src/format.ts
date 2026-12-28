@@ -1,5 +1,5 @@
 // Small helpers that turn report values into readable words. They never invent a value.
-import type { Detection, ReplayRun, Suspect, VerdictType } from "./types";
+import type { Detection, Names, ReplayRun, Report, Suspect, VerdictType } from "./types";
 
 export const NOT_AVAILABLE = "not available";
 
@@ -11,13 +11,19 @@ export function metricValue(value: number | null | undefined, { metric, measure 
   if (value === null || value === undefined) return NOT_AVAILABLE;
   if (!measure || measure.kind === "percent") return metric.endsWith("_pct") ? `${value}%` : String(value);
   if (measure.kind === "rate") return String(value);
-  return value.toLocaleString("en-US", { maximumFractionDigits: measure.digits }) + (measure.unit ? ` ${measure.unit}` : "");
+  return value.toLocaleString("en-US", { minimumFractionDigits: measure.kind === "amount" && !Number.isInteger(value) ? 2 : 0, maximumFractionDigits: measure.digits }) + (measure.unit ? ` ${measure.unit}` : "");
 }
 
 /** "same_day_pct" becomes "Same day". */
 export function metricName(metric: string): string {
   const words = metric.replace(/_pct$/, "").replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The connector's plain words for a step or a number. Without them, its technical name in a readable form. */
+export function titleOf(name: string, names?: Names | null): string {
+  const text = names?.titles[name];
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : metricName(name);
 }
 
 export function dayText(day: string): string {
@@ -58,9 +64,19 @@ export function runWith(changes: string[], runs: ReplayRun[], harmless: string[]
   return runs.find((r) => same(r.changes_on)) ?? runs.find((r) => same(r.changes_on.filter((c) => !harmless.includes(c))));
 }
 
+/** A sentence of the report without codes: a change by its summary, a step by its plain name, a verdict in words. The codes stay in Details and in
+ *  the evidence. Reports from before the plain names are shown word for word. */
+export function inWords(text: string, report: Report): string {
+  if (!report.names) return text;
+  const words = new Map<string, string>([...(report.suspects ?? []).map((s) => [s.suspect_id, `“${s.summary}”`] as const), ...Object.entries(VERDICT_WORDS).map(([k, v]) => [k, v.toLowerCase()] as const),
+    ...Object.entries(report.names.titles).map(([k, v]) => [k, `“${v}”`] as const)]);
+  for (const s of report.suspects ?? []) text = text.replaceAll(`${s.suspect_id} ${s.change_ref}, ${s.summary}`, s.suspect_id).replaceAll(`${s.suspect_id}: ${s.summary}`, s.suspect_id);
+  return text.replace(/[A-Za-z_][\w-]*/g, (word) => words.get(word) ?? word);
+}
+
 /** The words and the look of a verdict. A normal number has no verdict. */
 export function verdictWords(verdict: VerdictType | null | undefined, status?: string): { text: string; look: string } {
-  if (verdict) return { text: VERDICT_WORDS[verdict], look: verdict === "PROVEN" ? "proven" : "weak" };
+  if (verdict) return { text: VERDICT_WORDS[verdict], look: verdict === "PROVEN" ? "proven" : verdict === "NOT_CAUSED_BY_KNOWN_CHANGE" ? "real" : "weak" };
   if (status === "normal") return { text: "No incident", look: "normal" };
   return { text: "Verdict not available", look: "weak" };
 }

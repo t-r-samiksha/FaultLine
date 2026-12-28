@@ -1,5 +1,5 @@
 import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { dayText, metricName, metricValue, NOT_AVAILABLE } from "../format";
+import { dayText, metricValue, NOT_AVAILABLE, titleOf } from "../format";
 import type { Report } from "../types";
 import { Tags } from "./Evidence";
 
@@ -22,7 +22,7 @@ export function dailyValues(report: Report): { id: string; days: Day[] } | null 
 }
 
 export function MetricChart({ report }: { report: Report }) {
-  const number = report.detection!, { metric, expected } = number;
+  const number = report.detection!, { expected } = number, name = titleOf(number.metric, report.names);
   const found = dailyValues(report);
   if (!found) return <section className="panel"><h2>By day</h2><p>Daily values: {NOT_AVAILABLE}</p></section>;
   const { id } = found, days = withFirst(report, found.days);
@@ -31,23 +31,23 @@ export function MetricChart({ report }: { report: Report }) {
   const bad = report.detection!.status === "incident";
   return (
     <section className="panel">
-      <h2>{metricName(metric)} by day <Tags ids={[id]} /></h2>
+      <h2>{name} by day <Tags ids={[id]} /></h2>
       <div className="chart" role="img"
-        aria-label={`${metricName(metric)} from ${dayText(days[0].day)} to ${dayText(last.day)}. Last value ${metricValue(last.value, number)}, normally ${metricValue(expected, number)}.`}>
+        aria-label={`${name} from ${dayText(days[0].day)} to ${dayText(last.day)}. Last value ${metricValue(last.value, number)}, normally ${metricValue(expected, number)}.`}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={days} margin={{ top: 22, right: 30, bottom: 0, left: 0 }} accessibilityLayer={false}>
-            <CartesianGrid vertical={false} stroke="var(--line)" />
+            <CartesianGrid vertical={false} stroke="var(--rule)" />
             <XAxis dataKey="day" tickFormatter={(d: string) => dayText(d).replace(/ \d{4}$/, "")} minTickGap={36}
-              tick={{ fontSize: 12, fill: "var(--quiet)" }} tickLine={false} />
-            <YAxis domain={["auto", "auto"]} width={40} tick={{ fontSize: 12, fill: "var(--quiet)" }} tickLine={false} axisLine={false} />
+              tick={{ fontSize: 14, fill: "var(--soft)" }} tickLine={false} />
+            <YAxis domain={["auto", "auto"]} width={52} tick={{ fontSize: 14, fill: "var(--soft)" }} tickLine={false} axisLine={false} />
             <Tooltip isAnimationActive={false} labelFormatter={(d) => dayText(String(d))}
-              formatter={(v, name) => [metricValue(Number(v), number), name === "first" ? "First published" : metricName(metric)]} />
-            {expected !== null && <ReferenceLine y={expected} stroke="var(--quiet)" strokeDasharray="5 4" />}
-            <Line dataKey="value" stroke="var(--link)" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls={false} />
-            {moved > 0 && <Line dataKey="first" stroke="var(--ok)" strokeWidth={2} strokeDasharray="2 3" dot={false} isAnimationActive={false} />}
+              formatter={(v, line) => [metricValue(Number(v), number), line === "first" ? "First published" : name]} />
+            {expected !== null && <ReferenceLine y={expected} stroke="var(--soft)" strokeDasharray="5 4" />}
+            <Line dataKey="value" stroke="var(--ink)" strokeWidth={2} dot={false} isAnimationActive={false} connectNulls={false} />
+            {moved > 0 && <Line dataKey="first" stroke="var(--whole)" strokeWidth={2} strokeDasharray="2 3" dot={false} isAnimationActive={false} />}
             {last.value !== null && (
-              <ReferenceDot x={last.day} y={last.value} r={5} fill={bad ? "var(--bad)" : "var(--link)"} stroke="var(--panel)" strokeWidth={2}
-                label={{ value: metricValue(last.value, number), position: bad ? "left" : "top", fontSize: 14, fontWeight: 700, fill: bad ? "var(--bad)" : "var(--ink)" }} />
+              <ReferenceDot x={last.day} y={last.value} r={5} fill={bad ? "var(--broken)" : "var(--ink)"} stroke="#fff" strokeWidth={2}
+                label={{ value: metricValue(last.value, number), position: bad ? "left" : "top", fontSize: 14, fontWeight: 700, fill: bad ? "var(--broken)" : "var(--ink)" }} />
             )}
           </LineChart>
         </ResponsiveContainer>

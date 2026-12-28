@@ -1,3 +1,4 @@
+import { inWords } from "../format";
 import { Tags } from "./Evidence";
 import type { Report } from "../types";
 
@@ -14,10 +15,10 @@ export function Rounds({ report }: { report: Report }) {
           <li key={r.number}>
             <h3>{r.question} <span className="who">{r.chosen_by === "ai" ? "Chosen by the AI" : "Chosen by the fixed order"}</span></h3>
             <dl>
-              <dt>Unknown</dt><dd>{r.unknown}</dd>
+              <dt>Unknown</dt><dd>{inWords(r.unknown, report)}</dd>
               <dt>Why this check</dt><dd>{r.why}</dd>
               <dt>What came back</dt><dd>{r.check_id.startsWith("test_") ? r.came_back : `${r.rows} rows`} <Tags ids={r.evidence_ids} /></dd>
-              <dt>What it changed</dt><dd><b>{r.changed}</b></dd>
+              <dt>What it changed</dt><dd><b>{inWords(r.changed, report)}</b></dd>
             </dl>
           </li>
         ))}

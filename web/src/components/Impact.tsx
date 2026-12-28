@@ -14,13 +14,13 @@ function PastDays({ impact }: { impact: ImpactData }) {
   return impact.past_days?.length ? <><h3>Past days changed too</h3><p>{impact.past_summary}.</p></> : null;
 }
 
-export function Impact({ impact, running }: { impact?: ImpactData | null; running?: boolean }) {
+export function Impact({ impact, running, words = (text) => text }: { impact?: ImpactData | null; running?: boolean; words?: (text: string) => string }) {
   if (!impact) return <section className="panel"><h2>Impact</h2><p>{running ? "Counted after the verdict" : NOT_AVAILABLE}</p></section>;
   if (!impact.available)
     return (
       <section className="panel">
         <h2>Impact <Tags ids={impact.evidence_ids} /></h2>
-        {impact.reasons.length ? impact.reasons.map((r) => <p key={r}>{r}</p>) : <p>{NOT_AVAILABLE}</p>}
+        {impact.reasons.length ? impact.reasons.map((r) => <p key={r}>{words(r)}</p>) : <p>{NOT_AVAILABLE}</p>}
         <PastDays impact={impact} />
       </section>
     );
@@ -53,7 +53,7 @@ export function Impact({ impact, running }: { impact?: ImpactData | null; runnin
         </tbody>
       </table>
       {impact.difference_text && <p><b>{impact.difference_text}.</b></p>}
-      {impact.summary && <p className="quiet">{impact.summary}.</p>}
+      {impact.summary && <p className="quiet">{words(impact.summary)}.</p>}
       {(impact.not_compared ?? []).map((n) => <p key={n} className="quiet">{n}</p>)}
       <PastDays impact={impact} />
     </section>

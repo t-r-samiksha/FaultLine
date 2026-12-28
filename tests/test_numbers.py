@@ -74,6 +74,7 @@ def test_better_can_be_wrong_too(tmp_path):
 def test_words_with_units():
     assert show(87.7, Measure()) == "87.7" and moved_by(-1.5, Measure()) == "-1.5 points"
     assert show(1800000.0, Measure(kind="amount", unit="EUR")) == "1,800,000 EUR" and moved_by(-10.0, Measure(kind="amount", unit="EUR")) == "-10 EUR"
+    assert show(30212.4, Measure(kind="amount", unit="EUR")) == "30,212.40 EUR" and show(12.5, Measure(kind="duration", unit="minutes")) == "12.5 minutes"
     assert show(0.96, Measure(kind="rate")) == "0.96" and show(None, Measure()) == "missing"
 
 
@@ -173,7 +174,7 @@ def test_records_without_a_value_are_compared_as_before():
 def test_the_total_is_said_in_the_unit_of_the_company():
     money = Measure(kind="amount", unit="EUR", bad_when="lower")
     assert difference_text(-80_000.0, money) == "The total is 80,000 EUR lower than it should be"
-    assert difference_text(12.5, money) == "The total is 12.5 EUR higher than it should be"
+    assert difference_text(12.5, money) == "The total is 12.50 EUR higher than it should be"
     assert difference_text(0.0, money) == "The total is right, although single records are not"
 
 

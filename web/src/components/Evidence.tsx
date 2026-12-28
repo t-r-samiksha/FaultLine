@@ -9,9 +9,9 @@ export function Tags({ ids }: { ids: string[] }) {
   const open = useContext(OpenEvidence);
   return (
     <span className="tags">
-      {ids.map((id) => (
+      {ids.map((id, i) => (
         <button key={id} type="button" className="tag" aria-label={`Open evidence ${id}`} onClick={() => open(id)}>
-          {id}
+          {i ? i + 1 : "Evidence"}<span className="sr">{id}</span>
         </button>
       ))}
     </span>
@@ -27,7 +27,7 @@ export function EvidenceDialog({ id, item, onClose }: { id: string; item?: Evide
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby="evidence-title">
       <div className="dialog-head">
-        <h2 id="evidence-title">Evidence {id}</h2>
+        <h2 id="evidence-title">Evidence <span className="quiet">{id}</span></h2>
         <button type="button" onClick={() => dialog.current?.close()}>Close</button>
       </div>
       {item ? (

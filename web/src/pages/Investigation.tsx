@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Assistant, Written } from "../components/Assistant";
 import { Activity } from "../components/Activity";
 import { EvidenceDialog, EvidenceLog, OpenEvidence, Tags } from "../components/Evidence";
 import { Impact } from "../components/Impact";
+import { Layers } from "../components/Layers";
 import { MetricChart } from "../components/MetricChart";
 import { Progress } from "../components/Progress";
 import { Proof } from "../components/Proof";
@@ -14,7 +15,7 @@ import { Trace } from "../components/Trace";
 import { Where } from "../components/Where";
 import { OtherNumbers, Why } from "../components/Why";
 import { loadInvestigation, type Loaded } from "../data";
-import { dayText, FIX_WORDS, metricName, metricValue, verdictWords } from "../format";
+import { FIX_WORDS, inWords, metricValue, timeText, titleOf, verdictWords } from "../format";
 import { isOver, useIncidents, useInvestigation } from "../live";
 import type { Report } from "../types";
 
@@ -56,94 +57,100 @@ export function SavedInvestigationPage({ id }: { id: string }) {
   return loaded ? <Investigation {...loaded} /> : <main className="message" role="status">Loading {id}</main>;
 }
 
-function headline(report: Report): string {
+function measured(report: Report): string {
   const d = report.detection;
   if (!d) return isOver(report.status ?? "failed") ? "Nothing was measured" : "Measuring the latest number";
+  const name = titleOf(d.metric, report.names);
   const normally = d.expected === null ? "and what is normal is not known" : `normally ${metricValue(d.expected, d)}`;
-  if (d.actual === null) return `${metricName(d.metric)} ${metricName(d.metric) === "The number" ? "is missing" : "has no number"}, ${normally}`;
-  return `${metricName(d.metric)} was ${metricValue(d.actual, d)}, ${normally}`;
+  if (d.actual === null) return `${name} ${name === "The number" ? "is missing" : "has no number"}, ${normally}`;
+  return `${name} was ${metricValue(d.actual, d)}, ${normally}`;
 }
 
-/** What was found, in one line. Every word after the label comes from the report. */
-function ResultLine({ report }: { report: Report }) {
-  const verdict = report.verdict;
+const people = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+/** What happened, for a person who knows nothing about the system. Every sentence is from the report. */
+function Lead({ report, isSaved, running, fromFiles }: { report: Report; isSaved: boolean; running: boolean; fromFiles: boolean }) {
+  const d = report.detection, verdict = report.verdict, told = report.story?.headline;
+  const look = running && !verdict ? { text: "Investigating", look: "running" } : verdictWords(verdict?.verdict, d?.status);
   const causes = (report.suspects ?? []).filter((s) => verdict?.cause_ids.includes(s.suspect_id));
+  const separate = report.impact?.causes ?? [];
   const alsoWrong = (report.watched ?? []).filter((w) => w.status === "incident");
+  const proven = verdict?.verdict === "PROVEN";
   return (
-    <div className="result">
-      {alsoWrong.map((w) => (
-        <p key={w.metric}>Also wrong: <b>{metricName(w.metric)} {metricValue(w.actual, w)}</b>, normally {metricValue(w.expected, w)} <Tags ids={w.evidence_ids} /></p>
-      ))}
-      {causes.length > 0 && <p>{causes.length > 1 ? "Causes" : "Cause"}: <b>{causes.map((c) => c.summary).join(" + ")}</b></p>}
-      {report.story?.causes && <p>{report.story.causes}</p>}
-      {causes.length > 0 && (report.impact?.causes?.length ?? 0) > 1 && report.impact!.causes!.map((c) => (
-        <p key={c.run_id}><b>{causes.filter((s) => c.cause_ids.includes(s.suspect_id)).map((s) => s.summary).join(" + ")}</b>: {c.records} records with a wrong result</p>
-      ))}
-      {verdict?.finding && <p>Finding: <b>{verdict.finding}</b></p>}
-      {verdict?.verdict === "INSUFFICIENT_EVIDENCE" && <p>No cause is named, because the evidence does not settle it.</p>}
-    </div>
+    <header className="lead">
+      <div>
+        <p className="quiet"><a href={isSaved ? "/saved" : "/"}>{isSaved ? "All saved runs" : "All incidents"}</a><span>{report.incident_id}</span>{report.platform_title && <span>{report.platform_title}</span>}{d && <span>{people(d.day)}</span>}</p>
+        <h1>{told ?? measured(report)}</h1>
+        {told && <p className="sub">{measured(report)}.</p>}
+        {d?.looks_better && d.status === "incident" && <p className="sub"><b>{proven ? "The number looks better than it really is." : "The number is better than usual. That can be wrong too."}</b></p>}
+        {d?.warning && <p><b>{d.warning}.</b></p>}
+        {d?.why && <p>{d.why}.</p>}
+        {alsoWrong.map((w) => <p key={w.metric}>Also wrong: <b>{titleOf(w.metric, report.names)} {metricValue(w.actual, w)}</b>, normally {metricValue(w.expected, w)} <Tags ids={w.evidence_ids} /></p>)}
+        {causes.length > 0 && separate.length < 2 && <p className="cause">{causes.length > 1 ? "Causes" : "Cause"}: <b>{causes.map((c) => c.summary).join(" + ")}</b></p>}
+        {report.story?.causes && <p>{report.story.causes}</p>}
+        {causes.length > 0 && separate.length > 1 && (
+          <ul className="separate" aria-label="Separate causes">{separate.map((c) => (
+            <li key={c.run_id}><b>{causes.filter((s) => c.cause_ids.includes(s.suspect_id)).map((s) => s.summary).join(" + ")}</b><span>{c.records} {report.names?.records ?? "records"} wrong because of it</span></li>))}</ul>)}
+        {verdict?.finding && <p>Finding: <b>{verdict.finding}</b></p>}
+        {verdict?.finding && (report.checks ?? []).filter((c) => c.finding === verdict.finding && c.result === "supports").map((c) => <p key={c.text}>{c.text}. <Tags ids={c.evidence_ids} /></p>)}
+        {verdict?.verdict === "INSUFFICIENT_EVIDENCE" && <p>No cause is named, because the evidence does not settle it.</p>}
+      </div>
+      <div className="answer">
+        <p className={`verdict ${look.look}`}>{look.text}</p>
+        {verdict?.confidence && <p>{verdict.confidence} confidence</p>}
+        {d?.status === "incident" && (d.severity || !running) && <p>Severity {d.severity ?? "not available"}</p>}
+        {report.fix === "resolved" && <p className="ok-text"><b>{FIX_WORDS.resolved}</b></p>}
+        {!isSaved && !running && !fromFiles && proven && <a className="button" href={`/incidents/${report.incident_id}/approval`}>{report.fix ? "Open the fix" : "Draft and test a fix"}</a>}
+        {!isSaved && report.fix && report.fix !== "resolved" && <p>{FIX_WORDS[report.fix] ?? report.fix}</p>}
+      </div>
+    </header>
   );
 }
 
-/** The page for one loaded report. It only shows what the report contains. */
+/** The page for one loaded report. It answers in this order: what happened, where, the proof, how we know, and then every detail. */
 export function Investigation({ report, isSaved, connected }: Loaded & { connected?: boolean }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const d = report.detection;
   const running = report.status !== undefined && !isOver(report.status);
-  const fromFiles = report.platform === "files";
-  const verdict = running && !report.verdict ? { text: "Investigating", look: "running" } : verdictWords(report.verdict?.verdict, d?.status);
+  const fromFiles = report.platform === "files", proven = report.verdict?.verdict === "PROVEN", counted = !!report.impact?.available;
+  const impact = <Impact impact={report.impact} running={running} words={(text) => inWords(text, report)} />;
   return (
     <OpenEvidence.Provider value={setOpenId}>
       <Top isSaved={isSaved} connected={connected} />
-      <main>
-        <div className="title">
-          <div>
-            <p className="quiet"><a href={isSaved ? "/saved" : "/"}>{isSaved ? "All saved runs" : "All incidents"}</a>, {report.incident_id}{d && <>, {dayText(d.day)}, <code>{d.metric}</code></>}{report.platform_title && <>, {report.platform_title}</>}</p>
-            <h1>{headline(report)}</h1>
-            {d?.looks_better && d.status === "incident" && <p><b>{report.verdict?.verdict === "PROVEN" ? "The number looks better than it really is." : "The number is better than usual. That can be wrong too."}</b></p>}
-            {d?.warning && <p><b>{d.warning}.</b></p>}
-            {d?.why && <p>{d.why}.</p>}
-            {report.location?.few_records && <p>{report.location.few_records}.</p>}
-            <ResultLine report={report} />
-          </div>
-          <div className="right">
-            <p className="labels">
-              {d?.status === "incident" && (d.severity || !running) && <span className="severity">Severity {d.severity ?? "not available"}</span>}
-              <span className={`verdict ${verdict.look}`}>{verdict.text}{report.verdict?.confidence && `, ${report.verdict.confidence.toLowerCase()} confidence`}</span>
-              {report.fix === "resolved" && <span className="verdict normal">{FIX_WORDS.resolved}</span>}
-            </p>
-            <Progress report={report} />
-          </div>
-        </div>
+      <main className="incident">
+        <Lead {...{ report, isSaved, running, fromFiles }} />
+        {running && <Progress report={report} />}
+        {d && <div className="ground"><Layers report={report} /></div>}
         {running && <Activity steps={report.trace?.items ?? []} />}
         {!report.complete && !running && <p className="panel">This investigation did not finish, so the report is incomplete.</p>}
         {d && (d.status === "normal" ? (
-          <div className="columns">
-            <MetricChart report={report} />
-            <div className="stack">
-              <section className="panel">
-                <h2>No incident</h2>
-                <p>The latest number is within its normal range, so nothing was investigated. <Tags ids={d.evidence_ids} /></p>
-              </section>
-              <OtherNumbers report={report} />
-            </div>
-          </div>
+          <section className="panel">
+            <h2>No incident</h2>
+            <p>The latest number is within its normal range, so nothing was investigated. <Tags ids={d.evidence_ids} /></p>
+          </section>
         ) : (
           <>
-            <div className="board">
-              <div className="stack"><MetricChart report={report} /><Where location={report.location} /></div>
-              <Suspects report={report} />
-              <div className="stack"><Proof report={report} />{!isSaved && !running && !fromFiles && report.verdict?.verdict === "PROVEN" && <p className="panel"><a href={`/incidents/${report.incident_id}/approval`}>{report.fix ? "Open the fix" : "Draft and review a fix"}</a>{report.fix && <>. {FIX_WORDS[report.fix] ?? report.fix}</>}</p>}<Impact impact={report.impact} running={running} /></div>
-            </div>
-            {!!report.next_steps?.length && <section className="panel"><h2>What a person can do now</h2><ol className="plain">{report.next_steps.map((s) => <li key={s}>{s}</li>)}</ol></section>}
+            {!running && !proven && <Why report={report} />}
+            {counted ? <div className="columns wide-left"><Proof report={report} />{impact}</div> : <Proof report={report} />}
+            {!!report.next_steps?.length && <section className="panel"><h2>What a person can do now</h2><ol className="plain">{report.next_steps.map((s) => <li key={s}>{inWords(s, report)}</li>)}</ol></section>}
             <SentBack report={report} />
             {fromFiles && !running && <p className="panel">This incident came from files, so there is no system on which a fix could be tested. <a href="/files">Open files again</a> to add what is missing.</p>}
+            {(running || proven) && <Why report={report} />}
             {!isSaved && !running && !fromFiles && report.verdict && [null, undefined, "no_fix", "sent_back", "rejected", "not_recovered"].includes(report.fix) && <SendBackForm key={report.sent_back?.round ?? 0} report={report} />}
-            <Rounds report={report} />
-            <div className="columns"><Why report={report} /><OtherNumbers report={report} /></div>
-            <div className="columns"><Written report={report} /><Assistant report={report} /></div>
           </>
         ))}
+        {d && <section className="details" aria-labelledby="details-title">
+          <h2 id="details-title">Details</h2>
+          {d.status !== "normal" && !counted && <Fold name="Impact">{impact}</Fold>}
+          {(!!report.rounds?.length || !!report.rounds_stopped) && <Fold name="What was checked next">{<Rounds report={report} />}</Fold>}
+          <Fold name="By day"><MetricChart report={report} /></Fold>
+          {d.status !== "normal" && <Fold name="Every change that was looked at"><Suspects report={report} /></Fold>}
+          {d.status !== "normal" && <Fold name="Each step of the pipeline"><Where location={report.location} names={report.names} /></Fold>}
+          <Fold name="Other numbers"><OtherNumbers report={report} /></Fold>
+          {!!report.timeline?.length && <Fold name="Timeline"><Timeline report={report} /></Fold>}
+          {d.status !== "normal" && <Fold name="The report as text"><Written report={report} /></Fold>}
+          {d.status !== "normal" && <Fold name="What the AI added"><Assistant report={report} /></Fold>}
+        </section>}
         <Trace trace={report.trace} />
         <EvidenceLog items={report.evidence} />
       </main>
@@ -152,4 +159,10 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
       )}
     </OpenEvidence.Provider>
   );
+}
+
+const Fold = ({ name, children }: { name: string; children: ReactNode }) => <details className="fold"><summary>{name}</summary>{children}</details>;
+
+function Timeline({ report }: { report: Report }) {
+  return <ol className="timeline">{report.timeline!.map((e, i) => <li key={i} className={e.kind}><span className="quiet">{timeText(e.at)}</span> {e.text} <Tags ids={e.evidence_ids} /></li>)}</ol>;
 }

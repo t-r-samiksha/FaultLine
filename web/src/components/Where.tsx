@@ -1,5 +1,5 @@
-import { NOT_AVAILABLE } from "../format";
-import type { Location } from "../types";
+import { NOT_AVAILABLE, titleOf } from "../format";
+import type { Location, Names } from "../types";
 import { Tags } from "./Evidence";
 
 function stepWord(ok: boolean | null, hasChecks = true) {
@@ -7,17 +7,17 @@ function stepWord(ok: boolean | null, hasChecks = true) {
 }
 
 /** The steps in order. Everything from the first bad step on sits lower, like ground after a fault. */
-export function Where({ location }: { location: Location | null }) {
+export function Where({ location, names }: { location: Location | null; names?: Names | null }) {
   if (!location) return <section className="panel"><h2>Where it breaks</h2><p>{NOT_AVAILABLE}</p></section>;
   const breakAt = location.steps.findIndex((s) => s.name === location.first_bad_step);
   const first = location.steps[breakAt];
   return (
     <section className="panel">
       <h2>Where it breaks</h2>
-      <ol className="steps">
+      <ol className="checked">
         {location.steps.map((s, i) => (
           <li key={s.name} className={`${s.ok === null ? "unknown" : s.ok ? "ok" : "bad"} ${breakAt >= 0 && i >= breakAt ? "after" : ""} ${i === breakAt ? "break" : ""}`}>
-            <code>{s.name}</code>
+            <b>{titleOf(s.name, names)}</b> <code>{s.name}</code>
             <span>{i === breakAt ? "First wrong step" : stepWord(s.ok, s.has_checks)}</span>
           </li>
         ))}

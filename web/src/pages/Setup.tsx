@@ -1,10 +1,11 @@
+import { Brand } from "../components/Top";
 import { Guide } from "./Connect";
 
 /** Shown on every address while no connector is loaded. The problem comes from the program, word for word. */
 export function Setup({ problem, folder }: { problem: string; folder: string }) {
   return (
     <>
-      <header className="top"><a className="brand" href="/">FAULTLINE</a></header>
+      <header className="top"><Brand /></header>
       <main>
         <header>
           <h1>Connect your platform first</h1>
