@@ -195,7 +195,7 @@ def test_reading_works_while_the_platform_is_down(merged):
         assert api.get(f"/incidents/{incident_id}") == report
         saved = json.loads((folder / f"{incident_id}.json").read_text(encoding="utf-8"))
         assert {key: report[key] for key in saved} == saved                     # the report itself is unchanged
-        assert set(report) - set(saved) == {"status", "created_at", "progress", "fix"} and report["fix"] is None
+        assert set(report) - set(saved) == {"status", "created_at", "progress", "fix", "recovery"} and report["fix"] is None and report["recovery"] is None
         assert api.get(f"/incidents/{incident_id}/trace") == saved["trace"]
         text = api.get(f"/incidents/{incident_id}/trace?format=md")
         assert text.count("\n| ") == len(saved["trace"]["items"]) + 2 and "decide\\_verdict" in text
