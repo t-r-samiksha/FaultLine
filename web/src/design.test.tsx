@@ -10,7 +10,7 @@ import type { IncidentRow, Measure, Report, Step } from "./types";
 
 const sample = (id: string): Report => JSON.parse(readFileSync(new URL(`../sample/${id}.json`, import.meta.url), "utf8"));
 const steps = (n: number): Step[] => Array.from({ length: n }, (_, i) => ({ name: `s${i + 1}`, ok: true, finding: null, notes: [], evidence_ids: [] }) as unknown as Step);
-const names = { records: "orders", good: "paid", bad: "unpaid", titles: { fct_on_time: "Paid or unpaid" } };
+const names = { records: "orders", good: "paid", bad: "unpaid", titles: { arrivals: "Paid or unpaid" } };
 const draw = (report: Report) => renderToStaticMarkup(<Layers report={report} />);
 
 describe("the layers", () => {
@@ -40,15 +40,15 @@ describe("the layers", () => {
     expect(draw(unknown)).not.toContain('class="cut"');
     expect(draw(unknown)).toContain("was not found");
     unknown.detection!.actual = null;
-    unknown.detection!.job_error = { job: "fct_on_time", text: "ERROR" };
+    unknown.detection!.job_error = { job: "arrivals", text: "ERROR" };
     expect(draw({ ...unknown, names })).toContain("“Paid or unpaid” stopped before it finished");
   });
 });
 
 it("writes sentences without codes, and keeps an old report word for word", () => {
   const report = sample("INC-0042"), cause = report.suspects!.find((s) => s.status === "cause")!;
-  const said = `${cause.suspect_id} changed fct_on_time, so it is INSUFFICIENT_EVIDENCE`;
-  expect(inWords(said, report)).toBe(said);
+  const said = `${cause.suspect_id} changed arrivals, so it is INSUFFICIENT_EVIDENCE`;
+  expect(inWords(said, { ...report, names: undefined })).toBe(said);        // saved before a report held the names
   expect(inWords(said, { ...report, names })).toBe(`“${cause.summary}” changed “Paid or unpaid”, so it is not enough evidence`);
 });
 
@@ -93,13 +93,13 @@ it("calls a cause likely when it is supported but not proven", () => {
 describe("a step that stopped", () => {
   const stopped = (firstBad: string | null): Report => {
     const report = sample("INC-0042");
-    Object.assign(report.detection!, { actual: null, change: null, stopped_step: "fct_on_time" });
+    Object.assign(report.detection!, { actual: null, change: null, stopped_step: "arrivals" });
     report.location!.first_bad_step = firstBad;
     return { ...report, names };
   };
 
   it("looks the same for every company, whether its steps report something wrong or nothing", () => {
-    const [one, other] = [draw(stopped("fct_on_time")), draw(stopped(null))];
+    const [one, other] = [draw(stopped("arrivals")), draw(stopped(null))];
     expect(one).toBe(other);
     expect(one).toContain("Stopped here");
     expect(one).not.toContain("goes wrong here");

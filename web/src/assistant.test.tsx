@@ -33,5 +33,5 @@ it("says when the assistant is off, and shows older reports without it", () => {
   const html = show({ ...invented, assistant: off, report: { ...invented.report!, written_by: "template" } });
   expect(html).toContain("Turned off");
   expect(html).toContain("fixed template");
-  expect(show(base)).not.toContain("AI assistant");
+  expect(show({ ...base, assistant: undefined })).not.toContain("AI assistant");
 });

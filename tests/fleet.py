@@ -174,7 +174,7 @@ SELECT 'unlogged settings.' || harbour || '.' || name, 'config', 'settings.' || 
 FROM (SELECT *, lag(value) OVER (PARTITION BY harbour, name ORDER BY valid_from) AS before FROM fleet_ops.settings) h WHERE valid_from > '{BEGAN}'
   AND NOT EXISTS (SELECT 1 FROM fleet_ops.change_log c WHERE c.layer = 'config' AND c.target = 'settings.' || h.harbour || '.' || h.name AND c.after_ref = h.value)
 UNION ALL
-SELECT 'batch ' || batch, 'source', 'fleet_ops.calls', count(*) || ' calls of batch ' || batch || ' had already arrived earlier', NULL, batch, min(received_at), false, true, NULL, NULL FROM (SELECT batch, received_at, row_number() OVER (PARTITION BY crossing, kind ORDER BY received_at, call_no) AS copy FROM {CALLS}) c WHERE copy > 1 AND received_at IS NOT NULL GROUP BY batch
+SELECT 'batch ' || batch, 'source', 'fleet_ops.calls', count(*) || ' calls of batch ' || batch || ' had already arrived earlier', NULL, batch, min(received_at), false, true, NULL, NULL FROM (SELECT batch, received_at, row_number() OVER (PARTITION BY crossing, kind ORDER BY received_at, call_no) AS copy FROM {CALLS} WHERE kind IS NOT NULL) c WHERE copy > 1 AND received_at IS NOT NULL GROUP BY batch
 UNION ALL
 SELECT 'calls.kind = ' || kind, 'source', 'fleet_ops.calls', count(*) || ' calls have the unknown kind ' || kind, NULL, kind, min(called_at), false, true, NULL, 'kind' FROM {CALLS} WHERE kind NOT IN {KINDS} GROUP BY kind"""
 

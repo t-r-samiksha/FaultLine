@@ -230,12 +230,12 @@ WHERE c.crossing = k.crossing AND c.due_on = '{TODAY}' AND c.pier = '{truth.plac
 
 @pytest.mark.parametrize("hidden, limit, level", [(3, 3, "S1"), (1, 3, "S3")])
 def test_hidden_important_records_count_when_another_number_is_wrong_too(hidden, limit, level, tmp_path, monkeypatch):
-    """A small fault: 8 crossings disappear, some of them medical, and 14 others arrive 3 hours late."""
+    """A small fault: 8 crossings disappear, some of them medical, and 7 others arrive 3 hours late. In this set of data the number varies little, so that is enough."""
     monkeypatch.setattr(Fleet, "priority_limit", limit)
-    load(None)
+    load(None, 4)
     pick = (f"SELECT crossing FROM fleet_ops.crossings WHERE due_on = '{TODAY}' AND class = '%s' ORDER BY md5(crossing) LIMIT %s OFFSET %s")
     change(*(f"DELETE FROM fleet_ops.calls WHERE kind = 'arrived' AND crossing IN ({pick % chosen})" for chosen in (("medical", hidden, 0), ("passenger", 10 - hidden, 0))),
-           LATE_ARRIVALS + f"k.crossing IN ({pick % ('passenger', 14, 100)})", rerun=True)
+           LATE_ARRIVALS + f"k.crossing IN ({pick % ('passenger', 7, 100)})", rerun=True)
     run = look(tmp_path)
     assert run.detection.status == "incident" and [n.status for n in run.watched] == ["incident"]
     assert max(abs(n.change) for n in [run.detection] + run.watched) < 5        # by size alone it is S3
