@@ -60,6 +60,7 @@ export interface Verdict {
 }
 
 export interface Detection {
+  job_error?: { job: string; text: string } | null; // why a job stopped, when the number is missing
   status: "incident" | "normal" | "uncertain";
   metric: string;
   day: string;

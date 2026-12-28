@@ -38,6 +38,8 @@ describe("the layers", () => {
     unknown.location!.first_bad_step = null;
     expect(draw(unknown)).not.toContain('class="cut"');
     expect(draw(unknown)).toContain("was not found");
+    unknown.detection!.job_error = { job: "fct_on_time", text: "ERROR" };
+    expect(draw({ ...unknown, names })).toContain("“Paid or unpaid” stopped before it finished");
   });
 });
 
@@ -72,4 +74,11 @@ it("names every missing number in the list, and draws a break only when a wrong 
   expect(list(row)).toContain("Orders counted");
   const cut = (html: string) => html.split("small-layers")[1].split("</svg>")[0];
   expect(cut(list(row))).not.toBe(cut(list({ ...row, breaks: true })));
+});
+
+it("calls a cause likely when it is supported but not proven", () => {
+  const report = sample("INC-0042"), page = (r: Report) => renderToStaticMarkup(<Investigation report={r} isSaved />);
+  expect(page(report)).not.toContain("Likely cause");
+  report.verdict!.verdict = "SUPPORTED";
+  expect(page(report)).toContain("Likely cause");
 });

@@ -91,7 +91,7 @@ function Lead({ report, isSaved, running, fromFiles }: { report: Report; isSaved
         {d?.warning && <p><b>{d.warning}.</b></p>}
         {d?.why && <p>{d.why}.</p>}
         {alsoWrong.map((w) => <p key={w.metric}>Also wrong: <b>{titleOf(w.metric, report.names)} {w.actual === null ? "has no number" : metricValue(w.actual, w)}</b>, normally {metricValue(w.expected, w)} <Tags ids={w.evidence_ids} /></p>)}
-        {causes.length > 0 && separate.length < 2 && <p className="cause">{causes.length > 1 ? "Causes" : "Cause"}: <b>{causes.map((c) => c.summary).join(" + ")}</b></p>}
+        {causes.length > 0 && separate.length < 2 && <p className="cause">{verdict?.verdict === "SUPPORTED" ? (causes.length > 1 ? "Likely causes" : "Likely cause") : causes.length > 1 ? "Causes" : "Cause"}: <b>{causes.map((c) => c.summary).join(" + ")}</b></p>}
         {report.story?.causes && <p>{report.story.causes}</p>}
         {causes.length > 0 && separate.length > 1 && (
           <ul className="separate" aria-label="Separate causes">{separate.map((c) => (

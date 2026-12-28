@@ -84,7 +84,7 @@ export function Layers({ report }: { report: Report }) {
   const now = orNoNumber(metricValue(d.actual, d)), normally = `normally ${metricValue(d.expected, d)}`, room = width - beside - 6;
   const fit = (text: string, size: number, wide: number) => Math.min(size, room / (text.length * wide));
   const moved = layers.map((l, i) => ({ l, i })).filter(({ l }) => l.broken);
-  const says = broken ? `They break at ${layers[breakAt].title}.` : happened ? "No layer is broken: the pipeline did its work, and the number shows what came in." : wrong ? "The step where it goes wrong was not found, so no break is drawn." : "No layer is broken.";
+  const says = broken ? `They break at ${layers[breakAt].title}.` : happened ? "No layer is broken: the pipeline did its work, and the number shows what came in." : wrong && d.job_error ? `“${titleOf(d.job_error.job, report.names)}” stopped before it finished, so there is no new number.` : wrong ? "The step where it goes wrong was not found, so no break is drawn." : "No layer is broken.";
   return (
     <figure className="layers" ref={box}>
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img"
