@@ -22,10 +22,11 @@ from pydantic import BaseModel
 
 from faultline.connectors.base import Fact, PlatformError, SettingFix
 from faultline.engine.chains import with_later
-from faultline.engine.detect import PAST_CHANGE, detect, same_weekdays
+from faultline.engine.detect import compare_days, detect
+from faultline.engine.impact import same_number, values_of
 from faultline.engine.evidence import FILE_LOCK, EvidenceLog
 from faultline.engine.locate import steps_in_order
-from faultline.engine.replay import MAX_GAP, Runner
+from faultline.engine.replay import Runner
 from faultline.engine.suspects import list_suspects
 from faultline.env import load_env
 from faultline.formats import DetectionStatus, Evidence, Investigation, ReplayOutcome, Suspect
@@ -159,7 +160,7 @@ class Bench:
         self.log = EvidenceLog(Path(self.folder.name))      # goes on with the evidence numbers of the report
         self.log.run.evidence, self.known = list(report.evidence), len(report.evidence)
         self.metric, self.day = report.detection.metric, report.detection.day
-        self.numbers = [detect(connector, self.log, name) for name in connector.watched_metrics(self.metric)]
+        self.numbers = [detect(connector, self.log, name, report.detection.wrong_days) for name in connector.watched_metrics(self.metric)]
         self.live = next(n for n in self.numbers if n.metric == self.metric)
         if self.live.day != self.day:
             raise CannotFix(f"The platform's newest day is now {self.live.day}, and this incident is about {self.day}")
@@ -169,7 +170,7 @@ class Bench:
         self.order = steps_in_order(lineage.result, connector.metric_step(self.metric))
         self.tables = sorted({source for source, step in lineage.result if step in self.order} - set(self.order))
         suspects, self.undos = list_suspects(connector, self.log, self.metric, self.day, report.location, lineage.result, self.order,
-                                              tuple(c.change_ref for c in report.sent_back.points_to) if report.sent_back else ())
+                                              tuple(c.change_ref for c in report.sent_back.points_to) if report.sent_back else (), self.live)
         blamed = {s.change_ref: s.summary for s in report.suspects if s.suspect_id in report.verdict.cause_ids}
         self.suspects, self.causes = suspects, [s for s in suspects if s.change_ref in blamed]
         if {s.change_ref for s in self.causes} != set(blamed) or any(s.suspect_id not in self.undos for s in self.causes):
@@ -180,7 +181,7 @@ class Bench:
     def __enter__(self):
         self.sandbox = open_sandbox(self.connector, self.sandbox_url).__enter__()
         try:
-            self.log.record(self.sandbox.load(self.connector, self.tables, same_weekdays(self.day) + [self.day]))
+            self.log.record(self.sandbox.load(self.connector, self.tables, compare_days(self.live) + [self.day]))
             for fact in self.sandbox.load_needed(self.undos.values()):
                 self.log.record(fact)
             self.good = self.run("Every cause undone: the comparison for every fix", undone=[s.suspect_id for s in self.causes])
@@ -218,7 +219,7 @@ class Bench:
         same_rule = Runner(None, [], self.live, self.log, ReplayOutcome(), self.others)
         values = {name: history.get(self.day) for name, history in histories.items()}
         return {"value": values[self.metric], "is_bad": same_rule.judge(histories), "error": None, "records": records,
-                "histories": histories, "evidence_id": self.save(purpose, {"values": values})}
+                "histories": histories, "past_change": {n.metric: n.measure.past_change for n in self.numbers}, "evidence_id": self.save(purpose, {"values": values})}
 
     def save(self, purpose: str, result: dict) -> str:
         return self.log.record(Fact("sandbox", f"Run the pipeline. {purpose}", result))
@@ -231,7 +232,7 @@ def results_of(run: dict) -> dict[str, str]:
     """What happened to each record. A run that lists a record twice is wrong, so it cannot be compared."""
     if run["records"] is None or len({row[0] for row in run["records"]}) != len(run["records"]):
         raise CannotFix("The records of this run cannot be compared")
-    return {record: result for record, _, result in run["records"]}
+    return {row[0]: row[2] for row in run["records"]}
 
 
 def compare(run: dict, good: dict, words: dict, before: dict | None = None) -> dict[str, Test]:
@@ -240,11 +241,12 @@ def compare(run: dict, good: dict, words: dict, before: dict | None = None) -> d
         return {"recovered": Test(passed=False, text=f"The pipeline failed: {run['error']}")}
     now, right = results_of(run), results_of(good)
     broken = results_of(before) if before else {}
-    wrong = [r for r in right if right[r] != "bad" and now.get(r) != right[r]]
+    values, right_values = values_of(run["records"]), values_of(good["records"])
+    wrong = [r for r in right if right[r] != "bad" and now.get(r) != right[r] or now.get(r) == right[r] and not same_number(values.get(r), right_values.get(r))]
     hidden = [r for r in right if right[r] == "bad" and now.get(r) != "bad"]
     harmed = [r for r in wrong + hidden if broken.get(r) == right[r]] + sorted(set(now) - set(right))
     past = sorted(day for name, history in good["histories"].items() for day, value in history.items()
-                  if day != max(history) and abs(run["histories"][name].get(day, value + 100) - value) > PAST_CHANGE)
+                  if day != max(history) and (day not in run["histories"][name] or abs(run["histories"][name][day] - value) > good["past_change"][name]))
     normal = {True: "is still wrong", False: "is normal again", None: "cannot be judged, because it is missing or another number is wrong"}
     contained = f"{len(harmed)} other {words['records']} changed" + (f", and the number of {len(set(past))} past days" if past else "")
     return {
@@ -329,7 +331,7 @@ def propose(connector, report: Investigation, sandbox_url: str = SANDBOX_URL, ow
         if bench.good["is_bad"] is not False:
             raise CannotFix("The number is not normal any more with the causes undone, so there is nothing to compare a fix with")
         before = bench.run("As it is now, without a fix")
-        if before["is_bad"] is not True or abs(before["value"] - bench.live.actual) > MAX_GAP:
+        if before["is_bad"] is not True or abs(before["value"] - bench.live.actual) > bench.live.measure.gap:
             raise CannotFix(f"The problem is not there any more: the platform shows {bench.live.actual}")
         drafts, none = draft(bench, report)
         for step, sql in own:
@@ -458,8 +460,10 @@ def check_recovery(connector, report: Investigation, package: Package, sandbox_u
         checks = compare(run, bench.good, connector.record_words)
         live, wrong = bench.live.actual, [n.metric for n in bench.numbers if n.status != DetectionStatus.NORMAL]
         checks["recovered"] = Test(passed=not wrong, text=f"The platform shows {live}" + (f". Not normal: {', '.join(wrong)}" if wrong else ", which is normal"))
-        gap = None if live is None or run["value"] is None else round(abs(live - run["value"]), 2)
-        checks["matches_sandbox"] = Test(passed=gap is not None and gap <= MAX_GAP, text=f"The platform and the sandbox differ by {gap} points")
+        measure = bench.live.measure
+        unit = "points" if measure.kind == "percent" else measure.unit or ""
+        gap = None if live is None or run["value"] is None else round(abs(live - run["value"]), bench.live.measure.digits)
+        checks["matches_sandbox"] = Test(passed=gap is not None and gap <= bench.live.measure.gap, text=f"The platform and the sandbox differ by {gap} {unit}".rstrip())
         good = all(check.passed for check in checks.values())
         return Recovery(at=datetime.now(timezone.utc), result="resolved" if good else "not_recovered", checks=checks, evidence=bench.new_evidence(),
                         text="The number and the records are right again" if good else "Take the patch back and investigate again")

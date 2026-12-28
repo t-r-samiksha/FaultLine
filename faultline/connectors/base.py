@@ -37,6 +37,14 @@ class LastRun:
 
 
 @dataclass
+class Number:
+    """What kind of number a metric is. A connector that says nothing about a metric has a percentage from 0 to 100."""
+    kind: str = "percent"           # percent, rate (from 0 to 1), count, amount or duration
+    unit: str | None = None         # such as EUR or minutes. It is shown behind the number
+    bad_when: str | None = None     # "lower" or "higher": in which direction the number gets worse
+
+
+@dataclass
 class Check:
     """One number per day. The engine compares the newest day with the earlier ones."""
     name: str
@@ -88,7 +96,7 @@ class DomainCheck:
 
 
 # What a connector may leave out. An engine that does not find one says that the check was not possible, or leaves the part out.
-OPTIONAL = {"history_tables", "published_history", "kept_versions", "notes", "release", "setting_now", "not_read", "other_changes", "code_behind",
+OPTIONAL = {"numbers", "history_tables", "published_history", "kept_versions", "notes", "release", "setting_now", "not_read", "other_changes", "code_behind",
             "open_sandbox", "why_no_replay", "not_given"}
 
 
@@ -102,6 +110,8 @@ class Connector(Protocol):
 
     main_metric: str                # the one to check when a pipeline run ends
     metrics: list[str]              # every metric that can be investigated
+
+    numbers: dict[str, Number]      # what kind of number each metric is. Without it, every metric is a percentage
 
     default_url: str                # where the platform is, with a read-only login. From the environment, never written in the file
 
@@ -205,7 +215,9 @@ class Connector(Protocol):
 
     def record_results_sql(self) -> str:
         """A query, with the day as its parameter, for {record, priority, result} of every record due that day.
-        result is good, bad or missing. It runs in the sandbox."""
+        result is good, bad or missing. It runs in the sandbox.
+        A fourth column `value` is optional: what the record adds to the number, such as its price or its minutes. Then a
+        record with a wrong value is found too, and the report shows the total difference in the unit of the number."""
 
     def records_due(self, day: date) -> Fact:
         """Rows of {priority, records}: how many records the metric should cover that day."""

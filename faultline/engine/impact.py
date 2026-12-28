@@ -1,11 +1,12 @@
 """Count what the incident did to each record, by comparing two sandbox runs. Nothing is estimated."""
 from collections import Counter
+from math import isclose
 
 from faultline.connectors.base import Fact
 from faultline.engine.chains import with_later
-from faultline.engine.detect import PAST_CHANGE
+from faultline.engine.measure import plain
 from faultline.engine.verdict import how_far
-from faultline.formats import Alone, CauseImpact, Impact, ImpactGroup, ImpactResult
+from faultline.formats import Alone, CauseImpact, Impact, ImpactGroup, ImpactResult, Measure
 
 # (result in the bad run, result with the causes undone) -> group. The connector supplies the words.
 GROUPS = {
@@ -19,7 +20,7 @@ GROUPS = {
     ("good", "missing"): "only_in_bad_run",
     ("bad", "missing"): "only_in_bad_run",
 }
-WRONG = {"wrongly_bad", "wrongly_good", "missing", "only_in_bad_run"}       # groups whose records have a wrong result
+WRONG = {"wrong_value", "wrongly_bad", "wrongly_good", "missing", "only_in_bad_run"}       # groups whose records have a wrong result
 
 
 class CannotCompare(ValueError):
@@ -43,7 +44,7 @@ def add_past_days(log, impact: Impact, histories: dict[frozenset, dict]) -> None
     if not found.changed_days:
         return
     impact.past_days = [day.model_copy() for day in found.changed_days]
-    impact.past_summary = f"{found.metric}: {found.past_check}. {how_far(found.changed_days)}"
+    impact.past_summary = f"{found.metric}: {found.past_check}. {how_far(found.changed_days, found.measure)}"
     impact.evidence_ids = list(dict.fromkeys(impact.evidence_ids + found.evidence_ids[1:2]))
     if not (run.replay and run.replay.proven):
         return
@@ -51,9 +52,9 @@ def add_past_days(log, impact: Impact, histories: dict[frozenset, dict]) -> None
     history = histories.get(fixed, {}).get(found.metric, {})
     again = [day for day in impact.past_days if day.day in history]
     for day in again:
-        day.undone = round(history[day.day], 2)
+        day.undone = round(history[day.day], found.measure.digits)
     if again:
-        back = sum(abs(day.undone - day.first) < PAST_CHANGE for day in again)
+        back = sum(abs(day.undone - day.first) < found.measure.past_change for day in again)
         impact.past_summary += (f". The sandbox re-ran {len(again)} of them with every cause undone, and {back} show the "
                                 "first published number again")
         impact.evidence_ids.append(log.record(Fact(
@@ -109,6 +110,12 @@ def count_records(connector, log, results: dict[frozenset, list[tuple] | None], 
         "sandbox", f"Compare every record of {day} in {bad_run.run_id} with {', '.join(impact.compared_runs[1:])}",
         [r.model_dump() for r in impact.results] + [c.model_dump() for c in impact.causes])))
     summarise(impact, words)
+    totals = {total_difference(groups) for groups in ([impact.groups] if impact.groups else [r.groups for r in impact.results])} - {None}
+    if len(totals) == 1:
+        impact.difference = totals.pop()
+        impact.difference_text = difference_text(impact.difference, run.detection.measure)
+    elif totals:
+        impact.difference_text = " Or: ".join(difference_text(total, run.detection.measure) + "." for total in sorted(totals)).rstrip(".")
     return impact
 
 
@@ -118,22 +125,24 @@ def each_cause(run, results: dict, runs: dict, everything: list[str], words: dic
     without = lambda ids: frozenset(everything) - set(with_later(run.suspects, ids))       # noqa: E731
     healed = without([i for cause in causes for i in cause])
 
-    def wrong(on: frozenset) -> int | None:
+    def wrong(on: frozenset) -> tuple[int | None, float | None]:
         if on not in runs or healed not in runs:
-            return None
+            return None, None
         try:
-            return sum(g.records for g in compare_records(results.get(on), results.get(healed), words) if g.name in WRONG)
+            groups = compare_records(results.get(on), results.get(healed), words)
         except CannotCompare:
-            return None
+            return None, None
+        return sum(g.records for g in groups if g.name in WRONG), total_difference(groups)
 
     found = []
     for cause in causes:
         others = [i for other in causes if other is not cause for i in other]
         on = without(others)
-        if (records := wrong(on)) is None:
+        records, difference = wrong(on)
+        if records is None:
             continue
-        alone = [Alone(suspect_id=i, records=wrong(without(others + [j for j in cause if j != i]))) for i in cause] if len(cause) > 1 else []
-        found.append(CauseImpact(cause_ids=cause, records=records, run_id=runs[on].run_id, alone=alone))
+        alone = [Alone(suspect_id=i, records=wrong(without(others + [j for j in cause if j != i]))[0]) for i in cause] if len(cause) > 1 else []
+        found.append(CauseImpact(cause_ids=cause, records=records, run_id=runs[on].run_id, difference=difference, alone=alone))
     return found
 
 
@@ -177,29 +186,57 @@ def summarise(impact: Impact, words: dict[str, str]) -> None:
 
 def group_labels(words: dict[str, str]) -> dict[str, str]:
     return {"wrongly_bad": f"wrongly marked {words['bad']}", "wrongly_good": f"wrongly marked {words['good']}",
-            "missing": "missing from the count", "truly_bad": f"genuinely {words['bad']} in both runs",
+            "wrong_value": "counted with a wrong value", "missing": "missing from the count", "truly_bad": f"genuinely {words['bad']} in both runs",
             "correct": f"{words['good']} in both runs", "missing_in_both": "missing in both runs",
             "only_in_bad_run": "counted only in the bad run"}
+
+
+def values_of(rows: list[tuple]) -> dict[str, float]:
+    """The value of each record, if the connector gives one as the fourth column."""
+    return {row[0]: float(row[3]) for row in rows if len(row) > 3 and row[3] is not None}
+
+
+def same_number(one: float | None, other: float | None) -> bool:
+    return one == other or None not in (one, other) and isclose(one, other, rel_tol=1e-6, abs_tol=1e-6)
+
+
+def total_difference(groups: list[ImpactGroup]) -> float | None:
+    found = [g.difference for g in groups if g.difference is not None]
+    return round(sum(found), 4) if found else None
+
+
+def difference_text(difference: float, measure: Measure) -> str:
+    if same_number(difference, 0.0):
+        return "The total is right, although single records are not"
+    amount = plain(abs(difference), measure.digits) + (f" {measure.unit}" if measure.unit else "")
+    return f"The total is {amount} {'lower' if difference < 0 else 'higher'} than it should be"
 
 
 def compare_records(broken: list[tuple] | None, fixed: list[tuple] | None, words: dict[str, str]) -> list[ImpactGroup]:
     """Put every record in exactly one group."""
     if broken is None or fixed is None:
         raise CannotCompare("a run did not give a result for each record")
-    before, after = ({record: (priority, result) for record, priority, result in rows} for rows in (broken, fixed))
+    before, after = ({row[0]: (row[1], row[2]) for row in rows} for rows in (broken, fixed))
+    old, right = values_of(broken), values_of(fixed)
+    valued = bool(old or right)
     if len(before) != len(broken) or len(after) != len(fixed):
         raise CannotCompare("a record was counted twice")
     if {r: p for r, (p, _) in before.items()} != {r: p for r, (p, _) in after.items()}:
         raise CannotCompare("the two runs do not hold the same records")
-    counts, missing_bad = {name: Counter() for name in GROUPS.values()}, 0
+    counts, missing_bad = {name: Counter() for name in [*GROUPS.values()] + ["wrong_value"] * valued}, 0
+    moved = dict.fromkeys(counts, 0.0)
     for record, (priority, result) in before.items():
         pair = (result, after[record][1])
         if pair not in GROUPS:
             raise CannotCompare("a record has no clear result")
-        counts[GROUPS[pair]][priority] += 1
+        difference = old.get(record, 0.0) - right.get(record, 0.0)
+        # The same word for the result, but another value
+        name = "wrong_value" if pair[0] == pair[1] != "missing" and not same_number(old.get(record), right.get(record)) else GROUPS[pair]
+        counts[name][priority] += 1
+        moved[name] += difference
         missing_bad += pair == ("missing", "bad")
     labels = group_labels(words)
     if counts["missing"]:
         labels["missing"] += f", {missing_bad} of them really {words['bad']}"
     return [ImpactGroup(name=name, label=labels[name], records=sum(found.values()), by_priority=dict(sorted(found.items())),
-                        truly_bad=missing_bad if name == "missing" else None) for name, found in counts.items()]
+                        truly_bad=missing_bad if name == "missing" else None, difference=round(moved[name], 4) if valued else None) for name, found in counts.items()]

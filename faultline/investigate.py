@@ -11,7 +11,7 @@ from faultline.assistant import assist
 from faultline.connectors.base import Fact, NotAvailable, PlatformError
 from faultline.engine.checks import read_jobs, run_checks
 from faultline.engine.advice import next_steps
-from faultline.engine.detect import detect, same_weekdays, severity
+from faultline.engine.detect import compare_days, detect, severity, severity_share, values_needed, wrong_days_of
 from faultline.engine.domain import find_domains
 from faultline.engine.evidence import EvidenceLog, UnknownEvidence, reject_unknown_ids
 from faultline.engine.impact import measure_impact
@@ -55,7 +55,8 @@ def investigate(connector, metric: str, folder: Path = RUNS, sandbox_url: str = 
 
 def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> None:
     run, results, histories, due = log.run, {}, {}, None
-    numbers = [detect(connector, log, name) for name in connector.watched_metrics(metric)]
+    wrong = wrong_days_of(log.path.parent, connector.name)
+    numbers = [detect(connector, log, name, wrong.get(name, ())) for name in connector.watched_metrics(metric)]
     # Investigate the first number that is wrong. The others must be normal before anything counts as fixed.
     found = next((n for status in (DetectionStatus.INCIDENT, DetectionStatus.UNCERTAIN) for n in numbers
                   if n.status == status), numbers[0])
@@ -66,11 +67,12 @@ def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> 
         log.trace.state("investigating", step="jobs")
         jobs = read_jobs(connector, log, found)
         log.trace.state("investigating", step="locate")
-        run.location = locate(connector, log, metric, found.day, past_changed=bool(found.changed_days))
+        run.location = locate(connector, log, metric, found.day, past_changed=bool(found.changed_days),
+                              past=compare_days(found), needed=values_needed(found))
         if found.status == DetectionStatus.INCIDENT:
             count_priority(connector, log, [found.metric] + [n.metric for n in run.watched if n.status == DetectionStatus.INCIDENT])
             affected = 100 if found.actual is None else max(
-                abs(n.change) for n in numbers if n.status == DetectionStatus.INCIDENT and n.change is not None)
+                severity_share(n.change, n.expected, n.measure) for n in numbers if n.status == DetectionStatus.INCIDENT and n.change is not None)
             found.severity = severity(affected, run.location.priority_bad, connector.priority_limit)
             log.trace.rule("severity", affected_pct=affected, priority_bad=run.location.priority_bad,
                            priority_limit=connector.priority_limit, result=found.severity)
@@ -139,7 +141,7 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
     order = steps_in_order(lineage.result, connector.metric_step(metric))
     inputs = {source for source, step in lineage.result if step in order}
     noted = tuple(change.change_ref for change in run.sent_back.points_to) if run.sent_back else ()
-    run.suspects, undos = list_suspects(connector, log, metric, day, run.location, lineage.result, order, noted)
+    run.suspects, undos = list_suspects(connector, log, metric, day, run.location, lineage.result, order, noted, run.detection)
     code, metric_sql = connector.code_that_ran(), {
         d.metric: connector.metric_sql(d.metric) for d in [run.detection] + others}
 
@@ -158,7 +160,7 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
     try:
         with open_sandbox(connector, sandbox_url) as sandbox:
             began = time.monotonic()
-            copied = sandbox.load(connector, sorted(inputs - set(order)), same_weekdays(day) + [day])
+            copied = sandbox.load(connector, sorted(inputs - set(order)), compare_days(run.detection) + [day])
             copied_id = log.record(copied)
             log.trace.add("tool_call", "sandbox_load", {"tables": copied.result}, began).saved_as.append(copied_id)
             more_ids = [log.record(fact) for fact in sandbox.load_needed(undos.values())]

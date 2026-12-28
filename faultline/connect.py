@@ -17,7 +17,7 @@ from faultline.connectors.base import Fact, NotAvailable, PlatformError
 from faultline.connectors.storage import Storage
 from faultline.engine.detect import MIN_PAST_VALUES, same_weekdays
 from faultline.engine.locate import steps_in_order
-from faultline.engine.replay import MAX_GAP
+from faultline.engine.measure import measure_of
 from faultline.env import load_env
 from faultline.load import ConnectorProblem, load_connector
 from faultline.sandbox import SANDBOX_URL, Sandbox, SandboxError, open_sandbox
@@ -256,7 +256,7 @@ def test_run(platform, facts: dict, sandbox_url: str) -> str:
     for name in metrics:
         shown = {row["day"]: row["value"] for row in platform.metric_history(name, DAYS).result}.get(day.isoformat())
         here = histories[name].get(day)
-        if shown is not None and (here is None or abs(here - shown) > MAX_GAP):
+        if shown is not None and (here is None or abs(here - shown) > measure_of(platform, name, shown).gap):
             raise Missing(f"The sandbox gives {'no value' if here is None else round(here, 2)} for {name} on {day}, but the platform shows {shown}, so a replay could not be trusted")
     if not records:
         raise Missing("The numbers are the same, but record_results_sql could not be read in the sandbox, so no fix could be tested")

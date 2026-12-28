@@ -11,14 +11,14 @@ MIN_EXPLAINED = 0.8     # a shared value must explain most of the extra bad reco
 MIN_LIFT = 1.5          # and hold more of them than its size alone would give
 
 
-def locate(connector, log, metric: str, day: date, past_changed: bool = False) -> Location:
+def locate(connector, log, metric: str, day: date, past_changed: bool = False, past: list[date] | None = None, needed: int = MIN_PAST_VALUES) -> Location:
     """past_changed: past days no longer show what was first published, so rebuilt tables are a poor comparison."""
-    past = same_weekdays(day)
+    past = past or same_weekdays(day)
     fact = connector.lineage()
     location = Location(evidence_ids=[log.record(fact)])
 
     for name in steps_in_order(fact.result, connector.metric_step(metric)):
-        step = check_step(connector, log, name, day, past)
+        step = check_step(connector, log, name, day, past, needed)
         location.steps.append(step)
         location.evidence_ids += step.evidence_ids
         log.trace.rule("check_step", step=name, ok=step.ok, finding=step.finding)
@@ -33,7 +33,7 @@ def locate(connector, log, metric: str, day: date, past_changed: bool = False) -
     fact = connector.affected_groups(metric, past + [day])
     groups_id = log.record(fact)
     location.evidence_ids.append(groups_id)
-    location.shared_by_affected, location.priority_bad = find_shared(fact.result, day)
+    location.shared_by_affected, location.priority_bad = find_shared(fact.result, day, needed)
     for item in location.shared_by_affected:
         item.evidence_ids = [groups_id]
     log.trace.rule("find_shared_value", result=[f"{s.field} = {s.value}" for s in location.shared_by_affected])
@@ -60,7 +60,7 @@ def steps_in_order(pairs: list, last_step: str) -> list[str]:
     return [name for name in order.static_order() if name in inputs or name == last_step]
 
 
-def check_step(connector, log, name: str, day: date, past: list[date]) -> StepResult:
+def check_step(connector, log, name: str, day: date, past: list[date], needed: int = MIN_PAST_VALUES) -> StepResult:
     findings, notes, evidence_ids = [], [], []
     unknown, tested = False, False
     asked = connector.step_checks(name, past + [day])
@@ -72,7 +72,7 @@ def check_step(connector, log, name: str, day: date, past: list[date]) -> StepRe
                 unknown = True
                 continue
             today = check.values[day]
-            result = compare(today, earlier, check.min_change, check.floor)
+            result = compare(today, earlier, check.min_change, check.floor, needed)
             if result.abnormal is None:
                 unknown = True
                 continue
@@ -95,7 +95,7 @@ def all_priority_bad(rows: list[dict], day: date) -> int | None:
     return sum(row["priority_bad"] for row in today if row["field"] == today[0]["field"]) if today else None
 
 
-def find_shared(rows: list[dict], day: date) -> tuple[list[SharedValue], int | None]:
+def find_shared(rows: list[dict], day: date, needed: int = MIN_PAST_VALUES) -> tuple[list[SharedValue], int | None]:
     """Find values that explain the extra bad records. Smallest group first."""
     groups = defaultdict(dict)          # (field, value) -> day -> row
     totals = defaultdict(dict)          # field -> day -> [records, bad]
@@ -109,19 +109,19 @@ def find_shared(rows: list[dict], day: date) -> tuple[list[SharedValue], int | N
     shared = []
     for (field, value), by_day in groups.items():
         total, group = totals[field], by_day.get(day)
-        past_days = [d for d in total if d != day]
-        if group is None or len(past_days) < MIN_PAST_VALUES:
+        past_days = [d for d in total if d != day and total[d][0]]
+        if group is None or len(past_days) < needed or not total[day][0]:
             continue
         records, bad = total[day]
         usual_rate = median(total[d][1] / total[d][0] for d in past_days)
         extra = bad - records * usual_rate
         # On a normal day the extra is only chance, and any group could seem to explain it.
         past_rates = [100 * total[d][1] / total[d][0] for d in past_days]
-        if not compare(100 * bad / records, past_rates).abnormal:
+        if not compare(100 * bad / records, past_rates, needed=needed).abnormal:
             continue
         # A brand-new value has no history of its own, so use the overall rate.
-        own = [r["bad"] / r["records"] for d, r in by_day.items() if d != day]
-        own_rate = median(own) if len(own) >= MIN_PAST_VALUES else usual_rate
+        own = [r["bad"] / r["records"] for d, r in by_day.items() if d != day and r["records"]]
+        own_rate = median(own) if len(own) >= needed else usual_rate
         own_extra = group["bad"] - group["records"] * own_rate
         rest = records - group["records"]
         if extra <= 0 or rest == 0:
@@ -134,7 +134,7 @@ def find_shared(rows: list[dict], day: date) -> tuple[list[SharedValue], int | N
             gone = by_day.get(d, {"records": 0, "bad": 0})
             if total[d][0] > gone["records"]:
                 rest_past.append(100 * (total[d][1] - gone["bad"]) / (total[d][0] - gone["records"]))
-        if compare(100 * (bad - group["bad"]) / rest, rest_past).abnormal is not False:
+        if compare(100 * (bad - group["bad"]) / rest, rest_past, needed=needed).abnormal is not False:
             continue
         shared.append((SharedValue(field=field, value=str(value), records=group["records"],
                                    bad=group["bad"], explains_pct=min(100.0, round(100 * explained, 1))),

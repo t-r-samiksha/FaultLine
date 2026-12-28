@@ -3,7 +3,7 @@ import re
 from collections import defaultdict
 from datetime import datetime, time, timedelta, timezone
 
-from faultline.engine.detect import same_weekdays
+from faultline.engine.detect import compare_days
 from faultline.engine.suspects import CLOCK_MARGIN, DATA_LAYERS, named_tables
 from faultline.formats import CheckOutcome, CheckResult, Detection, JobError, Layer, Suspect, SuspectStatus
 
@@ -63,7 +63,7 @@ def run_checks(connector, log, metric: str, jobs: dict[str, dict]) -> list[Check
 
     if run.detection.actual is not None:        # without a number there are no bad records to ask about
         group = run.location.shared_by_affected[0] if run.location.shared_by_affected else None
-        fact, checks = connector.domain_checks(metric, same_weekdays(run.detection.day) + [run.detection.day],
+        fact, checks = connector.domain_checks(metric, compare_days(run.detection) + [run.detection.day],
                                                group and group.field, group and group.value)
         fact_id = log.record(fact) if fact else None
         if fact and not checks:

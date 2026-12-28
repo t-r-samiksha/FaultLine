@@ -6,7 +6,7 @@ from typing import Callable
 
 from faultline.connectors.base import Fact
 from faultline.engine.chains import chains, with_earlier, with_later
-from faultline.engine.detect import compare, same_weekdays
+from faultline.engine.detect import compare_with
 from faultline.formats import (Detection, DetectionStatus, Layer, Moved, ReplayOutcome, ReplayRun, Suspect,
                                SuspectStatus)
 from faultline.sandbox import SandboxError
@@ -14,7 +14,6 @@ from faultline.security.masking import mask
 
 MAX_RUNS = 60
 MAX_SECONDS = 600
-MAX_GAP = 0.5       # the sandbox must match the live number this closely, in percentage points
 # Changes of these kinds can be undone, as long as the old version is still known.
 CAN_BE_UNDONE = {Layer.CODE, Layer.CONFIG, Layer.SCHEMA, Layer.SOURCE, Layer.NETWORK}
 
@@ -87,8 +86,7 @@ class Runner:
             history, day = histories[live.metric], self.detection.day
             if day not in history:
                 return None
-            past = live.past or history
-            result = compare(history[day], [past[d] for d in same_weekdays(day) if d in past])
+            result = compare_with(live, history[day], live.past or history)
             if result.abnormal is None:
                 return None
             if result.abnormal and live.status == DetectionStatus.INCIDENT and live.change is not None \
@@ -109,10 +107,10 @@ class Runner:
             same = run.is_bad is True
         else:
             shown = self.values(run)
-            same = all(shown[d.metric] is not None and abs(shown[d.metric] - d.actual) <= MAX_GAP
+            same = all(shown[d.metric] is not None and abs(shown[d.metric] - d.actual) <= d.measure.gap
                        for d in [self.detection] + self.others if d.actual is not None)
         self.log.trace.rule("sandbox_matches_live", run_id=run.run_id, sandbox=run.metric_value,
-                            live=self.detection.actual, max_gap=MAX_GAP, result=same)
+                            live=self.detection.actual, max_gap=self.detection.measure.gap, result=same)
         return same
 
     def is_bad(self, on: list[str], purpose: str = "Search for a smaller set") -> bool:
@@ -285,8 +283,9 @@ def moves(undone: list[str], before: ReplayRun, after: ReplayRun, runner: Runner
     if after.is_bad is None:
         return []
     then, now = runner.values(before), runner.values(after)
+    gap = {d.metric: d.measure.gap for d in [runner.detection] + runner.others}
     return [Moved(suspect_ids=undone, metric=metric, before=then[metric], after=value, evidence_ids=[before.evidence_id, after.evidence_id])
-            for metric, value in now.items() if then[metric] is not None and value is not None and abs(value - then[metric]) > MAX_GAP]
+            for metric, value in now.items() if then[metric] is not None and value is not None and abs(value - then[metric]) > gap[metric]]
 
 
 def hidden_changes(suspects: list[Suspect]) -> list[Suspect]:

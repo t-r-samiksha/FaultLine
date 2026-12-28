@@ -128,6 +128,18 @@ class DetectionStatus(StrEnum):
     UNCERTAIN = "uncertain"     # too little history to tell
 
 
+class Measure(BaseModel):
+    """What kind of number it is, and from which difference on it counts. Set once, and then used by every part of FAULTLINE."""
+    kind: Literal["percent", "rate", "count", "amount", "duration"] = "percent"
+    unit: str | None = None                             # such as EUR or minutes, in the company's words
+    bad_when: Literal["lower", "higher"] | None = None  # None when the connector does not say it
+    min_change: float = 2.0     # a smaller change is never an incident
+    min_spread: float = 0.5     # the smallest normal variation from day to day
+    past_change: float = 0.1    # a past day that moved less than this only differs by rounding
+    gap: float = 0.5            # the sandbox must match the live number this closely
+    digits: int = 2
+
+
 class ChangedDay(BaseModel):
     """A past day that no longer shows the number it was first published with."""
     day: date
@@ -155,6 +167,13 @@ class Detection(BaseModel):
     change: float | None = None
     score: float | None = None
     severity: str | None = None
+    measure: Measure = Field(default_factory=Measure)
+    looks_better: bool | None = None    # it moved in the good direction, and can still be wrong. None when we do not know the direction
+    why: str | None = None              # why we cannot judge it
+    warning: str | None = None          # a slow change, or a level that has lasted for weeks. Never a proof
+    since: date | None = None           # the first day of a problem that has lasted for weeks
+    compare_days: list[date] = []       # the days that count as normal, if they are not simply the past eight weeks
+    wrong_days: list[date] = []         # past days with an incident of their own, so they are not normal
     jobs: str | None = None     # how the pipeline's last run went
     failed_step: str | None = None      # set when the number is missing and the sandbox could repeat the failure
     failed_error: str | None = None
@@ -254,6 +273,7 @@ class ImpactGroup(BaseModel):
     records: int
     by_priority: dict[str, int]
     truly_bad: int | None = None    # only for missing records: how many are bad once they are counted
+    difference: float | None = None     # the values of these records in the bad run, less their right values. None when records have no value
 
 
 class ImpactResult(BaseModel):
@@ -275,6 +295,7 @@ class CauseImpact(BaseModel):
     cause_ids: list[str]
     records: int                # with a wrong result because of it
     run_id: str
+    difference: float | None = None     # in the unit of the number, when records have a value
     alone: list[Alone] = []     # only when the cause needs several changes
 
 
@@ -287,6 +308,8 @@ class Impact(BaseModel):
     summary: str | None = None          # only when there is more than one cause
     groups: list[ImpactGroup] = []      # empty when the results differ, because we do not know which is right
     results: list[ImpactResult] = []    # one for each run it was compared with, when there is more than one
+    difference: float | None = None     # the total of every record in the bad run, less the right total
+    difference_text: str | None = None
     causes: list[CauseImpact] = []      # one for each separate cause, when the runs show it
     not_compared: list[str] = []        # comparisons that were not possible, and why
     compared_runs: list[str] = []       # the bad run, then the runs it was compared with
