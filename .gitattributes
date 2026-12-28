@@ -1,0 +1,4 @@
+# The built page is the same on every computer
+faultline/page/**/*.html text eol=lf
+faultline/page/**/*.js text eol=lf
+faultline/page/**/*.css text eol=lf
