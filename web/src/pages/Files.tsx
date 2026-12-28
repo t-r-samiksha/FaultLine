@@ -35,7 +35,7 @@ export function Files({ examples, opened, problem, busy, name, setName, open, st
     ...opened, plan: { ...opened.plan, files: opened.plan.files.map((f) => (f.file === file ? { ...f, ...to } : f)) } });
   return (
     <main>
-      <header>
+      <header className="page-head">
         <h1>Open incident files</h1>
         <p>For a system that you may not connect: give FAULTLINE a ZIP with the number, the runs, the changes, the logs and the SQL. The files are only read, and they are not saved.</p>
       </header>

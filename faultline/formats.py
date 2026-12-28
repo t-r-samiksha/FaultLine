@@ -100,6 +100,7 @@ class CheckResult(BaseModel):
     text: str
     finding: str | None = None      # what it means if it holds, in the connector's words
     domain: str | None = None       # the failure domain that this finding belongs to, if the connector says so
+    real: bool | None = None        # True: the records really are bad. False: the source data is wrong. None: the connector does not say
     evidence_ids: list[str] = Field(min_length=1)
 
 
@@ -171,12 +172,15 @@ class Detection(BaseModel):
     looks_better: bool | None = None    # it moved in the good direction, and can still be wrong. None when we do not know the direction
     why: str | None = None              # why we cannot judge it
     warning: str | None = None          # a slow change, or a level that has lasted for weeks. Never a proof
+    shown: float | None = None          # with actual None: the number that the platform still shows, from before the run that failed
+    may_miss: date | None = None        # a later day that perhaps should have a number already
     since: date | None = None           # the first day of a problem that has lasted for weeks
     compare_days: list[date] = []       # the days that count as normal, if they are not simply the past eight weeks
     wrong_days: list[date] = []         # past days with an incident of their own, so they are not normal
     jobs: str | None = None     # how the pipeline's last run went
     failed_step: str | None = None      # set when the number is missing and the sandbox could repeat the failure
     failed_error: str | None = None
+    stopped_step: str | None = None     # the first job that failed, when the number is missing
     job_error: JobError | None = None   # the first job that stopped, whatever the reason
     past: dict[date, float] = {}        # past values as first published. Empty when the platform keeps no record
     seen: dict[date, float] = {}        # then these: the past values that today was compared with, as the platform shows them now
@@ -302,6 +306,14 @@ class CauseImpact(BaseModel):
     alone: list[Alone] = []     # only when the cause needs several changes
 
 
+class Overlap(BaseModel):
+    """How the records of separate causes fit together. A record can be wrong because of one cause, of several, or only of all at once."""
+    total: int                  # with a wrong result, each counted once
+    several: int                # wrong because of more than one cause, so each of these causes counts it
+    only_together: int          # wrong only while the causes act together, so no cause alone counts it
+    only_alone: int             # wrong with one cause alone, but right with all of them
+
+
 class Impact(BaseModel):
     """What the incident did to the records of its own day. Counted, never estimated."""
     day: date
@@ -320,6 +332,7 @@ class Impact(BaseModel):
     reasons: list[str] = []             # why there are no groups
     past_days: list[ChangedDay] = []    # past days whose number changed, whatever the verdict is
     past_summary: str | None = None
+    overlap: Overlap | None = None      # with several causes: why their counts do not simply add up
     evidence_ids: list[str] = Field(min_length=1)
 
 
@@ -456,9 +469,19 @@ class Event(BaseModel):
     evidence_ids: list[str] = []
 
 
+class Names(BaseModel):
+    """The connector's own words, so that the page can speak them. Without them it shows the technical names in a readable form."""
+    records: str = "records"
+    good: str = "good"
+    bad: str = "bad"
+    titles: dict[str, str] = {}     # of steps, metrics and columns
+
+
 class Story(BaseModel):
     """The result in plain sentences, from fixed templates."""
+    headline: str | None = None     # what happened, in one sentence
     causes: str | None = None       # whether the causes work together or each alone
+    counts: str | None = None       # how the counts of separate causes add up
 
 
 class Investigation(BaseModel):
@@ -468,6 +491,7 @@ class Investigation(BaseModel):
     platform_title: str | None = None   # the company's name, as people see it
     complete: bool = False
     run_key: str | None = None          # the pipeline run it is about
+    run_at: datetime | None = None      # when that run started, if it did not fail. It shows how long after its day a number comes
     earlier: list[EarlierResult] = []   # oldest first, when a person sent the incident back
     sent_back: SentBack | None = None   # the newest note
     next_steps: list[str] = []          # for a job that stopped outside the sandbox's reach. Each says that it was not tested
@@ -480,9 +504,11 @@ class Investigation(BaseModel):
     rounds: list[Round] = []            # further checks for an open case, before the verdict
     rounds_stopped: str | None = None   # why they ended early
     verdict: Verdict | None = None      # None when nothing is wrong
+    not_looked_at: list[str] = []       # what no check covered, such as changes from long ago
     impact: Impact | None = None        # None when nothing is wrong
     domains: list[FailureDomain] = []   # which part of the platform failed
     timeline: list[Event] = []
+    names: Names | None = None
     story: Story | None = None
     report: WrittenReport | None = None         # None when nothing is wrong
     assistant: Assistant | None = None          # None when nothing is wrong

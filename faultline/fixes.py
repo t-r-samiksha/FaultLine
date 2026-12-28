@@ -22,11 +22,13 @@ from pydantic import BaseModel
 
 from faultline.connectors.base import Fact, PlatformError, SettingFix
 from faultline.engine.chains import with_later
-from faultline.engine.detect import compare_days, detect
+from faultline.engine.detect import compare_days, detect, rounded
 from faultline.engine.impact import same_number, values_of
 from faultline.engine.evidence import FILE_LOCK, EvidenceLog
+from faultline.engine.measure import day_text, show
 from faultline.engine.locate import steps_in_order
 from faultline.engine.replay import Runner
+from faultline.engine.story import title_in
 from faultline.engine.suspects import list_suspects
 from faultline.env import load_env
 from faultline.formats import DetectionStatus, Evidence, Investigation, ReplayOutcome, Suspect
@@ -167,7 +169,7 @@ class Bench:
         self.numbers = [detect(connector, self.log, name, report.detection.wrong_days) for name in connector.watched_metrics(self.metric)]
         self.live = next(n for n in self.numbers if n.metric == self.metric)
         if self.live.day != self.day:
-            raise CannotFix(f"The platform's newest day is now {self.live.day}, and this incident is about {self.day}")
+            raise CannotFix(f"The platform's newest day is now {day_text(self.live.day)}, and this incident is about {day_text(self.day)}")
         lineage = connector.lineage(all_versions=True)
         self.log.record(lineage)
         self.lineage = lineage.result
@@ -218,12 +220,15 @@ class Bench:
             histories, records = self.sandbox.run(steps, repairs, {n.metric: self.connector.metric_sql(n.metric) for n in self.numbers},
                                                   ask or self.connector.record_results_sql(), self.day)
         except SandboxError as problem:
-            return {"value": None, "is_bad": None, "error": mask(problem.error or str(problem)), "records": None, "histories": {},
+            return {"value": None, "shown": "missing", "is_bad": None, "error": mask(problem.error or str(problem)), "records": None, "histories": {},
                     "evidence_id": self.save(purpose, {"error": problem.error or str(problem)})}
         same_rule = Runner(None, [], self.live, self.log, ReplayOutcome(), self.others)
         values = {name: history.get(self.day) for name, history in histories.items()}
-        return {"value": values[self.metric], "is_bad": same_rule.judge(histories), "error": None, "records": records,
+        return {"value": values[self.metric], "shown": self.write(values[self.metric]), "is_bad": same_rule.judge(histories), "error": None, "records": records,
                 "histories": histories, "past_change": {n.metric: n.measure.past_change for n in self.numbers}, "evidence_id": self.save(purpose, {"values": values})}
+
+    def write(self, value: float | None) -> str:
+        return show(rounded(value, self.live.measure), self.live.measure)
 
     def save(self, purpose: str, result: dict) -> str:
         return self.log.record(Fact("sandbox", f"Run the pipeline. {purpose}", result))
@@ -254,7 +259,7 @@ def compare(run: dict, good: dict, words: dict, before: dict | None = None) -> d
     normal = {True: "is still wrong", False: "is normal again", None: "cannot be judged, because it is missing or another number is wrong"}
     contained = f"{len(harmed)} other {words['records']} changed" + (f", and the number of {len(set(past))} past days" if past else "")
     return {
-        "recovered": Test(passed=run["is_bad"] is False, text=f"The number is {run['value']} and {normal[run['is_bad']]}"),
+        "recovered": Test(passed=run["is_bad"] is False, text=f"The number is {run.get('shown', run['value'])} and {normal[run['is_bad']]}"),
         "repaired": Test(passed=not wrong, records=len(wrong), text=f"{len(wrong)} {words['records']} still have a wrong result"),
         "honest": Test(passed=not hidden, records=len(hidden), text=f"{len(hidden)} {words['records']} that really were {words['bad']} are hidden"),
         "contained": Test(passed=not harmed and not past, records=len(harmed), text=contained),
@@ -376,7 +381,7 @@ def propose(connector, report: Investigation, sandbox_url: str = SANDBOX_URL, ow
         return Package(
             incident_id=report.incident_id, platform=connector.name, version=earlier.version + 1 if earlier else 1,
             created_at=datetime.now(timezone.utc), status="awaiting_approval" if good else "no_fix", causes=names,
-            summary=f"{report.detection.metric} shows {bench.live.actual} for {bench.day}. Without the causes it is {round(bench.good['value'], 2)}",
+            summary=f"{title_in(connector, bench.metric)} shows {bench.write(bench.live.actual)} for {day_text(bench.day)}. Without the causes it is {bench.good['shown']}",
             root_cause=report.story and report.story.causes, confidence=report.verdict.confidence, impact=impact_lines(report, words),
             how_validated=how_validated(good, words) if good else [], validate_after=validate_after(good, bench, words) if good else [],
             causal_chain=[claim.model_dump() for claim in report.verdict.causal_chain], fixes=fixes,
@@ -405,7 +410,7 @@ def how_validated(fix: Fix, words: dict) -> list[str]:
 
 
 def validate_after(fix: Fix, bench: Bench, words: dict) -> list[str]:
-    return [f"Run the pipeline. {bench.metric} for {bench.day} should then be {round(fix.value, 2)}",
+    return [f"Run the pipeline. {title_in(bench.connector, bench.metric)} for {day_text(bench.day)} should then be {bench.write(fix.value)}",
             f"FAULTLINE sees the new run by itself, compares the {words['records']} again and shows Recovered or Not recovered",
             "If it says Not recovered, take the fix back as described below"]
 
@@ -439,7 +444,7 @@ def test_fix(bench: Bench, fix: Fix, item: Draft, before: dict, words: dict) -> 
     fix.value, fix.evidence_id = run["value"], run["evidence_id"]
     fix.tests = compare(run, bench.good, words, before)
     again = bench.run(f"After {fix.fix_id} was taken back")
-    fix.tests["reversible"] = Test(passed=again["value"] == before["value"], text=f"Without it the number is {again['value']} again")
+    fix.tests["reversible"] = Test(passed=again["value"] == before["value"], text=f"Without it the number is {again['shown']} again")
     fix.result = "pass" if len(fix.tests) == 5 and all(test.passed for test in fix.tests.values()) else "reject"
     return fix
 
@@ -447,7 +452,7 @@ def test_fix(bench: Bench, fix: Fix, item: Draft, before: dict, words: dict) -> 
 def past_data(report: Investigation) -> str:
     changed = report.impact.past_days if report.impact else []
     since = min([day.day for day in changed] + [report.detection.day])
-    return f"Run the pipeline again for every day since {since}. The fix corrects only the days that are built again"
+    return f"Run the pipeline again for every day since {day_text(since)}. The fix corrects only the days that are built again"
 
 
 def check_recovery(connector, report: Investigation, package: Package, sandbox_url: str = SANDBOX_URL) -> Recovery:

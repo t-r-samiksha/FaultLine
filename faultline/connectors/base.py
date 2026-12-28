@@ -93,10 +93,11 @@ class DomainCheck:
     text: str
     finding: str                # what it means when found, such as "bad source data"
     domain: str | None = None   # the failure domain it belongs to, such as "data quality". Leave it out if you cannot tell
+    real: bool | None = None    # what a yes means. True: the records really are bad. False: the source data is wrong. Leave it out if you cannot tell
 
 
 # What a connector may leave out. An engine that does not find one says that the check was not possible, or leaves the part out.
-OPTIONAL = {"numbers", "rows_to_copy", "history_tables", "published_history", "kept_versions", "notes", "release", "setting_now", "not_read", "other_changes", "code_behind",
+OPTIONAL = {"numbers", "plain_names", "rows_to_copy", "history_tables", "published_history", "kept_versions", "notes", "release", "setting_now", "not_read", "other_changes", "code_behind",
             "open_sandbox", "why_no_replay", "not_given"}
 
 
@@ -105,6 +106,8 @@ class Connector(Protocol):
     title: str                      # the company's name, as people see it
     priority_limit: int             # this many bad priority records make an incident S1
     record_words: dict[str, str]    # what to call the records, and a good and a bad result: {records, good, bad}
+
+    plain_names: dict[str, str]     # plain words for steps, metrics and the fields that records share, for people who do not know the system: {name: words}
 
     history_tables: list[str]       # append-only records of earlier results. Writing to them changes no result
 

@@ -29,7 +29,7 @@ def test_storm_is_a_real_delay_with_reasons(seed, tmp_path):
     run = investigate_and_check(tmp_path)
     assert (run.verdict.verdict, run.verdict.finding) == ("NOT_CAUSED_BY_KNOWN_CHANGE", "real delay")
     text = text_of(run)
-    assert f"The sandbox gives {run.detection.actual} and the live number is {run.detection.actual}" in text
+    assert f"The sandbox gives {run.detection.actual}% and the live number is {run.detection.actual}%" in text
     assert "These 5 changes were not tested" in text and "The problem appears without them" in text
     assert "No untested change can alter the source data or the calculation" in text
     assert "also left their hub later than usual" in text
@@ -90,7 +90,7 @@ def test_changes_that_moved_the_number_are_named(tmp_path):
     assert [m.suspect_ids for m in run.replay.moved] == [[pair[0]], [pair[1]], pair]
     for item in run.replay.moved:
         assert item.before == run.detection.actual and item.after - item.before > 2
-        assert (f"moved on_time_pct by {item.after - item.before:+.1f} points, from {item.before} to {item.after}, "
+        assert (f"moved On-time delivery by {item.after - item.before:+.1f} points, from {item.before}% to {item.after}%, "
                 "but did not fix it") in text_of(run)
     assert "not the full cause" in text_of(run) and "also left their hub later than usual, but" in text_of(run)
     assert not any(s.status in ("cause", "cleared") for s in run.suspects)

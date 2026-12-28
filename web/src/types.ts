@@ -60,6 +60,7 @@ export interface Verdict {
 }
 
 export interface Detection {
+  job_error?: { job: string; text: string } | null; // why a job stopped, when the number is missing
   status: "incident" | "normal" | "uncertain";
   metric: string;
   day: string;
@@ -67,11 +68,14 @@ export interface Detection {
   expected: number | null;
   severity: string | null;
   evidence_ids: string[];
+  change?: number | null;
   changed_days?: ChangedDay[];
   past_check?: string | null;
   measure?: Measure;
   looks_better?: boolean | null; // it moved in the good direction, and can still be wrong
   why?: string | null; // why it cannot be judged
+  shown?: number | null; // without a new number: what the platform still shows from an earlier run
+  stopped_step?: string | null; // the first job that failed, when the number is missing
   warning?: string | null; // a slow change, or a problem that has lasted for weeks
 }
 
@@ -193,6 +197,8 @@ export interface Trace {
   totals: { tool_calls: number; replay_runs: number; llm_calls: number; tokens_in: number; tokens_out: number };
 }
 
+export interface Names { records: string; good: string; bad: string; titles: Record<string, string> }
+
 /** One row of the Incidents page. */
 export interface IncidentRow {
   incident_id: string;
@@ -204,16 +210,21 @@ export interface IncidentRow {
   actual: number | null;
   expected: number | null;
   severity: string | null;
-  also_wrong: { metric: string; measure?: Measure; actual: number | null; expected: number | null }[];
+  stopped_at?: string | null; // the step that stopped, in the company's words
+  breaks?: boolean; // a first wrong step was found
+  also_wrong: { metric: string; title?: string | null; measure?: Measure; actual: number | null; expected: number | null }[];
   verdict: VerdictType | null;
   finding: string | null;
+  headline?: string | null;
   causes: string[];
   fix?: string | null; // the state of its fix, only from the API
 }
 
 export interface Report {
   progress?: { again_problem?: string } | null; // only from the API
-  story?: { causes: string | null } | null; // plain sentences from fixed templates
+  not_looked_at?: string[]; // what no check covered, such as changes from long ago
+  names?: Names | null; // the connector's own words
+  story?: { headline?: string | null; causes: string | null; counts?: string | null } | null; // plain sentences from fixed templates
   domains?: { name: string; why: string; evidence_ids: string[] }[];
   timeline?: { at: string; kind: string; text: string; suspect_id: string | null; evidence_ids: string[] }[];
   next_steps?: string[]; // for a job that a permission, a limit or a service stopped

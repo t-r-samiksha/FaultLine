@@ -185,7 +185,8 @@ describe("the incidents page", () => {
       const tr = html.split("<tr").find((part) => part.includes(`/incidents/${id}"`))!;
       const d = sample(id).detection!;
       expect(tr).toContain(`${d.actual}%`);
-      expect(tr).toContain(d.severity ?? "None");
+      if (d.severity) expect(tr).toContain(`severity: ${d.severity}`);
+      else expect(tr).not.toContain("severity");        // a normal day has none
     }
   });
 

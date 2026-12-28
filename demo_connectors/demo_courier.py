@@ -101,6 +101,7 @@ class DemoCourierConnector(PostgresConnector):
     record_words = {"records": "parcels", "good": "delivered first time", "bad": "not delivered first time"}
     main_metric, metrics = "first_visit_pct", list(METRICS)
     numbers = {name: Number("percent", bad_when="lower") for name in METRICS}
+    plain_names = {"first_visit_pct": "Delivered at the first visit", "parcels_counted_pct": "Parcels counted", "first_visit_daily": "The daily number"}
     history_tables = ["published_results"]
 
     # Numbers

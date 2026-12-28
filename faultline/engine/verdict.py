@@ -2,13 +2,13 @@
 from collections import defaultdict
 
 from faultline.engine.chains import with_later
-from faultline.engine.measure import moved_by, plain, show
-from faultline.formats import (ChangedDay, CheckOutcome, CheckResult, Claim, DetectionStatus, Investigation, Measure, ReplayOutcome,
+from faultline.engine.checks import STOPPED_BY
+from faultline.engine.measure import day_text, moved_by, plain, show
+from faultline.engine.story import title_of
+from faultline.formats import (ChangedDay, CheckOutcome, CheckResult, Claim, DetectionStatus, Investigation, Measure, Names, ReplayOutcome,
                                Suspect, SuspectStatus, Verdict, VerdictType)
 
 MIN_CHECKS = 2
-# How to say what a job could not use.
-STOPPED_BY = {"outage": "{} was unavailable", "quota": "the limit for {} was used up", "denial": "access to {} was refused", "code": "the program {} had an error"}
 
 
 def decide_verdict(replay: ReplayOutcome, checks: list[CheckResult]) -> tuple[VerdictType, list[str]]:
@@ -69,7 +69,8 @@ def conclude(run: Investigation) -> None:
     if run.detection.status == DetectionStatus.UNCERTAIN:
         run.verdict = Verdict(verdict=VerdictType.INSUFFICIENT_EVIDENCE, confidence="Low", causal_chain=what_happened(run),
                               missing=[run.detection.why or "Too few past values to tell whether this number is wrong"],
-                              would_settle=["More past values of this number, from the same weekday"])
+                              would_settle=[f"Whether {day_text(run.detection.may_miss)} should already have a number. After the next runs FAULTLINE knows how long one usually takes"
+                                            if run.detection.may_miss else "More past values of this number, from the same weekday"])
         return
     verdict, cause_ids = decide_verdict(run.replay, run.checks)
     chain, missing, finding = what_happened(run), list(run.replay.missing), None
@@ -122,16 +123,16 @@ def kept_the_mistake(run: Investigation, causes: list[Suspect]) -> list[Claim]:
 
 
 def also_moves(run: Investigation) -> list[Claim]:
-    return [Claim(text=f"With every cause undone, {' and '.join(m.suspect_ids)} still moves {m.metric} from {show(m.after, measure_in(run, m.metric))} to {show(m.before, measure_in(run, m.metric))}. That alone is within the normal range",
+    return [Claim(text=f"With every cause undone, {' and '.join(m.suspect_ids)} still moves {title(run, m.metric)} from {show(m.after, measure_in(run, m.metric))} to {show(m.before, measure_in(run, m.metric))}. That alone is within the normal range",
                   evidence_ids=m.evidence_ids) for m in run.replay.also_moved]
 
 
 def about_older(run: Investigation, causes: list[Suspect]) -> tuple[list[Claim], list[str]]:
     """What a proof says about changes that are more than a week old."""
-    day, chain, missing = run.detection.day, [], []
+    day, chain, missing = day_text(run.detection.day), [], []
     slept = [s for s in causes if s.older]
     for s in slept:
-        chain.append(Claim(text=f"{s.suspect_id} was made on {s.effective_at.date()}. It was harmless when it was made, and harmful since {day}: "
+        chain.append(Claim(text=f"{s.suspect_id} was made on {day_text(s.effective_at)}. It was harmless when it was made, and harmful since {day}: "
                                 "the number a week earlier was still normal", evidence_ids=s.evidence_ids[:1] + run.detection.evidence_ids))
     if slept and len(slept) == len(causes):
         chain.append(Claim(text=f"No cause was made close to {day}, so something that is not in the change log may also have changed",
@@ -181,7 +182,7 @@ def what_we_know(run: Investigation) -> tuple[list[Claim], list[str]]:
                     evidence_ids=s.evidence_ids + replay.evidence_ids[:1]) for s in hidden]
     for item in replay.moved:
         together = " together" if len(item.suspect_ids) > 1 else ""
-        chain.append(Claim(text=f"Undoing {' and '.join(item.suspect_ids)}{together} moved {item.metric} by "
+        chain.append(Claim(text=f"Undoing {' and '.join(item.suspect_ids)}{together} moved {title(run, item.metric)} by "
                                 f"{moved_by(item.after - item.before, measure_in(run, item.metric))}, from {show(item.before, measure_in(run, item.metric))} to {show(item.after, measure_in(run, item.metric))}, but did not "
                                 f"fix it. {'They are' if together else 'It is'} not the full cause",
                            evidence_ids=item.evidence_ids))
@@ -243,6 +244,10 @@ def ids_of(changes: list[Suspect]) -> list[str]:
     return list(dict.fromkeys(i for s in changes for i in s.evidence_ids))
 
 
+def title(run: Investigation, metric: str) -> str:
+    return title_of(metric, run.names or Names())
+
+
 def measure_in(run: Investigation, metric: str) -> Measure:
     return next((d.measure for d in [run.detection] + run.watched if d.metric == metric), run.detection.measure)
 
@@ -257,11 +262,19 @@ def how_far(days: list[ChangedDay], measure: Measure) -> str:
     return f"They moved by {write(moves[0])}" + (f" to {write(moves[-1])}" if moves[0] != moves[-1] else "") + unit
 
 
+def field_name(field: str, words: Names) -> str:
+    """The connector's label in the middle of a sentence. An abbreviation keeps its capitals."""
+    label = words.titles.get(field, field)
+    return label if label[:2].isupper() else label[:1].lower() + label[1:]
+
+
 def what_happened(run: Investigation) -> list[Claim]:
     """The part of the story that is true whatever the cause is."""
     found, where = run.detection, run.location
-    number = "has no number" if found.actual is None else f"was {show(found.actual, found.measure)}"
-    chain = [Claim(text=f"{found.metric} {number} on {found.day}; {f'normal is {show(found.expected, found.measure)}' if found.expected is not None else 'what is normal is not known'}. Jobs: {found.jobs}",
+    name, day = title(run, found.metric), day_text(found.day)
+    said = f"{name} was {show(found.actual, found.measure)} on {day}" if found.actual is not None else f"{name} has no number for {day}" if found.shown is None else \
+        f"{name} has no new number for {day}. The platform still shows {show(found.shown, found.measure)}, but the newest run stopped, so this may be an old number"
+    chain = [Claim(text=f"{said}; {f'normal is {show(found.expected, found.measure)}' if found.expected is not None else 'what is normal is not known'}. Jobs: {found.jobs}",
                    evidence_ids=found.evidence_ids)]
     if stopped := what_stopped_it(run):
         error = found.job_error
@@ -273,18 +286,19 @@ def what_happened(run: Investigation) -> list[Claim]:
         chain.append(Claim(text=found.warning, evidence_ids=found.evidence_ids[:1]))
     for other in run.watched:
         if other.status == DetectionStatus.INCIDENT and other.actual is not None:
-            chain.append(Claim(text=f"{other.metric} was also wrong: {show(other.actual, other.measure)}, normally {show(other.expected, other.measure)}",
+            chain.append(Claim(text=f"{title(run, other.metric)} was also wrong: {show(other.actual, other.measure)}, normally {show(other.expected, other.measure)}",
                                evidence_ids=other.evidence_ids))
     for item in [found] + run.watched:
         if item.changed_days:
-            chain.append(Claim(text=f"{item.past_check} ({item.metric}). {how_far(item.changed_days, item.measure)}",
+            chain.append(Claim(text=f"{item.past_check} ({title(run, item.metric)}). {how_far(item.changed_days, item.measure)}",
                                evidence_ids=item.evidence_ids[1:2]))
     if where.few_records:
         chain.append(Claim(text=where.few_records, evidence_ids=where.few_records_evidence))
     for step in where.steps:
         if step.name == where.first_bad_step:
-            chain.append(Claim(text=f"It goes wrong at {step.name}. {step.finding}", evidence_ids=step.evidence_ids))
+            chain.append(Claim(text=f"It first shows at {step.name}: {step.finding}", evidence_ids=step.evidence_ids))
     for item in where.shared_by_affected[:1]:
-        chain.append(Claim(text=f"{item.bad} of {item.records} records with {item.field} = {item.value} are bad",
+        words = run.names or Names()
+        chain.append(Claim(text=f"{plain(item.bad)} of the {plain(item.records)} {words.records} with {field_name(item.field, words)} {item.value} are {words.bad}",
                            evidence_ids=item.evidence_ids))
     return chain

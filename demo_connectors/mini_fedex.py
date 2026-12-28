@@ -147,9 +147,9 @@ WHERE f.promise_date = %s AND NOT f.on_time {group}"""
 # a delay cannot be read from a clock that is wrong.
 JOURNEY_CHECKS = {
     "future_scan": ("future scan", "were stamped as delivered after the server received the scan",
-                    "bad source data"),
-    "wrong_order": ("scan order", "were delivered before they went out for delivery", "bad source data"),
-    "left_hub_late": ("hub departure", "also left their hub later than usual", "real delay"),
+                    "bad source data", False),
+    "wrong_order": ("scan order", "were delivered before they went out for delivery", "bad source data", False),
+    "left_hub_late": ("hub departure", "also left their hub later than usual", "real delay", True),
 }
 
 JOB_RUNS = """
@@ -305,6 +305,8 @@ class MiniFedexConnector(WithOtherSystems, PostgresConnector):
     record_words = {"records": "parcels", "good": "on time", "bad": "late"}
     main_metric, metrics = "on_time_pct", list(METRICS)
     numbers = {name: Number("percent", bad_when="lower") for name in METRICS}
+    plain_names = {"on_time_pct": "On-time delivery", "parcels_counted_pct": "Parcels counted", "stg_scans": "Scans, cleaned", "int_journey": "Each parcel's journey",
+                   "fct_on_time": "On time or late", "on_time_daily": "The daily number", "station_code": "Station", "origin_hub": "Hub"}
     history_tables = HISTORY_TABLES
 
     def _opened(self) -> None:
@@ -561,8 +563,8 @@ WHERE s.promise_date = %s AND {chosen.bad} {group}""", (day, value) if field els
         counts = fact.result[0]
         late = counts["late"]
         return fact, [DomainCheck(kind, 2 * counts[column] > late if late else None,
-                                  f"{counts[column]} of {late} late parcels {says}", finding)
-                      for column, (kind, says, finding) in JOURNEY_CHECKS.items()]
+                                  f"{counts[column]} of {late} late parcels {says}", finding, real=real)
+                      for column, (kind, says, finding, real) in JOURNEY_CHECKS.items()]
 
     def undo(self, change: dict, days: list[date]) -> tuple[Undo | None, str, Fact | None]:
         if change.get("system"):

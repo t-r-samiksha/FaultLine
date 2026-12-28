@@ -140,7 +140,7 @@ def test_faultline_has_no_forbidden_knowledge():
     files = [f for f in CODE.rglob("*") if f.is_file() and "__pycache__" not in f.parts]
     assert len(files) > 5
     for file in files:
-        text = file.read_text(encoding="utf-8")
+        text = file.read_text(encoding="utf-8", errors="replace" if file.suffix == ".woff2" else "strict")     # the page's font is not text
         for word in words:
             assert not re.search(word, text, re.IGNORECASE), f"{file} contains {word}"
         if file.suffix == ".py":

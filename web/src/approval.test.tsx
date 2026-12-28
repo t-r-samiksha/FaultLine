@@ -24,6 +24,24 @@ it("shows why a fix was rejected, and which one is recommended", () => {
   expect(html(pack())).toContain("Approving changes nothing on the platform");
 });
 
+it("says at the top that the recommended fix passed all five tests, but only when that is true", () => {
+  const all = html(pack());
+  expect(all.match(/Recommended: passed all 5 tests/g)).toHaveLength(2);        // at the top, and in its own block
+  expect(all.indexOf("Recommended: passed all 5 tests")).toBeLessThan(all.indexOf("Your decision"));
+  const { reversible: _, ...four } = fix("FIX-A", "pass").tests;
+  expect(html(pack({ fixes: [{ ...fix("FIX-A", "pass"), tests: four }] }))).not.toContain("passed all");
+  expect(html(pack({ status: "no_fix", recommended: null, fixes: [fix("FIX-B", "reject")] }))).not.toContain("Recommended");
+});
+
+it("shows each fix as a block with its five tests and no wide table, and how to take it back once", () => {
+  const all = html(pack({ rollback: ["Take the patch back", "Run the pipeline again"] })), blocks = all.split('<ul class="fixes">')[1].split("</ul>")[0].split("<li").slice(1);
+  expect(blocks).toHaveLength(2);
+  for (const block of blocks) expect([...block.matchAll(/<dt>(\w+)<\/dt>/g)].map((m) => m[1])).toEqual(["recovered", "repaired", "honest", "contained", "reversible"]);
+  expect(all).not.toContain('<table class="fixes"');
+  expect(all.match(/To take it back/g)).toHaveLength(1);
+  expect(all).toMatch(/To take it back:<\/b><ol[^>]*><li>Take the patch back<\/li><li>Run the pipeline again/);
+});
+
 it("needs a note to reject or send back, but not to approve", () => {
   const without = html(pack());
   expect(without).toMatch(/<button>Approve this patch/);
@@ -37,7 +55,7 @@ it("needs a name for every decision, and says that it is not verified", () => {
   for (const name of ["", "  "]) expect(html(pack(), "Not now", name)).not.toContain("<button>");
   expect(html(pack())).toContain("does not verify it");
   const decided = html(pack({ decisions: [{ decision: "send_back", name: "Asha", note: "Look again", at: "2027-01-12T10:20:30Z", package_version: 1 }] }));
-  expect(decided).toContain("send back by Asha, 2027-01-12 10:20 UTC");
+  expect(decided).toContain("send back by Asha, 12 January 2027, 10:20 UTC");
 });
 
 it("lets a person send back an incident without a fix, and says when nothing new was tested", () => {
@@ -66,7 +84,7 @@ it("sends the exact version and patch that was shown", async () => {
 
 it("shows who wrote each fix, and what the AI did", () => {
   const shown = pack(), fixes = shown.fixes.map((f, n) => ({ ...f, drafted_by: (["ai", "person", "faultline"] as const)[n % 3], changed_lines: 2 }));
-  expect(html({ ...shown, fixes })).toMatch(/<td>AI<span[^>]*><br\/>2 changed lines/);
+  expect(html({ ...shown, fixes })).toMatch(/Written by AI, 2 changed lines/);
   expect(aiText(shown)).toContain("turned off");
   expect(aiText(pack({ ai: { status: "unavailable", reason: "it is busy", drafts: 0, asked_again: false } }))).toContain("no draft: it is busy");
   expect(aiText(pack({ ai: { status: "ok", reason: null, drafts: 2, asked_again: true } }))).toMatch(/2 drafts.*went back to it once/);

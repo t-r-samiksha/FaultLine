@@ -1,4 +1,4 @@
-import { metricValue, type Named, NOT_AVAILABLE, runWith } from "../format";
+import { inWords, metricValue, type Named, NOT_AVAILABLE, runWith } from "../format";
 import { isOver } from "../live";
 import type { ReplayRun, Report, Suspect } from "../types";
 import { Tags } from "./Evidence";
@@ -43,13 +43,13 @@ function Grid({ causes, runs, harmless, metric, running }: { causes: Suspect[]; 
   );
 }
 
-function RunList({ runs, metric, anyReplayable }: { runs: ReplayRun[]; metric: Named; anyReplayable: boolean }) {
+function RunList({ runs, metric, anyReplayable, name = (id) => id }: { runs: ReplayRun[]; metric: Named; anyReplayable: boolean; name?: (id: string) => string }) {
   return (
     <ul className="runs">
       {runs.map((r) => (
         <li key={r.run_id}>
           <b>{metricValue(r.metric_value, metric)}</b> {resultWord(r.is_bad)}. {r.purpose}.
-          {" "}{anyReplayable ? `In place: ${r.changes_on.join(", ") || "none of the replayable changes"}` : "No change could be replayed"}. {r.duration_ms} ms <Tags ids={r.evidence_id ? [r.evidence_id] : []} />
+          {" "}{anyReplayable ? `In place: ${r.changes_on.map(name).join(", ") || "none of the replayable changes"}` : "No change could be replayed"}. {r.duration_ms} ms <Tags ids={r.evidence_id ? [r.evidence_id] : []} />
           {r.error && <div className="bad-text">{r.failed_step ?? "A question about the result"} stopped with: {r.error}</div>}
         </li>
       ))}
@@ -74,6 +74,15 @@ function ProofSoFar({ report, runs, metric }: { report: Report; runs: ReplayRun[
   );
 }
 
+/** What was missing for the verdict, and what no check covered. */
+const notChecked = (report: Report) => [...(report.verdict?.missing ?? []), ...(report.not_looked_at ?? [])];
+
+/** A proof has limits too. */
+export function NotChecked({ report }: { report: Report }) {
+  const missing = notChecked(report);
+  return missing.length === 0 ? null : <section className="panel"><h2>What we could not check</h2><ul className="missing">{missing.map((m) => <li key={m}>{inWords(m, report)}</li>)}</ul></section>;
+}
+
 export function Proof({ report }: { report: Report }) {
   const metric: Named = report.detection!;
   const runs = report.replay?.runs ?? [];
@@ -88,32 +97,33 @@ export function Proof({ report }: { report: Report }) {
     return (
       <section className="panel">
         <h2>Proof</h2>
-        <p>We re-ran the pipeline in a sandbox with changes undone.</p>
+        <p>We ran the pipeline again on a private copy, with and without each change. The company's own system was never touched.</p>
         {small && <Grid causes={causes} runs={runs} harmless={harmless} metric={metric} />}
-        {small ? <details><summary>All {runs.length} runs</summary><RunList runs={runs} metric={metric} anyReplayable={anyReplayable} /></details>
-          : <RunList runs={runs} metric={metric} anyReplayable={anyReplayable} />}
+        {small ? <details><summary>All {runs.length} runs</summary><RunList runs={runs} metric={metric} anyReplayable={anyReplayable} name={(id) => inWords(id, report)} /></details>
+          : <RunList runs={runs} metric={metric} anyReplayable={anyReplayable} name={(id) => inWords(id, report)} />}
       </section>
     );
   }
 
+  const missing = notChecked(report);
   const useful = (report.checks ?? []).filter((c) => c.result !== "unknown");
   const unsure = (report.checks ?? []).length - useful.length;
   return (
     <section className="panel">
       <h2>What we could not check</h2>
-      {verdict?.missing.length
-        ? <ul className="missing">{verdict.missing.map((m) => <li key={m}>{m}</li>)}</ul>
+      {missing.length
+        ? <ul className="missing">{missing.map((m) => <li key={m}>{inWords(m, report)}</li>)}</ul>
         : <p>{NOT_AVAILABLE}</p>}
       {verdict?.verdict === "INSUFFICIENT_EVIDENCE" && (
         <>
           <h3>What would settle it</h3>
           {verdict.would_settle?.length
-            ? <ul className="settle">{verdict.would_settle.map((w) => <li key={w}>{w}</li>)}</ul>
+            ? <ul className="settle">{verdict.would_settle.map((w) => <li key={w}>{inWords(w, report)}</li>)}</ul>
             : <p>{NOT_AVAILABLE}</p>}
         </>
       )}
       <h3>Replay runs</h3>
-      {runs.length ? <RunList runs={runs} metric={metric} anyReplayable={anyReplayable} /> : <p>None</p>}
+      {runs.length ? <RunList runs={runs} metric={metric} anyReplayable={anyReplayable} name={(id) => inWords(id, report)} /> : <p>None</p>}
       {report.checks && report.checks.length > 0 && (
         <details>
           <summary>Evidence checks: {useful.length} gave an answer, {unsure} could not tell</summary>

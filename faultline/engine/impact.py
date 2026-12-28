@@ -4,9 +4,10 @@ from math import isclose
 
 from faultline.connectors.base import Fact
 from faultline.engine.chains import with_later
-from faultline.engine.measure import plain
+from faultline.engine.measure import show
 from faultline.engine.verdict import how_far
-from faultline.formats import Alone, CauseImpact, Impact, ImpactGroup, ImpactResult, Measure
+from faultline.engine.story import title_of
+from faultline.formats import Alone, CauseImpact, Impact, ImpactGroup, ImpactResult, Measure, Names, Overlap
 
 # (result in the bad run, result with the causes undone) -> group. The connector supplies the words.
 GROUPS = {
@@ -44,7 +45,7 @@ def add_past_days(log, impact: Impact, histories: dict[frozenset, dict]) -> None
     if not found.changed_days:
         return
     impact.past_days = [day.model_copy() for day in found.changed_days]
-    impact.past_summary = f"{found.metric}: {found.past_check}. {how_far(found.changed_days, found.measure)}"
+    impact.past_summary = f"{title_of(found.metric, run.names or Names())}: {found.past_check}. {how_far(found.changed_days, found.measure)}"
     impact.evidence_ids = list(dict.fromkeys(impact.evidence_ids + found.evidence_ids[1:2]))
     if not (run.replay and run.replay.proven):
         return
@@ -107,10 +108,11 @@ def count_records(connector, log, results: dict[frozenset, list[tuple] | None], 
         return impact
     impact.available, impact.compared_runs = True, [bad_run.run_id] + [r.run_id for r in impact.results]
     impact.causes = [] if partly else each_cause(run, results, runs, everything, words)
+    impact.overlap = overlap(run, results, everything) if len(impact.causes) > 1 else None
     impact.partly = bool(partly)
     impact.evidence_ids.append(log.record(Fact(
         "sandbox", f"Compare every record of {day} in {bad_run.run_id} with {', '.join(impact.compared_runs[1:])}",
-        [r.model_dump() for r in impact.results] + [c.model_dump() for c in impact.causes])))
+        [r.model_dump() for r in impact.results] + [c.model_dump() for c in impact.causes] + ([impact.overlap.model_dump()] if impact.overlap else []))))
     summarise(impact, words)
     if partly:
         impact.summary = (f"Undoing {' and '.join(partly)} repairs some {words['records']} and not the others, so it is not the whole cause. "
@@ -156,6 +158,18 @@ def each_cause(run, results: dict, runs: dict, everything: list[str], words: dic
         alone = [Alone(suspect_id=i, records=wrong(without(others + [j for j in cause if j != i]))[0]) for i in cause] if len(cause) > 1 else []
         found.append(CauseImpact(cause_ids=cause, records=records, run_id=runs[on].run_id, difference=difference, alone=alone))
     return found
+
+
+def overlap(run, results: dict, everything: list[str]) -> Overlap | None:
+    """Compare the wrong records of each cause alone with those of all causes together."""
+    causes = run.replay.cause_sets
+    without = lambda ids: results.get(frozenset(everything) - set(with_later(run.suspects, ids)))       # noqa: E731
+    healed, together = without([i for cause in causes for i in cause]), results.get(frozenset(everything))
+    each = [without([i for other in causes if other is not cause for i in other]) for cause in causes]
+    if None in (healed, together) or None in each:
+        return None
+    all_wrong, alone = wrong_records(together, healed), Counter(record for rows in each for record in wrong_records(rows, healed))
+    return Overlap(total=len(all_wrong), several=sum(alone[record] > 1 for record in all_wrong), only_together=len(all_wrong - set(alone)), only_alone=len(set(alone) - all_wrong))
 
 
 def comparisons(causes: list[list[str]], names: dict[str, str]) -> list[tuple[list[str], str]]:
@@ -220,8 +234,18 @@ def total_difference(groups: list[ImpactGroup]) -> float | None:
 def difference_text(difference: float, measure: Measure) -> str:
     if same_number(difference, 0.0):
         return "The total is right, although single records are not"
-    amount = plain(abs(difference), measure.digits) + (f" {measure.unit}" if measure.unit else "")
+    amount = show(round(abs(difference), measure.digits), measure)
     return f"The total is {amount} {'lower' if difference < 0 else 'higher'} than it should be"
+
+
+def group_of(pair: tuple[str, str], value: float | None, right: float | None) -> str:
+    """The same word for the result, but another value, is a group of its own."""
+    return "wrong_value" if pair[0] == pair[1] != "missing" and not same_number(value, right) else GROUPS[pair]
+
+
+def wrong_records(broken: list[tuple], fixed: list[tuple]) -> set:
+    before, after, old, right = {r[0]: r[2] for r in broken}, {r[0]: r[2] for r in fixed}, values_of(broken), values_of(fixed)
+    return {r for r in before if group_of((before[r], after[r]), old.get(r), right.get(r)) in WRONG}
 
 
 def compare_records(broken: list[tuple] | None, fixed: list[tuple] | None, words: dict[str, str]) -> list[ImpactGroup]:
@@ -242,8 +266,7 @@ def compare_records(broken: list[tuple] | None, fixed: list[tuple] | None, words
         if pair not in GROUPS:
             raise CannotCompare("a record has no clear result")
         difference = old.get(record, 0.0) - right.get(record, 0.0)
-        # The same word for the result, but another value
-        name = "wrong_value" if pair[0] == pair[1] != "missing" and not same_number(old.get(record), right.get(record)) else GROUPS[pair]
+        name = group_of(pair, old.get(record), right.get(record))
         counts[name][priority] += 1
         moved[name] += difference
         missing_bad += pair == ("missing", "bad")

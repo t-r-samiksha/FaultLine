@@ -1,6 +1,10 @@
 """The limits for each kind of number, and how to write it. The connector says the kind. Without that, it is a percentage."""
+import re
+from datetime import date
+
 from faultline.formats import Measure
 
+MONTHS = "January February March April May June July August September October November December".split()
 PERCENT = Measure()
 # For a count, an amount or a duration the limits are a share of what is normal, because 10 can be a lot or nothing.
 SHARES = {"min_change": 0.02, "min_spread": 0.005, "past_change": 0.001, "gap": 0.005}
@@ -30,17 +34,27 @@ def plain(value: float, digits: int = 2) -> str:
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
+def written(value: float, measure: Measure) -> str:
+    """Money keeps both digits: 30,212.40, not 30,212.4."""
+    text = plain(value, measure.digits)
+    return text + "0" if measure.kind == "amount" and re.search(r"\.\d$", text) else text
+
+
 def show(value: float | None, measure: Measure) -> str:
-    """A percentage and a rate are written as they are, so old reports and new ones read the same."""
     if value is None:
         return "missing"
-    if measure.kind in ("percent", "rate"):
-        return str(value)
-    return plain(value, measure.digits) + (f" {measure.unit}" if measure.unit else "")
+    if measure.kind in ("percent", "rate"):     # a rate stays between 0 and 1, as the company writes it
+        return f"{value}%" if measure.kind == "percent" else str(value)
+    return written(value, measure) + (f" {measure.unit}" if measure.unit else "")
+
+
+def day_text(day: date) -> str:
+    """12 January 2027"""
+    return f"{day.day} {MONTHS[day.month - 1]} {day.year}"
 
 
 def moved_by(change: float, measure: Measure) -> str:
     if measure.kind == "percent":
         return f"{change:+.1f} points"
-    text = ("+" if change >= 0 else "") + plain(change, measure.digits)
+    text = ("+" if change >= 0 else "") + written(change, measure)
     return text + (f" {measure.unit}" if measure.unit else "")

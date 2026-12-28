@@ -28,7 +28,7 @@ DEMO = r"fedex|courier|parcel|shipment|tracking_no|\bon_time|station|depot|scann
 
 def test_no_demo_company_in_the_framework():
     for file in FILES:
-        text = file.read_text(encoding="utf-8")
+        text = file.read_text(encoding="utf-8", errors="replace" if file.suffix == ".woff2" else "strict")     # the page's font is not text
         found = re.search(DEMO, text, re.IGNORECASE) if "page" not in file.parts else re.search(r"fedex|demo parcel|courier_|INC-00\d\d", text, re.IGNORECASE)
         assert not found, f"{file} contains {found[0]}"
         if file.suffix == ".py":

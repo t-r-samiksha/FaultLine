@@ -11,13 +11,16 @@ CLOSE = timedelta(hours=24)
 NOT_IN_SANDBOX = {"denial", "quota", "outage", "code"}      # the sandbox has other permissions, limits and services, and runs only SQL
 # These can harm a later step while the step that uses them works, so a working job does not clear them.
 FLOWS_ON = DATA_LAYERS | {Layer.CODE, Layer.SCHEMA}
+# How to say what a job could not use.
+STOPPED_BY = {"outage": "{} was unavailable", "quota": "the limit for {} was used up", "denial": "access to {} was refused", "code": "the program {} had an error"}
 SUPPORTS, CONTRADICTS, UNKNOWN = CheckOutcome.SUPPORTS, CheckOutcome.CONTRADICTS, CheckOutcome.UNKNOWN
 
 
-def read_jobs(connector, log, detection: Detection) -> dict[str, dict]:
-    """The last run of each job. Also says whether a missing number is due to a failure or just late."""
+def read_jobs(connector, log, detection: Detection, until: datetime | None = None) -> dict[str, dict]:
+    """The last run of each job. Also says whether a missing number is due to a failure or just late.
+    until is the end of the newest run, if that is known."""
     start = datetime.combine(detection.day, time(), timezone.utc)
-    fact = connector.job_runs(start - timedelta(days=1), start + timedelta(days=2))
+    fact = connector.job_runs(start - timedelta(days=1), max(start + timedelta(days=2), until or start))
     detection.jobs_evidence = log.record(fact)
     detection.evidence_ids.append(detection.jobs_evidence)
     jobs = {row["job"]: row for row in fact.result}
@@ -30,6 +33,7 @@ def read_jobs(connector, log, detection: Detection) -> dict[str, dict]:
     if detection.actual is None and first and first[1]["kind"] not in NOT_IN_SANDBOX:
         detection.failed_step, detection.failed_error = first[0], first[1]["text"]
     if detection.actual is None:
+        detection.stopped_step = next((job for job, row in jobs.items() if row["status"] == "failed"), None)
         log.trace.rule("can_replay_failure", result=detection.failed_error is not None, failed_step=detection.failed_step)
         detection.jobs = ("the number is missing or out of date, because " if failed else "the number is late: ") + detection.jobs
     return jobs
@@ -69,7 +73,7 @@ def run_checks(connector, log, metric: str, jobs: dict[str, dict]) -> list[Check
         if fact and not checks:
             run.location.evidence_ids.append(fact_id)
         results += [CheckResult(kind=c.kind, result=SUPPORTS if c.found else UNKNOWN, text=c.text,
-                                finding=c.finding, domain=c.domain, evidence_ids=[fact_id]) for c in checks]
+                                finding=c.finding, domain=c.domain, real=c.real, evidence_ids=[fact_id]) for c in checks]
     for c in results:
         log.trace.rule(f"check: {c.kind}", suspect_id=c.suspect_id, result=c.result, text=c.text)
     return results
@@ -110,7 +114,7 @@ def audit(suspect: Suspect, jobs: dict[str, dict]) -> tuple[CheckOutcome, str]:
         if later and {error["object"].lower()} | (set() if program else {error["account"].lower()}) <= words:
             if program:
                 return SUPPORTS, f"{job} stopped afterwards with an error in {error['object']}, which this change touched"
-            return SUPPORTS, f"{job} had a {error['kind']} on {error['object']} for {error['account']} afterwards"
+            return SUPPORTS, f"{job} stopped afterwards, because {STOPPED_BY.get(error['kind'], 'there was an error with {}').format(error['object'])} for {error['account']}"
     return UNKNOWN, "No job error names the same object and account"
 
 

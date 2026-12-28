@@ -64,6 +64,7 @@ class About(BaseModel):
     bad_when: Literal["lower", "higher"] | None = None
     timezone: str = "UTC"                               # of times without one
     words: dict[str, str] = {"records": "records", "good": "good", "bad": "bad"}
+    plain_names: dict[str, str] = {}                    # plain words for the number and the steps
     priority: str | None = None                         # the value of the priority field that matters most
     priority_limit: int = 10
     records: RecordsIn | None = None
@@ -206,7 +207,7 @@ class FilesConnector:
     def __init__(self, bundle: Bundle, plan: Plan):
         self.bundle, self.plan, self.about = bundle, plan, plan.about
         self.title, self.record_words, self.priority_limit = self.about.title, self.about.words, self.about.priority_limit
-        self.main_metric = self.about.metric
+        self.main_metric, self.plain_names = self.about.metric, self.about.plain_names
         self.metrics = [self.about.metric]
         self.numbers = {self.about.metric: Number(self.about.kind, self.about.unit, self.about.bad_when)}
         self._salt = secrets.token_hex(16)

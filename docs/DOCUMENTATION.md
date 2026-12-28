@@ -635,6 +635,14 @@ It is an incident when the score is above 4 **and** the change is at least 2 per
 
 **A missing or late number is always an incident.** The newest day with shipments must have a number, and an older number never stands in for it. If the job that makes the number failed in its last run, a number left over from an earlier run does not count. Every parcel is affected, so the severity is S1. If a job failed, replay runs only when the sandbox can repeat that failure (section 10.4). Otherwise the evidence checks are used.
 
+**A connector may leave such a day out,** although its guide asks for an empty value. Then the day before looks like the newest one, and it looks fine. So `engine/newest.py` also looks at the pipeline's runs:
+
+- How long after the start of a day did its number usually come? The answer is in the earlier reports, and if the newest run failed, also in the last run that worked. A later day that should have a number by now is the day of the incident. A weekday that usually has no number is never missed.
+- If the newest run failed and the day still has a number, that number may be from an earlier run. This is an incident too, unless the number is wrong by itself. The report says what the platform still shows.
+- In the very first investigation nothing is known about this company's timing. If a whole day passed between the newest number and the newest run, the result is "uncertain" and not "normal". The next investigation knows.
+
+`faultline check` warns about a connector that leaves days out. **How this could fail.** If the platform keeps no record of its runs, a day that was left out cannot be noticed.
+
 **A second number is watched too.** Parcels can disappear while the on-time percentage still looks normal. So Detect also checks how many parcels were counted for every 100 shipments due, with the same rule. If either number is abnormal, it is an incident, and the report names the number. The raw count is not used, because it would raise an alarm on every quiet day.
 
 **Other kinds of numbers.** The connector says what each number is. Without that, it is a percentage. The limits are set once, saved in the report as `measure`, and used by detection, replay and the check of fixes.
@@ -906,7 +914,7 @@ Parcels that are on time in both runs, missing in both, or counted only in the b
 - If every count is the same, there is one result, and the report says so.
 - If they differ, the report gives a range, with the words "depending on which change was intended", and then each result with the change that was undone. It does not guess which is right.
 - If replay has no run for a comparison, the report says so.
-- Separate causes each break the number alone. While one change is tested, the other separate causes stay undone. The report also counts the records that each separate cause made wrong by itself.
+- Separate causes each break the number alone. While one change is tested, the other separate causes stay undone. The report also counts the records that each separate cause made wrong by itself, and one line says why these counts do not simply add up: a record can be wrong because of several causes, or only because they came together. The headline covers every wrong record.
 
 **Records with a value.** If the connector gives a value for each record, such as a price, a record with a wrong value is counted too, and the report shows the total difference in the unit of the number.
 
@@ -1556,32 +1564,35 @@ Every live page asks for `/health` every 15 seconds and shows a warning at the t
 
 ### 15.2 Incidents page: `/`
 
-A table with one row for each incident: the number and what is normal, the severity, the verdict, the state of the fix, and what was found. A new investigation appears by itself. An empty list says "No incidents yet. The platform is being watched."
+One sentence says how the newest number is. It says "missing" when there is no number. Below is one row for each incident: a small picture of the layers, what happened in one sentence, the causes, the number and what is normal, the verdict and the state of the fix. A step that stopped is named with "Stopped here". A normal day shows no severity. A new investigation appears by itself. An empty list says "No incidents yet. The platform is being watched."
 
 ### 15.3 Investigation page: `/incidents/:id`
 
+The page answers in this order. The first two parts fit on the first screen.
+
 | Part | Shows |
 | --- | --- |
-| Title | The number, what is normal, the causes or the finding, severity and verdict |
-| Progress | Detect, Locate, Suspects, Replay and Verdict, live |
-| Chart and "Where it breaks" | The number by day, the first wrong step and what the bad records share |
-| Suspects | Each one becomes cleared or cause as replay runs |
-| Proof | A grid for one or two causes, a list of runs for more. When nothing is proven: what we could not check, and what would settle it |
-| Impact | How many records got the wrong result |
-| "Draft and review a fix" | A link to the approval page, only when the verdict is PROVEN |
-| "What a person can do now" | The next steps of section 10.10, each marked "Not tested" |
-| "Sent back by an engineer" | The note, what it points to, and the results before and now |
-| "Send it back with a note" | A form with a name and a note, when no fix is waiting and fewer than 3 rounds were used |
-| "What we checked next" | The rounds for an open case, and who chose each check |
-| Summary and AI assistant | The report in plain words, leads from notes, and orders found in notes |
-| Trace and evidence log | Every step. An evidence tag opens the exact query and its masked result |
+| What happened | One sentence from fixed templates with the connector's own words, such as "223 orders were counted as unpaid, but they were paid". Then the number and what is normal, the cause or one row for each separate cause, the verdict, confidence and severity. A link to the fix when the verdict is PROVEN |
+| The layers | The steps of the pipeline as layers, and the number in the lowest one. See below |
+| Proof and impact | A grid for one or two causes, a list of runs for more, and how many records got the wrong result |
+| How we know | The claims of the verdict, each with its evidence. When nothing is proven, this comes first, and then what we could not check and what would settle it |
+| What we could not check | What was missing for the verdict, and that changes from more than 30 days ago were not looked at. Also shown for a proof |
+| Only when needed | What a person can do now, "Sent back by an engineer", "Send it back with a note" |
+| Details, closed | Checks of an open case, the number by day, every change, each step, other numbers, timeline, the report as text, what the AI added, the trace and the evidence log |
+
+While an investigation runs, the page also shows its progress and the newest steps.
+
+**The layers.** Time runs from left to right. From the first wrong step on, the layers have slipped, by a distance that follows the size of the change. The picture shows no break when no wrong step was found, and says so. It also shows none for NOT_CAUSED_BY_KNOWN_CHANGE, because then the pipeline did its work. A step that stopped has a look of its own, the same for every company: from that step on, today's part of the layers is empty behind a wall, with the words "Stopped here". With more than six steps, healthy neighbours are drawn as one layer. The colours of the layers are too similar to tell steps apart, so every layer has its name on it.
+
+**Codes.** Sentences show a change by its summary and a step by its plain name. The IDs stay in Details and in the evidence. Reports that were saved before the plain names are shown word for word.
 
 ### 15.4 Approval page: `/incidents/:id/approval`
 
 | Part | Behaviour |
 | --- | --- |
 | Draft and test fixes | Starts the drafting. It is offered again after no fix passed, a send-back or a failed recovery |
-| Table of fixes | Title, who wrote it (fixed rules, AI or engineer), changed lines, the number, the five tests and the result. A line below says what the AI did |
+| Now, and with the fix | "Recommended: passed all 5 tests", only when that is true. The number and the wrong records now and in the sandbox with the recommended fix, and why the other fixes did not pass |
+| Every fix and its five tests | One block for each fix: title, who wrote it (fixed rules, AI or engineer), changed lines, the number, then the five tests below each other with Pass or Fail and the reason, and the result. Nothing needs sideways scrolling on a phone. A line below says what the AI did |
 | Patch | The diff of the recommended fix, its SHA-256 and a download link |
 | Before you decide | Risks, past data, how to take it back, and what is unknown |
 | Your decision | Needs a name, which is not verified. Approve this patch, Send back, Reject. The last two need a note |
@@ -1589,12 +1600,16 @@ A table with one row for each incident: the number and what is normal, the sever
 
 ### 15.5 Connect page: `/connect`
 
-Three steps to connect a system, the result of the connection check now, and the best verdict that is possible. Below is every connector, with its state now, how we tested it and its best verdict. No login is typed here.
+What FAULTLINE can read now comes first, then the best verdict that is possible, and every connector with its state, how we tested it and its best verdict. At the end are the three steps to connect a system. No login is typed here.
 
 ### 15.6 Design rules for all pages
 
 - Never use colour alone; every status also has a word.
-- Keep each claim next to its evidence tag.
+- Each claim has a link that opens its evidence at the side: source, exact request, masked result, time and ID. Several pieces are one link, such as "5 pieces of evidence", which opens the list.
+- Numbers have the company's label and unit, such as 87.7% or 30,212.40 EUR. Dates are written like 12 January 2027.
+- Blue is only for what can be clicked. Text is never smaller than 14 px and has a contrast of at least 4.5 to 1.
+- The font Archivo (SIL OFL) comes from our own package, never from another server.
+- Everything works with the keyboard, from 360 to 1600 px, and without movement when the computer asks for that.
 - Show loading, empty, error and "connection lost" states.
 - Use plain words: "Proven", not "confidence 0.95".
 

@@ -15,9 +15,11 @@ from pydantic import BaseModel
 
 from faultline.connectors.base import Fact, NotAvailable, PlatformError
 from faultline.connectors.storage import Storage
-from faultline.engine.detect import MIN_PAST_VALUES, same_weekdays
+from faultline.engine.detect import MIN_PAST_VALUES, rounded, same_weekdays
 from faultline.engine.locate import steps_in_order
-from faultline.engine.measure import measure_of
+from faultline.engine.measure import day_text, measure_of, show as write
+from faultline.engine.newest import Runs, usual
+from faultline.engine.story import title_in
 from faultline.env import load_env
 from faultline.load import ConnectorProblem, load_connector
 from faultline.sandbox import SANDBOX_URL, Sandbox, SandboxError, open_sandbox
@@ -82,6 +84,8 @@ def check_connection(connector, url: str | None = None, sandbox_url: str = SANDB
         found.best = ["None. FAULTLINE does not start without a login that can read and cannot write"]
         return found
     number = ask("The number", lambda p: the_number(p, facts))
+    if number:
+        ask("Days without a number", lambda p: no_day_left_out(p, facts))
     ask("The number as first published", first_published)
     runs = ask("Pipeline runs", lambda p: pipeline_runs(p, facts))
     steps = ask("Steps and what they read", steps_and_inputs)
@@ -151,13 +155,35 @@ def the_number(platform, facts: dict) -> str:
     fact = platform.metric_history(platform.main_metric, DAYS)
     values = {date.fromisoformat(row["day"]): row["value"] for row in fact.result}
     if not values:
-        raise Missing(f"No values of {platform.main_metric}")
+        raise Missing(f"No values of {title_in(platform, platform.main_metric)}")
     facts["day"], facts["values"] = max(values), values
     day = facts["day"]
     past = sum(values.get(d) is not None for d in same_weekdays(day))
     if past < MIN_PAST_VALUES:
-        raise Missing(f"{platform.main_metric} has only {count(past, 'earlier value')} for the same weekday. {MIN_PAST_VALUES} are needed")
-    return f"{platform.main_metric}, {count(len(values), 'day')} up to {day}, now {'no value' if values[day] is None else values[day]}"
+        raise Missing(f"{title_in(platform, platform.main_metric)} has only {count(past, 'earlier value')} for the same weekday. {MIN_PAST_VALUES} are needed")
+    return f"{title_in(platform, platform.main_metric)}, {count(len(values), 'day')} up to {day_text(day)}, now {'no value' if values[day] is None else in_words(platform, platform.main_metric, values[day])}"
+
+
+def in_words(platform, metric: str, value: float) -> str:
+    measure = measure_of(platform, metric, value)
+    return write(rounded(value, measure), measure)
+
+
+def no_day_left_out(platform, facts: dict) -> str:
+    """A connector that leaves out a day without a number makes the day before look like the newest one."""
+    newest, values = newest_day(facts), facts["values"]
+    history = {day: value for day, value in values.items() if value is not None}
+    ask_for = "Its metric_history must give such a day with the value null, and not leave it out"
+    runs = Runs(platform)
+    found = runs.judge(platform.main_metric, history, newest)
+    if found.day not in values:
+        raise Missing(f"The newest pipeline run failed, and the connector left out {day_text(found.day)}, which has no number. {ask_for}")
+    gaps = [day for n in range(1, (newest - min(values)).days) if (day := min(values) + timedelta(days=n)) not in values and usual(day, history)]
+    if gaps:
+        raise Missing(f"The connector left out {count(len(gaps), 'day')}, the newest is {day_text(gaps[-1])}. {ask_for}")
+    if found.may_miss:
+        raise Missing(f"The newest number is for {day_text(newest)}, but the pipeline also ran on {day_text(runs.newest.at.date())}. If {day_text(found.may_miss)} should have a number by now, the connector left it out. {ask_for}")
+    return "Every day has a row, also a day without a number"
 
 
 def first_published(platform) -> str:
@@ -257,10 +283,10 @@ def test_run(platform, facts: dict, sandbox_url: str) -> str:
         shown = {row["day"]: row["value"] for row in platform.metric_history(name, DAYS).result}.get(day.isoformat())
         here = histories[name].get(day)
         if shown is not None and (here is None or abs(here - shown) > measure_of(platform, name, shown).gap):
-            raise Missing(f"The sandbox gives {'no value' if here is None else round(here, 2)} for {name} on {day}, but the platform shows {shown}, so a replay could not be trusted")
+            raise Missing(f"The sandbox gives {'no value' if here is None else in_words(platform, name, here)} for {title_in(platform, name)} on {day_text(day)}, but the platform shows {in_words(platform, name, shown)}, so a replay could not be trusted")
     if not records:
         raise Missing("The numbers are the same, but record_results_sql could not be read in the sandbox, so no fix could be tested")
-    return f"The SQL that ran last was run on copies. {', '.join(metrics)} on {day}: the same as on the platform"
+    return f"The SQL that ran last was run on copies. {', '.join(title_in(platform, name) for name in metrics)} on {day_text(day)}: the same as on the platform"
 
 
 def best_verdicts(can_start: bool, sandbox: bool, kept: list[str], can_compare: bool) -> list[str]:
