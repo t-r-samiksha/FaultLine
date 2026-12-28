@@ -13,7 +13,7 @@ from faultline.engine.timeline import timeline
 from faultline.engine.verdict import confidence_of
 from faultline.formats import (Alone, CauseImpact, CheckResult, Detection, Impact, Investigation, JobError, Location, ReplayOutcome, StepResult, Suspect,
                                Verdict, VerdictType)
-from test_report_fixes import impact_of
+from test_rules import impact_of
 
 DAY, NOON = date(2030, 1, 8), datetime(2030, 1, 8, 12, tzinfo=timezone.utc)
 

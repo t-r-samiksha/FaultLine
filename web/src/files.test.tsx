@@ -37,7 +37,7 @@ it("starts the standard layout without questions", () => {
 it("offers no fix for an incident that came from files", () => {
   const report: Report = { ...JSON.parse(readFileSync(new URL("../sample/INC-0042.json", import.meta.url), "utf8")), status: "verdict_ready" };
   const html = (platform: string) => renderToStaticMarkup(<Investigation report={{ ...report, platform }} isSaved={false} connected />);
-  expect(html("mini_fedex")).toContain("/approval");
+  expect(html("another_company")).toContain("/approval");
   expect(html("files")).not.toContain("/approval");
   expect(html("files")).toContain("came from files");
 });
