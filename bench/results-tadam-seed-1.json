@@ -74,8 +74,8 @@
    "said": "nothing_wrong",
    "causes": [],
    "verdict": "normal",
-   "seconds": 0.2,
-   "incident_id": "INC-0003",
+   "seconds": 0.3,
+   "incident_id": "INC-0022",
    "grade": "right"
   },
   "llm_inside": null,
@@ -92,12 +92,12 @@
    "said": "nothing_wrong",
    "causes": [],
    "verdict": "normal",
-   "seconds": 0.2,
-   "incident_id": "INC-0004",
+   "seconds": 0.3,
+   "incident_id": "INC-0023",
    "grade": "right"
   },
   "llm_alone": {
-   "seconds": 0.4,
+   "seconds": 0.1,
    "calls": 1,
    "tokens": 0,
    "outcomes": [
@@ -105,10 +105,10 @@
    ],
    "result": "no answer",
    "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "no answer"
+   "grade": "not asked"
   },
   "llm_alone_30_days": {
-   "seconds": 0.2,
+   "seconds": 0.1,
    "calls": 1,
    "tokens": 0,
    "outcomes": [
@@ -116,7 +116,7 @@
    ],
    "result": "no answer",
    "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "no answer"
+   "grade": "not asked"
   }
  },
  {
@@ -134,7 +134,7 @@
    "causes": [],
    "verdict": "normal",
    "seconds": 0.3,
-   "incident_id": "INC-0005",
+   "incident_id": "INC-0024",
    "grade": "right"
   },
   "llm_inside": null,
@@ -152,7 +152,7 @@
    "causes": [],
    "verdict": "normal",
    "seconds": 0.3,
-   "incident_id": "INC-0006",
+   "incident_id": "INC-0025",
    "grade": "right"
   },
   "llm_alone": {
@@ -164,10 +164,10 @@
    ],
    "result": "no answer",
    "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "no answer"
+   "grade": "not asked"
   },
   "llm_alone_30_days": {
-   "seconds": 0.2,
+   "seconds": 0.1,
    "calls": 1,
    "tokens": 0,
    "outcomes": [
@@ -175,7 +175,7 @@
    ],
    "result": "no answer",
    "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "no answer"
+   "grade": "not asked"
   }
  },
  {
@@ -198,8 +198,8 @@
     "CH-00037"
    ],
    "verdict": "PROVEN",
-   "seconds": 23.3,
-   "incident_id": "INC-0007",
+   "seconds": 17.6,
+   "incident_id": "INC-0026",
    "grade": "right"
   },
   "llm_inside": {
@@ -212,7 +212,7 @@
    ],
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 2.3,
+   "seconds": 0.3,
    "waited": 0.0,
    "leads": [],
    "orders_reported_by": [],
@@ -255,7 +255,7 @@
    "causes": [],
    "verdict": "INSUFFICIENT_EVIDENCE",
    "seconds": 2.5,
-   "incident_id": "INC-0008",
+   "incident_id": "INC-0027",
    "grade": "cannot tell"
   },
   "llm_alone": {
@@ -267,10 +267,10 @@
    ],
    "result": "no answer",
    "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "no answer"
+   "grade": "not asked"
   },
   "llm_alone_30_days": {
-   "seconds": 0.2,
+   "seconds": 0.1,
    "calls": 1,
    "tokens": 0,
    "outcomes": [
@@ -278,7 +278,7 @@
    ],
    "result": "no answer",
    "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "no answer"
+   "grade": "not asked"
   }
  },
  {
@@ -299,8 +299,8 @@
     "CH-00036"
    ],
    "verdict": "PROVEN",
-   "seconds": 15.6,
-   "incident_id": "INC-0009",
+   "seconds": 14.9,
+   "incident_id": "INC-0028",
    "grade": "right"
   },
   "llm_inside": {
@@ -353,7 +353,7 @@
    "causes": [],
    "verdict": "INSUFFICIENT_EVIDENCE",
    "seconds": 2.5,
-   "incident_id": "INC-0010",
+   "incident_id": "INC-0029",
    "grade": "cannot tell"
   },
   "llm_alone": {
@@ -365,7 +365,7 @@
    ],
    "result": "no answer",
    "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "no answer"
+   "grade": "not asked"
   },
   "llm_alone_30_days": {
    "seconds": 0.1,
@@ -376,7 +376,316 @@
    ],
    "result": "no answer",
    "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "no answer"
+   "grade": "not asked"
+  }
+ },
+ {
+  "platform": "tadam",
+  "fault": "wrong_promised_time",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "CH-00034"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "CH-00034"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 15.0,
+   "incident_id": "INC-0030",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "unavailable",
+   "reason": "Writing the report: the provider's limit was reached, and waiting for it would take too long",
+   "calls": 2,
+   "outcomes": [
+    "the provider's limit was reached",
+    "the provider's limit was reached"
+   ],
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.5,
+   "waited": 0.0,
+   "leads": [],
+   "orders_reported_by": [],
+   "report": {
+    "by": "template",
+    "sentences": [
+     "On time was 92.0% on 4 January 2027; normal is 95.9%. Jobs: no job failed.",
+     "56 of 56 past days have another number than when they were first published (On time). They moved by -4.2 to -2.2 points.",
+     "SUS-03 is one of the changes to blame: \"Kukatpally: Day is now promised by 04:00\".",
+     "The number breaks with SUS-03, and undoing it fixes the number.",
+     "Of 1155 records due on 2027-01-04: 49 wrongly marked late, 43 genuinely late in both runs, 1063 on time in both runs.",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "On time was 92.0% on 4 January 2027; normal is 95.9%. Jobs: no job failed",
+     "56 of 56 past days have another number than when they were first published (On time). They moved by -4.2 to -2.2 points",
+     "SUS-03: Kukatpally: Day is now promised by 04:00",
+     "The number breaks with this change, and undoing it fixes the number"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "CH-00034"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 2.5,
+   "incident_id": "INC-0031",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.1,
+   "calls": 1,
+   "tokens": 0,
+   "outcomes": [
+    "the provider's limit was reached"
+   ],
+   "result": "no answer",
+   "why": "the provider's limit was reached, and waiting for it would take too long",
+   "grade": "not asked"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.1,
+   "calls": 1,
+   "tokens": 0,
+   "outcomes": [
+    "the provider's limit was reached"
+   ],
+   "result": "no answer",
+   "why": "the provider's limit was reached, and waiting for it would take too long",
+   "grade": "not asked"
+  }
+ },
+ {
+  "platform": "tadam",
+  "fault": "corrected_then_wrong",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "CH-00036"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "CH-00036"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 11.8,
+   "incident_id": "INC-0032",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "unavailable",
+   "reason": "Writing the report: the provider's limit was reached, and waiting for it would take too long",
+   "calls": 2,
+   "outcomes": [
+    "the provider's limit was reached",
+    "the provider's limit was reached"
+   ],
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.5,
+   "waited": 0.0,
+   "leads": [],
+   "orders_reported_by": [],
+   "report": {
+    "by": "template",
+    "sentences": [
+     "On time was 92.5% on 4 January 2027; normal is 96.7%. Jobs: no job failed.",
+     "This has lasted since 14 December 2026. The weeks after that are not used as normal.",
+     "56 of 56 past days have another number than when they were first published (On time). They moved by -4.8 to -2.3 points.",
+     "SUS-10 is one of the changes to blame: \"Hebbal: Day is now promised by 04:00\".",
+     "The number breaks with SUS-10, and undoing it fixes the number.",
+     "Of 1155 records due on 2027-01-04: 44 wrongly marked late, 43 genuinely late in both runs, 1068 on time in both runs.",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "On time was 92.5% on 4 January 2027; normal is 96.7%. Jobs: no job failed",
+     "This has lasted since 14 December 2026. The weeks after that are not used as normal",
+     "56 of 56 past days have another number than when they were first published (On time). They moved by -4.8 to -2.3 points",
+     "SUS-10: Hebbal: Day is now promised by 04:00",
+     "The number breaks with this change, and undoing it fixes the number"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "CH-00036"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 2.6,
+   "incident_id": "INC-0033",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.1,
+   "calls": 1,
+   "tokens": 0,
+   "outcomes": [
+    "the provider's limit was reached"
+   ],
+   "result": "no answer",
+   "why": "the provider's limit was reached, and waiting for it would take too long",
+   "grade": "not asked"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.1,
+   "calls": 1,
+   "tokens": 0,
+   "outcomes": [
+    "the provider's limit was reached"
+   ],
+   "result": "no answer",
+   "why": "the provider's limit was reached, and waiting for it would take too long",
+   "grade": "not asked"
+  }
+ },
+ {
+  "platform": "tadam",
+  "fault": "vans_late",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [],
+   "finding": "real delay",
+   "verdict": "INSUFFICIENT_EVIDENCE"
+  },
+  "faultline": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 13.5,
+   "incident_id": "INC-0034",
+   "grade": "cannot tell"
+  },
+  "llm_inside": {
+   "status": "unavailable",
+   "reason": "Writing the report: the provider's limit was reached, and waiting for it would take too long",
+   "calls": 3,
+   "outcomes": [
+    "the provider's limit was reached",
+    "the provider's limit was reached",
+    "the provider's limit was reached"
+   ],
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.6,
+   "waited": 0.0,
+   "leads": [],
+   "orders_reported_by": [],
+   "report": {
+    "by": "template",
+    "sentences": [
+     "On time was 77.7% on 4 January 2027; normal is 95.9%. Jobs: no job failed.",
+     "The verdict is INSUFFICIENT_EVIDENCE: there is not enough evidence to say what caused the problem."
+    ],
+    "facts": [
+     "On time was 77.7% on 4 January 2027; normal is 95.9%. Jobs: no job failed"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "cannot_tell",
+    "causes": [],
+    "verdict": "INSUFFICIENT_EVIDENCE",
+    "checks": [
+     [
+      "job_history",
+      "fixed order"
+     ],
+     [
+      "older_changes",
+      "fixed order"
+     ],
+     [
+      "records_due",
+      "fixed order"
+     ]
+    ]
+   },
+   "fixed order": {
+    "said": "cannot_tell",
+    "causes": [],
+    "verdict": "INSUFFICIENT_EVIDENCE",
+    "checks": [
+     [
+      "job_history",
+      "fixed order"
+     ],
+     [
+      "older_changes",
+      "fixed order"
+     ],
+     [
+      "records_due",
+      "fixed order"
+     ]
+    ]
+   }
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 2.5,
+   "incident_id": "INC-0036",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.1,
+   "calls": 1,
+   "tokens": 0,
+   "outcomes": [
+    "the provider's limit was reached"
+   ],
+   "result": "no answer",
+   "why": "the provider's limit was reached, and waiting for it would take too long",
+   "grade": "not asked"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.2,
+   "calls": 1,
+   "tokens": 0,
+   "outcomes": [
+    "the provider's limit was reached"
+   ],
+   "result": "no answer",
+   "why": "the provider's limit was reached, and waiting for it would take too long",
+   "grade": "not asked"
   }
  }
 ]

@@ -113,6 +113,11 @@ flowchart LR
 Every incident here was made by us, so this shows what each part adds, and not how it would do at a real company. "Right" means the exact set of changes and no other, or "nothing is wrong" for a harmless day.
 
 <!-- readme -->
+| Right | Example Ferries, the invented company of our tests | Tadam, written by another team |
+| --- | --- | --- |
+| LLM alone | 7 of 22 | 1 of 1 (7 not asked, the free limit was used up) |
+| FAULTLINE without replay | 10 of 22 | 3 of 8 |
+| FAULTLINE | 21 of 22 | 7 of 8 |
 <!-- end -->
 
 [docs/RESULTS.md](docs/RESULTS.md) has every case and every miss.

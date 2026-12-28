@@ -37,6 +37,7 @@ sys.path.append(str(HERE.parent / "tests"))         # the test company lives wit
 import fleet            # noqa: E402
 import fleet_faults     # noqa: E402
 
+LIMIT = "limit was reached"
 NO_SANDBOX = "postgresql://nobody:nothing@127.0.0.1:1/none"
 METHODS = ("llm_alone", "without_replay", "faultline")
 
@@ -154,6 +155,8 @@ def said(run) -> dict:
 
 def grade(given: dict, truth: dict) -> str:
     """right, wrong or cannot tell. Naming one change too few or too many is wrong."""
+    if LIMIT in str(given.get("why")):
+        return "not asked"
     if "said" not in given:
         return "no answer"
     if truth["incident"] and not truth["causes"] and not truth["finding"]:      # nobody recorded what happened, so this is the honest answer
@@ -208,7 +211,14 @@ def one(fault: str, seed: int, folder: Path, platform: str = "ferry") -> dict:
 
 def cut_off(row: dict) -> bool:
     """The free limit of the provider was used up. That says nothing about the model, so the case is run again next time."""
-    return any("limit was reached" in str(row[part].get("why", "")) for part in ("llm_alone", "llm_alone_30_days"))
+    return any(LIMIT in str(row[part].get("why")) for part in ("llm_alone", "llm_alone_30_days"))
+
+
+def share(rows: list[dict], method: str, wanted: str = "right") -> str:
+    """Only the cases that the method could try are counted. The others are named, never hidden."""
+    grades = [r[method]["grade"] for r in rows]
+    missing = grades.count("not asked")
+    return f"{grades.count(wanted)} of {len(grades) - missing}" + (f" ({missing} not asked, the free limit was used up)" if missing and wanted == "right" else "")
 
 
 def table(rows: list[dict]) -> str:
@@ -216,7 +226,7 @@ def table(rows: list[dict]) -> str:
     for row in rows:
         cells = [f"{row[m]['grade']}" + (f" ({row[m]['verdict']})" if row[m].get("verdict") else f" (said: {row[m].get('said', '-')})") for m in METHODS]
         lines.append(f"| `{row['fault']}` | {' | '.join(cells)} |")
-    totals = [f"**{sum(r[m]['grade'] == 'right' for r in rows)} of {len(rows)}**" for m in METHODS]
+    totals = [f"**{share(rows, m)}**" for m in METHODS]
     return "\n".join(lines + [f"| Right | {' | '.join(totals)} |"])
 
 

@@ -2,7 +2,7 @@
 import pytest
 
 from bench import tadam
-from bench.run import PLATFORMS, evidence_for_llm, grade
+from bench.run import PLATFORMS, evidence_for_llm, grade, share
 from fleet import Fleet
 from fleet_faults import FAULTS, PASSWORD
 from kit import load, look
@@ -19,6 +19,14 @@ def test_the_benchmark_grades_the_exact_causes(given, wanted):
     nobody_knows = {"incident": True, "causes": [], "finding": None}        # nobody recorded why a service stopped
     assert grade({"said": "cannot_tell", "causes": []}, nobody_knows) == "right"
     assert grade({"said": "changes", "causes": ["A"]}, nobody_knows) == grade({"said": "real_delay", "causes": []}, nobody_knows) == "wrong"
+
+
+def test_a_question_that_the_free_limit_stopped_is_no_miss():
+    stopped = {"result": "no answer", "why": "the provider's limit was reached, and waiting for it would take too long"}
+    truth = {"incident": True, "causes": ["A"], "finding": None}
+    assert grade(stopped, truth) == "not asked"
+    rows = [{"llm_alone": {"grade": g}} for g in ("right", "wrong", "not asked")]
+    assert share(rows, "llm_alone").startswith("1 of 2 (1 not asked") and share(rows, "llm_alone", "wrong") == "1 of 2"
 
 
 def test_the_benchmark_gives_the_llm_the_evidence_but_no_secret(tmp_path):

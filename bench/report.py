@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from faultline.llm.client import LIST_PRICES
-from bench.run import HERE, METHODS, table
+from bench.run import HERE, METHODS, share, table
 
 PAGE = HERE.parent / "docs" / "RESULTS.md"
 NAMES = {"llm_alone": "LLM alone", "without_replay": "FAULTLINE without replay", "faultline": "FAULTLINE"}
@@ -18,7 +18,7 @@ GRADES = ("right", "wrong", "cannot tell", "no answer")
 def summary(rows: list[dict]) -> str:
     lines = ["| | Right | Wrong | Said it cannot tell | No answer |", "| --- | --- | --- | --- | --- |"]
     for m in METHODS:
-        lines.append(f"| {NAMES[m]} | " + " | ".join(f"{sum(r[m]['grade'] == g for r in rows)} of {len(rows)}" for g in GRADES) + " |")
+        lines.append(f"| {NAMES[m]} | " + " | ".join(share(rows, m, g) for g in GRADES) + " |")
     return "\n".join(lines)
 
 
@@ -26,7 +26,7 @@ def windows(rows: list[dict]) -> str:
     """The LLM alone, with the changes of 7 days and of 30 days."""
     lines = ["| The LLM alone sees the changes of | Right |", "| --- | --- |"]
     for name, days in (("llm_alone", "7 days (used in every other table)"), ("llm_alone_30_days", "30 days, as far back as FAULTLINE looks")):
-        lines.append(f"| {days} | {sum(r[name]['grade'] == 'right' for r in rows)} of {len(rows)} |")
+        lines.append(f"| {days} | {share(rows, name)} |")
     return "\n".join(lines)
 
 
@@ -34,10 +34,10 @@ def misses(rows: list[dict]) -> str:
     lines = []
     for m in METHODS:
         for r in rows:
-            if r[m]["grade"] == "right":
+            if r[m]["grade"] in ("right", "not asked"):
                 continue
             truth = r["truth"]
-            real = " + ".join(f"`{c}`" for c in truth["causes"]) or truth["finding"] or "nothing was wrong"
+            real = " + ".join(f"`{c}`" for c in truth["causes"]) or truth["finding"] or ("nobody can tell, because nobody recorded what happened" if truth["incident"] else "nothing was wrong")
             given = " + ".join(f"`{c}`" for c in r[m].get("causes", [])) or r[m].get("said", r[m].get("why", "")).replace("_", " ")
             lines.append(f"- **{NAMES[m]}, `{r['fault']}`:** said {given}. True answer: {real}.")
     return "\n".join(lines) or "None."
@@ -109,7 +109,7 @@ def short(rows: list[dict]) -> str:
     names = {"ferry": "Example Ferries, the invented company of our tests", "tadam": "Tadam, written by another team"}
     groups = {name: [r for r in rows if r["platform"] == name] for name in names}
     lines = [f"| Right | {' | '.join(names.values())} |", "| --- | --- | --- |"]
-    return "\n".join(lines + [f"| {NAMES[m]} | " + " | ".join(f"{sum(r[m]['grade'] == 'right' for r in own)} of {len(own)}" for own in groups.values()) + " |" for m in METHODS])
+    return "\n".join(lines + [f"| {NAMES[m]} | " + " | ".join(share(own, m) for own in groups.values()) + " |" for m in METHODS])
 
 
 def fill(page: Path, parts: dict[str, str]) -> None:

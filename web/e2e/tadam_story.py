@@ -207,7 +207,7 @@ def main():
 
         say("7. Another incident right after: a wrong promised time")
         before = newest()["incident_id"]
-        meera.goto(f"{TADAM}/staff/stations/KUK")
+        meera.goto(f"{TADAM}/staff/stations/PLM")
         expect(meera.get_by_label("Day, promised by")).to_have_value("14:00")
         meera.get_by_label("Day, promised by").fill("04:00")
         meera.get_by_role("button", name="Save changes").click()
@@ -221,7 +221,7 @@ def main():
         page.goto(f"{PAGE}/incidents/{second}")
         shot(page, "setting-proven")
         approve(page, second)
-        meera.goto(f"{TADAM}/staff/stations/KUK")
+        meera.goto(f"{TADAM}/staff/stations/PLM")
         meera.get_by_label("Day, promised by").fill("14:00")
         meera.get_by_role("button", name="Save changes").click()
         meera.get_by_role("dialog").get_by_role("button", name="Save changes").click()
@@ -234,7 +234,7 @@ def main():
 
         say("8. Memory knows the first mistake in other words, before it goes live")
         page.goto(f"{PAGE}/check")
-        page.get_by_label("Step", exact=True).select_option("parcel_promises")
+        page.locator("form select").first.select_option("parcel_promises")
         page.get_by_label(re.compile("SQL of this step")).fill(REWRITTEN)
         page.get_by_role("button", name="Check this SQL").click()
         answer = page.locator("section.checked")

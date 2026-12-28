@@ -1,0 +1,1197 @@
+{
+ "incident_id": "INC-0001",
+ "platform": "tadam",
+ "version": 1,
+ "created_at": "2026-12-28T22:52:43.529235Z",
+ "status": "awaiting_approval",
+ "summary": "On time shows 92.0% for 4 January 2027. Without the causes it is 96.3%",
+ "causes": [
+  "CH-00034 (Kukatpally: Day is now promised by 04:00)"
+ ],
+ "root_cause": "One change broke the number. Without it, the number is right.",
+ "confidence": "High",
+ "impact": [
+  "49 parcels wrongly marked late",
+  "43 parcels genuinely late in both runs",
+  "On time: 56 of 56 past days have another number than when they were first published. They moved by -4.2 to -2.2 points. The sandbox re-ran 8 of them with every cause undone, and 8 show the first published number again"
+ ],
+ "how_validated": [
+  "The whole pipeline ran again on a copy of the company's data with FIX-A. The real system was not touched",
+  "Every one of the parcels was compared with the same data without the causes",
+  "The number is 96.3% and is normal again",
+  "0 parcels still have a wrong result",
+  "0 parcels that really were late are hidden",
+  "0 other parcels changed",
+  "Without it the number is 92.0% again"
+ ],
+ "validate_after": [
+  "Run the pipeline. On time for 4 January 2027 should then be 96.3%",
+  "FAULTLINE sees the new run by itself, compares the parcels again and shows Recovered or Not recovered",
+  "If it says Not recovered, take the fix back"
+ ],
+ "causal_chain": [
+  {
+   "text": "On time was 92.0% on 4 January 2027; normal is 95.9%. Jobs: no job failed",
+   "evidence_ids": [
+    "EV-0001",
+    "EV-0002",
+    "EV-0005"
+   ]
+  },
+  {
+   "text": "56 of 56 past days have another number than when they were first published (On time). They moved by -4.2 to -2.2 points",
+   "evidence_ids": [
+    "EV-0002"
+   ]
+  },
+  {
+   "text": "SUS-03: Kukatpally: Day is now promised by 04:00",
+   "evidence_ids": [
+    "EV-0011"
+   ]
+  },
+  {
+   "text": "The number breaks with this change, and undoing it fixes the number",
+   "evidence_ids": [
+    "EV-0014",
+    "EV-0015",
+    "EV-0016",
+    "EV-0017"
+   ]
+  }
+ ],
+ "fixes": [
+  {
+   "fix_id": "FIX-A",
+   "title": "Put back 14:00, the value from before CH-00034",
+   "drafted_by": "faultline",
+   "kind": "setting",
+   "step": "delivery_promises.KUK.DAY.promised_time",
+   "file": "settings/delivery_promises/KUK/DAY",
+   "patch": "--- a/settings/delivery_promises/KUK/DAY\n+++ b/settings/delivery_promises/KUK/DAY\n@@ -1,2 +1,2 @@\n-04:00\n+14:00\n valid from 2027-01-04T16:36:00+00:00\n",
+   "patch_sha256": "c63a45bf17438a0b3b1ccb12d08c28538784bd3c578e0a770767e8d28b93adec",
+   "before_sha256": "e8e88a6a742e8c8b10f4055e5374ad59e2ea6354ac958261afb7d9778cba16d0",
+   "after_sha256": "fb4506210213175c1ef631304e7ee73094ed4cc322b2b02059f862514ccab225",
+   "changed_lines": 2,
+   "before": "04:00\nvalid from 2027-01-04T16:36:00+00:00\n",
+   "after": "14:00\nvalid from 2027-01-04T16:36:00+00:00\n",
+   "healed": {
+    "shown": "96.3%",
+    "today": "92.0%",
+    "repaired": 49,
+    "stay_bad": 43,
+    "example": {
+     "priority": "DAY",
+     "today": "bad",
+     "now": "good",
+     "right": "good",
+     "today_value": null,
+     "now_value": null
+    }
+   },
+   "would": null,
+   "risks": [
+    "What CH-00034 (Kukatpally: Day is now promised by 04:00) was meant to improve is lost"
+   ],
+   "value": 96.3,
+   "tests": {
+    "recovered": {
+     "passed": true,
+     "text": "The number is 96.3% and is normal again",
+     "records": null
+    },
+    "repaired": {
+     "passed": true,
+     "text": "0 parcels still have a wrong result",
+     "records": 0
+    },
+    "honest": {
+     "passed": true,
+     "text": "0 parcels that really were late are hidden",
+     "records": 0
+    },
+    "contained": {
+     "passed": true,
+     "text": "0 other parcels changed",
+     "records": 0
+    },
+    "reversible": {
+     "passed": true,
+     "text": "Without it the number is 92.0% again",
+     "records": null
+    }
+   },
+   "result": "pass",
+   "evidence_id": "EV-0032"
+  }
+ ],
+ "recommended": "FIX-A",
+ "not_drafted": [],
+ "rollback": [
+  "Give delivery_promises.KUK.DAY.promised_time its present value again",
+  "Run the pipeline again"
+ ],
+ "past_data": "Run the pipeline again for every day since 9 November 2026. The fix corrects only the days that are built again",
+ "unknowns": [
+  "The sandbox used copies of the days that the check needs, not the whole history",
+  "Nobody has checked whether another team depends on what is changed"
+ ],
+ "evidence": [
+  {
+   "evidence_id": "EV-0021",
+   "source": "Tadam database",
+   "request": "SELECT d.day, n.value FROM (SELECT DISTINCT promise_date AS day FROM parcels) d LEFT JOIN (SELECT day, on_time_pct AS value FROM daily_on_time) n ON n.day = d.day\nWHERE d.day <= (SELECT max(business_date) FROM runs) AND d.day > (SELECT max(business_date) FROM runs) - %s ORDER BY 1\n-- parameters: [57]",
+   "result": [
+    {
+     "day": "2026-11-09",
+     "value": 91.2
+    },
+    {
+     "day": "2026-11-10",
+     "value": 91.7
+    },
+    {
+     "day": "2026-11-11",
+     "value": 93.2
+    },
+    {
+     "day": "2026-11-12",
+     "value": 93.3
+    },
+    {
+     "day": "2026-11-13",
+     "value": 92.3
+    },
+    {
+     "day": "2026-11-14",
+     "value": 94.0
+    },
+    {
+     "day": "2026-11-15",
+     "value": 93.1
+    },
+    {
+     "day": "2026-11-16",
+     "value": 91.7
+    },
+    {
+     "day": "2026-11-17",
+     "value": 93.4
+    },
+    {
+     "day": "2026-11-18",
+     "value": 93.9
+    },
+    {
+     "day": "2026-11-19",
+     "value": 93.4
+    },
+    {
+     "day": "2026-11-20",
+     "value": 92.3
+    },
+    {
+     "day": "2026-11-21",
+     "value": 92.2
+    },
+    {
+     "day": "2026-11-22",
+     "value": 93.7
+    },
+    {
+     "day": "2026-11-23",
+     "value": 93.2
+    },
+    {
+     "day": "2026-11-24",
+     "value": 93.5
+    },
+    {
+     "day": "2026-11-25",
+     "value": 93.3
+    },
+    {
+     "day": "2026-11-26",
+     "value": 93.5
+    },
+    {
+     "day": "2026-11-27",
+     "value": 91.8
+    },
+    {
+     "day": "2026-11-28",
+     "value": 95.0
+    },
+    {
+     "day": "2026-11-29",
+     "value": 92.6
+    },
+    {
+     "day": "2026-11-30",
+     "value": 93.6
+    },
+    {
+     "day": "2026-12-01",
+     "value": 93.6
+    },
+    {
+     "day": "2026-12-02",
+     "value": 91.3
+    },
+    {
+     "day": "2026-12-03",
+     "value": 93.7
+    },
+    {
+     "day": "2026-12-04",
+     "value": 94.5
+    },
+    {
+     "day": "2026-12-05",
+     "value": 94.7
+    },
+    {
+     "day": "2026-12-06",
+     "value": 92.1
+    },
+    {
+     "day": "2026-12-07",
+     "value": 92.9
+    },
+    {
+     "day": "2026-12-08",
+     "value": 94.0
+    },
+    {
+     "day": "2026-12-09",
+     "value": 94.0
+    },
+    {
+     "day": "2026-12-10",
+     "value": 93.2
+    },
+    {
+     "day": "2026-12-11",
+     "value": 93.4
+    },
+    {
+     "day": "2026-12-12",
+     "value": 93.5
+    },
+    {
+     "day": "2026-12-13",
+     "value": 94.4
+    },
+    {
+     "day": "2026-12-14",
+     "value": 93.0
+    },
+    {
+     "day": "2026-12-15",
+     "value": 93.7
+    },
+    {
+     "day": "2026-12-16",
+     "value": 94.8
+    },
+    {
+     "day": "2026-12-17",
+     "value": 93.1
+    },
+    {
+     "day": "2026-12-18",
+     "value": 92.9
+    },
+    {
+     "day": "2026-12-19",
+     "value": 92.1
+    },
+    {
+     "day": "2026-12-20",
+     "value": 93.0
+    },
+    {
+     "day": "2026-12-21",
+     "value": 93.0
+    },
+    {
+     "day": "2026-12-22",
+     "value": 94.9
+    },
+    {
+     "day": "2026-12-23",
+     "value": 94.8
+    },
+    {
+     "day": "2026-12-24",
+     "value": 93.1
+    },
+    {
+     "day": "2026-12-25",
+     "value": 95.2
+    },
+    {
+     "day": "2026-12-26",
+     "value": 94.2
+    },
+    {
+     "day": "2026-12-27",
+     "value": 92.9
+    },
+    {
+     "day": "2026-12-28",
+     "value": 92.1
+    },
+    {
+     "day": "2026-12-29",
+     "value": 94.8
+    },
+    {
+     "day": "2026-12-30",
+     "value": 92.3
+    },
+    {
+     "day": "2026-12-31",
+     "value": 94.5
+    },
+    {
+     "day": "2027-01-01",
+     "value": 95.0
+    },
+    {
+     "day": "2027-01-02",
+     "value": 94.8
+    },
+    {
+     "day": "2027-01-03",
+     "value": 92.9
+    },
+    {
+     "day": "2027-01-04",
+     "value": 92.0
+    }
+   ],
+   "result_sha256": "91900096a657b0c79df8058835ea4be9c91a5b3e04b9c7730aedf530647f9d29",
+   "retrieved_at": "2026-12-28T22:52:40.238338Z"
+  },
+  {
+   "evidence_id": "EV-0022",
+   "source": "Tadam database",
+   "request": "SELECT day, (array_agg(on_time_pct ORDER BY run_id))[1] AS first, (array_agg(on_time_pct ORDER BY run_id DESC))[1] AS now, count(*) AS runs\nFROM published_results WHERE day > (SELECT max(business_date) FROM runs) - %s GROUP BY 1 ORDER BY 1\n-- parameters: [57]",
+   "result": [
+    {
+     "day": "2026-11-09",
+     "first": 94.8,
+     "now": 91.2,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-10",
+     "first": 95.4,
+     "now": 91.7,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-11",
+     "first": 96.4,
+     "now": 93.2,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-12",
+     "first": 96.5,
+     "now": 93.3,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-13",
+     "first": 95.8,
+     "now": 92.3,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-14",
+     "first": 96.8,
+     "now": 94.0,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-15",
+     "first": 96.0,
+     "now": 93.1,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-16",
+     "first": 95.4,
+     "now": 91.7,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-17",
+     "first": 97.1,
+     "now": 93.4,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-18",
+     "first": 97.3,
+     "now": 93.9,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-19",
+     "first": 96.9,
+     "now": 93.4,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-20",
+     "first": 96.5,
+     "now": 92.3,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-21",
+     "first": 95.5,
+     "now": 92.2,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-22",
+     "first": 96.8,
+     "now": 93.7,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-23",
+     "first": 96.7,
+     "now": 93.2,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-24",
+     "first": 96.9,
+     "now": 93.5,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-25",
+     "first": 96.6,
+     "now": 93.3,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-26",
+     "first": 97.3,
+     "now": 93.5,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-27",
+     "first": 94.9,
+     "now": 91.8,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-28",
+     "first": 97.2,
+     "now": 95.0,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-29",
+     "first": 95.5,
+     "now": 92.6,
+     "runs": 2
+    },
+    {
+     "day": "2026-11-30",
+     "first": 96.9,
+     "now": 93.6,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-01",
+     "first": 97.1,
+     "now": 93.6,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-02",
+     "first": 94.5,
+     "now": 91.3,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-03",
+     "first": 96.4,
+     "now": 93.7,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-04",
+     "first": 97.4,
+     "now": 94.5,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-05",
+     "first": 97.8,
+     "now": 94.7,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-06",
+     "first": 95.5,
+     "now": 92.1,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-07",
+     "first": 97.0,
+     "now": 92.9,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-08",
+     "first": 97.4,
+     "now": 94.0,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-09",
+     "first": 96.8,
+     "now": 94.0,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-10",
+     "first": 96.0,
+     "now": 93.2,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-11",
+     "first": 96.2,
+     "now": 93.4,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-12",
+     "first": 96.6,
+     "now": 93.5,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-13",
+     "first": 97.5,
+     "now": 94.4,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-14",
+     "first": 95.9,
+     "now": 93.0,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-15",
+     "first": 96.9,
+     "now": 93.7,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-16",
+     "first": 97.8,
+     "now": 94.8,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-17",
+     "first": 95.6,
+     "now": 93.1,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-18",
+     "first": 96.3,
+     "now": 92.9,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-19",
+     "first": 96.3,
+     "now": 92.1,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-20",
+     "first": 96.3,
+     "now": 93.0,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-21",
+     "first": 95.9,
+     "now": 93.0,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-22",
+     "first": 97.7,
+     "now": 94.9,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-23",
+     "first": 97.4,
+     "now": 94.8,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-24",
+     "first": 96.0,
+     "now": 93.1,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-25",
+     "first": 97.6,
+     "now": 95.2,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-26",
+     "first": 97.2,
+     "now": 94.2,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-27",
+     "first": 96.3,
+     "now": 92.9,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-28",
+     "first": 95.6,
+     "now": 92.1,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-29",
+     "first": 97.4,
+     "now": 94.8,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-30",
+     "first": 96.1,
+     "now": 92.3,
+     "runs": 2
+    },
+    {
+     "day": "2026-12-31",
+     "first": 97.4,
+     "now": 94.5,
+     "runs": 2
+    },
+    {
+     "day": "2027-01-01",
+     "first": 97.6,
+     "now": 95.0,
+     "runs": 2
+    },
+    {
+     "day": "2027-01-02",
+     "first": 98.0,
+     "now": 94.8,
+     "runs": 2
+    },
+    {
+     "day": "2027-01-03",
+     "first": 96.1,
+     "now": 92.9,
+     "runs": 2
+    },
+    {
+     "day": "2027-01-04",
+     "first": 96.3,
+     "now": 92.0,
+     "runs": 2
+    }
+   ],
+   "result_sha256": "a88cf73723783be49a7c549eb4d62e5fbe1a9d6c55d4a8085bb85ff74aebda6e",
+   "retrieved_at": "2026-12-28T22:52:40.246420Z"
+  },
+  {
+   "evidence_id": "EV-0023",
+   "source": "Tadam database",
+   "request": "SELECT d.day, n.value FROM (SELECT DISTINCT promise_date AS day FROM parcels) d LEFT JOIN (SELECT p.promise_date AS day, 100.0 * count(r.tracking_no) / count(*) AS value FROM parcels p LEFT JOIN delivery_results r ON r.tracking_no = p.tracking_no GROUP BY 1) n ON n.day = d.day\nWHERE d.day <= (SELECT max(business_date) FROM runs) AND d.day > (SELECT max(business_date) FROM runs) - %s ORDER BY 1\n-- parameters: [57]",
+   "result": [
+    {
+     "day": "2026-11-09",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-10",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-11",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-12",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-13",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-14",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-15",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-16",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-17",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-18",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-19",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-20",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-21",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-22",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-23",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-24",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-25",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-26",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-27",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-28",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-29",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-30",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-01",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-02",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-03",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-04",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-05",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-06",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-07",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-08",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-09",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-10",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-11",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-12",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-13",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-14",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-15",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-16",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-17",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-18",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-19",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-20",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-21",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-22",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-23",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-24",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-25",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-26",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-27",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-28",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-29",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-30",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-31",
+     "value": 100.0
+    },
+    {
+     "day": "2027-01-01",
+     "value": 100.0
+    },
+    {
+     "day": "2027-01-02",
+     "value": 100.0
+    },
+    {
+     "day": "2027-01-03",
+     "value": 100.0
+    },
+    {
+     "day": "2027-01-04",
+     "value": 100.0
+    }
+   ],
+   "result_sha256": "6d699766dd436b27fd7599439b7f1af418009a05a81c9bfb6364ec1adec1f4d5",
+   "retrieved_at": "2026-12-28T22:52:40.333746Z"
+  },
+  {
+   "evidence_id": "EV-0024",
+   "source": "Tadam",
+   "request": "Tadam does not publish this number",
+   "result": [],
+   "result_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+   "retrieved_at": "2026-12-28T22:52:40.335393Z"
+  },
+  {
+   "evidence_id": "EV-0025",
+   "source": "Tadam deployed SQL",
+   "request": "SELECT step, sql_text FROM step_versions ORDER BY step, version DESC\n-- then: table names after FROM and JOIN",
+   "result": [
+    [
+     "clean_scans",
+     "parcel_journeys"
+    ],
+    [
+     "delivery_promises",
+     "parcel_promises"
+    ],
+    [
+     "delivery_results",
+     "daily_on_time"
+    ],
+    [
+     "parcel_journeys",
+     "delivery_results"
+    ],
+    [
+     "parcel_journeys",
+     "parcel_promises"
+    ],
+    [
+     "parcel_promises",
+     "delivery_results"
+    ],
+    [
+     "parcels",
+     "parcel_journeys"
+    ],
+    [
+     "scans",
+     "clean_scans"
+    ],
+    [
+     "station_code_map",
+     "parcel_promises"
+    ]
+   ],
+   "result_sha256": "84a23b710f308ea78d394c76d44388212902db9ee05ed8f8308b024aeba47712",
+   "retrieved_at": "2026-12-28T22:52:40.345438Z"
+  },
+  {
+   "evidence_id": "EV-0026",
+   "source": "Tadam",
+   "request": "Settings of Tadam that the pipeline does not read",
+   "result": [
+    {
+     "name": "opening hours",
+     "can_alter": []
+    },
+    {
+     "name": "prices",
+     "can_alter": []
+    },
+    {
+     "name": "staff users",
+     "can_alter": []
+    },
+    {
+     "name": "help texts",
+     "can_alter": []
+    }
+   ],
+   "result_sha256": "2ff15619fc4d45442f493f2662e924bd4b88f5dc72c8061d491ec20e80fafa7a",
+   "retrieved_at": "2026-12-28T22:52:40.347007Z"
+  },
+  {
+   "evidence_id": "EV-0027",
+   "source": "Tadam database",
+   "request": "SELECT l.change_id AS ref, l.summary, l.before_value AS before_ref, l.after_value AS after_ref, l.changed_at AS effective_at, true AS logged,\n       CASE WHEN l.area = 'pipeline' THEN 'code' WHEN m.new_code IS NOT NULL THEN 'network' ELSE 'config' END AS layer,\n       CASE WHEN l.area = 'pipeline' THEN l.target\n            WHEN m.new_code IS NOT NULL THEN 'scans.station_code ' || l.target\n            WHEN h.item IS NOT NULL THEN 'delivery_promises.' || replace(h.item, ' ', '.') || '.promised_time'\n            WHEN l.area = 'station' THEN 'opening hours'\n            WHEN l.area = 'service' AND l.summary NOT LIKE '%%: days is now %%' THEN 'prices'\n            WHEN l.area = 'user' THEN 'staff users' WHEN l.area = 'setting' THEN 'help texts' ELSE l.area || 's.' || l.target END AS target,\n       CASE WHEN l.area = 'pipeline' THEN substring(l.after_value from '\\d+')::int\n            <= (SELECT max(version) FROM step_runs s WHERE s.step = l.target AND s.status = 'success') END AS ran,\n       m.old_code, m.new_code, h.item,\n       h.id = (SELECT max(id) FROM settings_history n WHERE n.setting = h.setting AND n.item = h.item) AS newest\nFROM change_log l\nLEFT JOIN station_code_map m ON l.area = 'station' AND m.new_code = l.target AND l.after_value = l.target\nLEFT JOIN (settings_history h JOIN services v ON v.service_code = split_part(h.item, ' ', 2))\n       ON l.area = 'station' AND h.setting = 'promised_time' AND h.valid_from = l.changed_at AND h.old_value = l.before_value\n      AND h.new_value = l.after_value AND l.summary LIKE '%%: ' || v.name || ' is now promised by %%'\nWHERE l.changed_at >= %s AND l.changed_at < %s AND NOT (l.area = 'setting' AND l.target = 'company date')\nORDER BY l.changed_at, l.change_id\n-- parameters: ['2026-12-28T00:00:00+00:00', '2027-01-06T00:00:00+00:00']",
+   "result": [
+    {
+     "ref": "CH-00014",
+     "summary": "KK Nagar now closes at 19:30",
+     "before_ref": "20:00",
+     "after_ref": "19:30",
+     "effective_at": "2026-12-29T16:47:00+00:00",
+     "logged": true,
+     "layer": "config",
+     "target": "opening hours",
+     "ran": null,
+     "old_code": null,
+     "new_code": null,
+     "item": null,
+     "newest": null
+    },
+    {
+     "ref": "CH-00015",
+     "summary": "Made the comment clearer (version 3)",
+     "before_ref": "version 2",
+     "after_ref": "version 3",
+     "effective_at": "2027-01-02T16:54:00+00:00",
+     "logged": true,
+     "layer": "code",
+     "target": "clean_scans",
+     "ran": true,
+     "old_code": null,
+     "new_code": null,
+     "item": null,
+     "newest": null
+    },
+    {
+     "ref": "CH-00034",
+     "summary": "Kukatpally: Day is now promised by 04:00",
+     "before_ref": "14:00",
+     "after_ref": "04:00",
+     "effective_at": "2027-01-04T16:36:00+00:00",
+     "logged": true,
+     "layer": "config",
+     "target": "delivery_promises.KUK.DAY.promised_time",
+     "ran": null,
+     "old_code": null,
+     "new_code": null,
+     "item": "KUK DAY",
+     "newest": true
+    }
+   ],
+   "result_sha256": "3300311ac6fd43a61ae08ce661423520363c347d486bc4feb043a4398f9d9ca0",
+   "retrieved_at": "2026-12-28T22:52:40.356408Z"
+  },
+  {
+   "evidence_id": "EV-0028",
+   "source": "Tadam database",
+   "request": "SELECT min(r.delivered_at) AS first_bad_at FROM parcels p LEFT JOIN delivery_results r ON r.tracking_no = p.tracking_no WHERE p.promise_date = %s AND NOT r.on_time\n-- parameters: ['2027-01-04']",
+   "result": [
+    {
+     "first_bad_at": "2027-01-04T03:31:17+00:00"
+    }
+   ],
+   "result_sha256": "62d0392733c2fa998c5091cb62c5e210c1437bb5b6d913c4aa75ed0426302143",
+   "retrieved_at": "2026-12-28T22:52:40.375916Z"
+  },
+  {
+   "evidence_id": "EV-0029",
+   "source": "Tadam database",
+   "request": "Copy raw tables to the sandbox for ['2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21', '2026-12-28', '2027-01-04'], record IDs replaced",
+   "result": [
+    {
+     "table": "delivery_promises",
+     "rows": 36
+    },
+    {
+     "table": "parcels",
+     "rows": 10721
+    },
+    {
+     "table": "scans",
+     "rows": 64915
+    },
+    {
+     "table": "station_code_map",
+     "rows": 0
+    }
+   ],
+   "result_sha256": "5172f1d3b7cce15c5c913ef014bee2a2abc65aea0183f62372ac6f1de17af302",
+   "retrieved_at": "2026-12-28T22:52:41.557187Z"
+  },
+  {
+   "evidence_id": "EV-0030",
+   "source": "sandbox",
+   "request": "Run the pipeline. Every cause undone: the comparison for every fix",
+   "result": {
+    "values": {
+     "on_time_pct": 96.3,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "76812ff742d34ed006bb94040c45b449f202828fcbbc50d5ce4e7c20ee79ed49",
+   "retrieved_at": "2026-12-28T22:52:42.034063Z"
+  },
+  {
+   "evidence_id": "EV-0031",
+   "source": "sandbox",
+   "request": "Run the pipeline. As it is now, without a fix",
+   "result": {
+    "values": {
+     "on_time_pct": 92.0,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "353941ef9e49d23a9ccd846546315973acfb7f460292b266961f30f2eff14bd5",
+   "retrieved_at": "2026-12-28T22:52:42.475792Z"
+  },
+  {
+   "evidence_id": "EV-0032",
+   "source": "sandbox",
+   "request": "Run the pipeline. With FIX-A: Put back 14:00, the value from before CH-00034",
+   "result": {
+    "values": {
+     "on_time_pct": 96.3,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "76812ff742d34ed006bb94040c45b449f202828fcbbc50d5ce4e7c20ee79ed49",
+   "retrieved_at": "2026-12-28T22:52:43.080485Z"
+  },
+  {
+   "evidence_id": "EV-0033",
+   "source": "sandbox",
+   "request": "Run the pipeline. After FIX-A was taken back",
+   "result": {
+    "values": {
+     "on_time_pct": 92.0,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "353941ef9e49d23a9ccd846546315973acfb7f460292b266961f30f2eff14bd5",
+   "retrieved_at": "2026-12-28T22:52:43.523065Z"
+  }
+ ],
+ "decisions": [],
+ "run_key": "410174747c574902053cc25b5e9a9aa0b693da952e93d8f31308bb3ab4ccf3f7",
+ "recovery": null,
+ "ai": {
+  "status": "unavailable",
+  "reason": "no SQL was changed, and the first wrong step is not known",
+  "drafts": 0,
+  "asked_again": false,
+  "calls": []
+ }
+}
