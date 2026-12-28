@@ -40,4 +40,5 @@ it("says for a missing part what it is good for, what to write and an example, a
   const page = html({ ...found, items: [found.items[0], { ...found.items[1], hint }] });
   expect(page).toMatch(/What to write[\s\S]*Only listed changes can be tested[\s\S]*what was changed[\s\S]*Changes\(/);
   expect(page.split("What to write")).toHaveLength(2);
+  expect(page).toContain("<code>changes</code>: what was changed");
 });
