@@ -109,7 +109,7 @@ export function Layers({ report }: { report: Report }) {
         {stopped && <line className="wall" x1={cut(top(emptyFrom))} y1={top(emptyFrom)} x2={cut(bottom)} y2={bottom} />}
         {layers.map((l, i) => <text key={i} x="14" y={top(i) + step / 2 + 6} className="name">{l.title}</text>)}
         <text x="14" y={top(layers.length) + 24} className="name">{metric}</text>
-        <text x="14" y={height - 6} className="note">{past.length > 1 ? [past[0], past[past.length - 1]].map((p) => (small ? dayText(p.day).replace(/ \d{4}$/, "") : dayText(p.day))).join(" to ") : ""}</text>
+        <text x="14" y={height - 6} className="note">{past.length < 2 ? "" : small ? `The ${past.length} days before` : `${dayText(past[0].day)} to ${dayText(past[past.length - 1].day)}`}</text>
         <text x={beside} y={height - 6} className="note">{dayText(d.day)}</text>
       </svg>
       {!broken && wrong && (known.length > 0 || stopped) && <figcaption>{says}</figcaption>}
