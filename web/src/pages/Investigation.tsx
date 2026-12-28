@@ -19,7 +19,12 @@ import { FIX_WORDS, inWords, metricValue, timeText, titleOf, verdictWords } from
 import { isOver, useIncidents, useInvestigation } from "../live";
 import type { Report } from "../types";
 
-const none = (id: string, all: string) => <main className="message"><h1>No investigation called {id}</h1><p><a href={all}>See all incidents</a></p></main>;
+const none = (id: string, all: string) => (
+  <>
+    <Top isSaved={all === "/saved"} />
+    <main className="message"><h1>No investigation called {id}</h1><p><a href={all}>See all incidents</a></p></main>
+  </>
+);
 
 /** One investigation from the API. It updates from real events until the investigation is over. */
 export function InvestigationPage({ id }: { id: string }) {
@@ -29,7 +34,7 @@ export function InvestigationPage({ id }: { id: string }) {
   return (
     <>
       <Top isSaved={false} connected={connected} />
-      <main className="message" role="status">{connected ? `Loading ${id}` : <><h1>Connection lost</h1><p>Trying again.</p></>}</main>
+      <main className="message" role="status">{connected ? `Loading ${id}` : <><h1>Connection lost</h1><p>Trying again. Is FAULTLINE running?</p></>}</main>
     </>
   );
 }
@@ -43,7 +48,7 @@ export function NewestPage() {
       <Top isSaved={false} connected={connected} />
       <main className="message" role="status">
         <h1>{!connected ? "Connection lost" : rows ? "Watching the platform" : "Loading"}</h1>
-        <p>{!connected ? "Trying again." : "The next pipeline run opens here by itself."}</p>
+        <p>{!connected ? "Trying again. Is FAULTLINE running?" : "The next pipeline run opens here by itself."}</p>
       </main>
     </>
   );
