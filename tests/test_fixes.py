@@ -38,7 +38,7 @@ def test_the_honest_fix_passes_and_the_cover_up_is_rejected(merged):
     assert package.status == "awaiting_approval" and package.version == 1
     fix, cover_up = package.chosen(), package.fixes[1]
     assert fix.fix_id == "FIX-A" and fix.file == "models/arrivals.sql" and list(fix.tests) == TESTS
-    assert fix.result == "pass" and all(t.passed for t in fix.tests.values()) and fix.value == pytest.approx(96.4, abs=0.1)
+    assert fix.result == "pass" and all(t.passed for t in fix.tests.values()) and fix.value == pytest.approx(95.8, abs=0.1)
     # The cover-up shows a better number than the right fix, and is still the wrong one.
     assert cover_up.result == "reject" and cover_up.value > fix.value and cover_up.tests["recovered"].passed
     assert not cover_up.tests["honest"].passed and cover_up.tests["honest"].records > 0

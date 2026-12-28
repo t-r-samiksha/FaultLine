@@ -73,7 +73,8 @@ def test_sql_that_shifts_every_day_is_proven(seed, tmp_path):
     assert answer_of(run) == ("PROVEN", None) and blamed(run) == truth.causes
     # Today looks normal beside the rebuilt past days, so only the first published numbers show the drop.
     assert max(d.now for d in run.detection.changed_days) < min(d.first for d in run.detection.changed_days) - 5
-    assert run.location.first_bad_step == "arrivals"
+    # The rebuilt steps look the same on every day. This company keeps no older measurements of them, and that is said instead of guessed.
+    assert run.location.first_bad_step is None and any("keeps no earlier measurements of its steps" in text for text in run.location.missing)
     days = run.impact.past_days
     assert len(days) == DAYS - 1 and all(d.now < d.first for d in days)
     again = {d.day: d for d in days if d.undone is not None}
@@ -96,12 +97,12 @@ def test_a_fault_of_today_leaves_the_past_alone(tmp_path):
 
 
 def test_a_setting_rewritten_for_all_time_is_noticed_but_not_blamed_on_anyone(tmp_path):
-    """Its history was changed too, so no record shows what happened. The place is still found."""
+    """Its history was changed too, so no record shows what happened, and every past day changed in the same way."""
     load(None, yesterday=True)
     change("UPDATE fleet_ops.settings SET value = '-30' WHERE harbour = 'H5' AND name = 'allowed'", rerun=True)
     run = look(tmp_path)
     assert run.detection.status == "incident" and len(run.detection.changed_days) == 56
-    assert ("harbour", "H5") in [(s.field, s.value) for s in run.location.shared_by_affected]
+    assert any("Past days changed too" in text for text in run.location.missing)
     assert run.verdict.verdict == "INSUFFICIENT_EVIDENCE" and run.verdict.cause_ids == []
 
 

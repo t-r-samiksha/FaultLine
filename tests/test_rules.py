@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
+from faultline.assistant import match
 from faultline.again import pointed_to
 from faultline.api import worker as worker_module
 from faultline.connectors.base import Fact, Undo
@@ -480,6 +481,20 @@ ROWS = [{"ref": "CHG-111", "target": "fct_a.on_time", "summary": "Tidied", "befo
 ])
 def test_what_a_note_points_to(note, found):
     assert [row["ref"] for row in pointed_to(note, ROWS)] == found
+
+
+@pytest.mark.parametrize("note, found", [
+    ("The lookup in totals was removed", ["A"]), ("what is allowed at K7 was changed", ["B"]), ("K7 is closed", []), ("somebody changed what is allowed", []), ("Totally unclear", [])])
+def test_a_note_can_name_a_step_without_an_underscore_or_a_place_with_two_characters(note, found):
+    """Many companies call a step "totals" and a place "K7"."""
+    rows = [{"ref": "A", "target": "totals", "summary": "Tidied", "before_ref": "v1", "after_ref": "v2"}, {"ref": "B", "target": "settings.K7.allowed", "summary": "Changed", "before_ref": "20", "after_ref": "21"}]
+    assert [row["ref"] for row in pointed_to(note, rows)] == found
+
+
+@pytest.mark.parametrize("quote, found", [("Tidied totals, it is simpler now", True), ("totals look fine", False), ("Set allowed of K7 to 21", False), ("It is simpler now", False)])
+def test_a_team_note_can_name_a_step_without_an_underscore(quote, found):
+    row = {"ref": "A", "target": "totals", "summary": "Tidied the SQL", "before_ref": "v1", "after_ref": "v2", "effective_at": "2030-01-08T05:00:00+00:00"}
+    assert bool(match(quote, datetime(2030, 1, 8, 9, tzinfo=timezone.utc), [row])) is found
 
 
 def test_the_rule_for_a_missing_run():

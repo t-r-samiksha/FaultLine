@@ -1,21 +1,20 @@
 """Save real approval packages in docs/packages/, as JSON and as Markdown. The AI is used when it is set up, as in a normal run.
 
-    python -m bench.packages                                    all of them. It resets the Mini FedEx data
-    python -m bench.packages --faults wrong_timezone
+    python -m bench.packages                                    all of them: one for each kind of fix, on the test company
+    python -m bench.packages --platform tadam                   the same on Tadam. Start it first: docker compose up -d --build
 """
 import argparse
 import tempfile
 from pathlib import Path
 
-from bench.run import load
-from demo_connectors.mini_fedex import MiniFedexConnector
+from bench.run import PLATFORMS
 from faultline.env import load_env
 from faultline.fixes import WRITTEN_BY, Package, as_markdown, propose
 from faultline.investigate import investigate
 from faultline.llm.client import LLMClient
 
 OUT = Path(__file__).parent.parent / "docs" / "packages"
-FAULTS = ["station_merge", "wrong_timezone", "earlier_promise", "resent_batch"]
+FAULTS = {"ferry": ["two_changes", "wrong_clock_setting", "every_day", "sent_twice"], "tadam": ["merge_and_sql", "wrong_promised_time"]}
 
 
 def write_index() -> None:
@@ -32,19 +31,23 @@ def write_index() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Save real approval packages in docs/packages/")
-    parser.add_argument("--faults", nargs="+", default=FAULTS)
+    parser.add_argument("--faults", nargs="+")
+    parser.add_argument("--platform", choices=list(PLATFORMS), default="ferry")
     args = parser.parse_args()
     load_env()
     OUT.mkdir(parents=True, exist_ok=True)
-    for fault in args.faults:
-        load(fault, 1)
-        with tempfile.TemporaryDirectory() as folder, MiniFedexConnector() as connector:
-            report = investigate(connector, MiniFedexConnector.main_metric, folder=Path(folder))
-        with MiniFedexConnector() as connector:
+    platform = PLATFORMS[args.platform]
+    chosen = platform.connector()
+    for fault in args.faults or FAULTS[args.platform]:
+        platform.load(fault, 1)
+        with tempfile.TemporaryDirectory() as folder, chosen() as connector:
+            report = investigate(connector, chosen.main_metric, folder=Path(folder))
+        with chosen() as connector:
             package = propose(connector, report, llm=LLMClient.from_env())
-        (OUT / f"{fault}.json").write_text(package.model_dump_json(indent=1) + "\n", encoding="utf-8")
-        (OUT / f"{fault}.md").write_text(as_markdown(package), encoding="utf-8")
-        print(f"{fault}: {package.status}, {len(package.fixes)} fixes, AI {package.ai.status}", flush=True)
+        name = f"{args.platform}-{fault}"
+        (OUT / f"{name}.json").write_text(package.model_dump_json(indent=1) + "\n", encoding="utf-8")
+        (OUT / f"{name}.md").write_text(as_markdown(package), encoding="utf-8")
+        print(f"{name}: {package.status}, {len(package.fixes)} fixes, AI {package.ai.status}", flush=True)
     write_index()
 
 

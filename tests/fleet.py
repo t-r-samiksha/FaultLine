@@ -3,6 +3,7 @@
 Its number is the share of crossings that arrive in time. It has two schemas: fleet_ops holds what the ships send and what people set,
 fleet_dwh is what the pipeline builds. Steps: clean_calls > trips > arrivals > daily. A crossing sends three calls: left, near, arrived."""
 import os
+import time
 from datetime import date, datetime, timedelta, timezone
 
 import psycopg
@@ -15,7 +16,7 @@ READER_URL = os.getenv("TEST_READER_URL", "postgresql://faultline_reader:reader@
 TODAY, DAYS, A_DAY = date(2030, 3, 12), 57, 240        # today plus eight weeks. 40 crossings a day to each harbour
 JOB, RUN_HOUR = "fleet_job", 23
 HARBOURS, PIERS = ["H1", "H2", "H3", "H4", "H5", "H6"], ["North", "South"]
-LATER = ("H3", "H4")            # their ships may arrive 45 minutes after the plan. H1 and H2 have 60 minutes, H5 and H6 have 20
+LATER = ("H3", "H4")            # their ships may arrive 45 minutes after the plan. H1 has 60 minutes, H5 and H6 have 20. H2 has no limit of its own, so the 10 minutes of the SQL are right for it
 
 STEPS = {
     "clean_calls": """-- keep the first copy of each call
@@ -74,12 +75,12 @@ FROM (SELECT date '{TODAY}' - g AS d FROM generate_series(0, {DAYS - 1}) g) days
 WITH trip AS (
   SELECT c.*, planned_left + pg_temp.mix('l{{seed}}' || crossing, 10) * interval '1 minute' AS left_at,
          planned_local AT TIME ZONE 'UTC' - interval '2 hours' + (CASE WHEN harbour IN ('H3', 'H4') THEN 15 + pg_temp.mix('a{{seed}}' || crossing, 14) ELSE pg_temp.mix('a{{seed}}' || crossing, 35) - 40 END
-           + CASE WHEN pg_temp.mix('w{{seed}}' || crossing, 100) >= 4 THEN 0 WHEN harbour IN ('H3', 'H4') THEN 31 ELSE 101 END) * interval '1 minute' AS arrived_at
+           + CASE WHEN pg_temp.mix('w{{seed}}' || crossing, 100) >= 4 THEN 0 WHEN harbour IN ('H3', 'H4') THEN 31 WHEN harbour = 'H2' THEN 51 ELSE 101 END) * interval '1 minute' AS arrived_at
   FROM fleet_ops.crossings c)
 INSERT INTO fleet_ops.calls SELECT row_number() OVER (ORDER BY due_on, crossing, k.place), crossing, harbour, k.kind, k.at, k.at + (5 + pg_temp.mix(crossing || k.kind, 20)) * interval '1 second',
        to_char(due_on, 'YYYYMMDD') || '-' || harbour
 FROM trip CROSS JOIN LATERAL (VALUES (1, 'left', left_at), (2, 'near', arrived_at - interval '12 minutes'), (3, 'arrived', arrived_at)) k(place, kind, at);
-INSERT INTO fleet_ops.settings SELECT h, 'allowed', CASE WHEN h IN ('H3', 'H4') THEN '45' WHEN h IN ('H1', 'H2') THEN '60' ELSE '20' END, timestamptz '{BEGAN}' FROM unnest(ARRAY{HARBOURS}) h
+INSERT INTO fleet_ops.settings SELECT h, 'allowed', CASE WHEN h IN ('H3', 'H4') THEN '45' WHEN h = 'H1' THEN '60' ELSE '20' END, timestamptz '{BEGAN}' FROM unnest(ARRAY{HARBOURS}) h WHERE h <> 'H2'
   UNION ALL SELECT h, 'hours_ahead', '2', timestamptz '{BEGAN}' FROM unnest(ARRAY['all'] || ARRAY{HARBOURS}) h;
 INSERT INTO fleet_ops.settings VALUES ('H6', 'allowed', '21', '{MIDNIGHT - timedelta(days=14)}');       -- an old harmless change that nobody logged
 INSERT INTO fleet_ops.services VALUES ('radio_gateway', true, 5000), ('tide_service', true, 5000);
@@ -117,6 +118,7 @@ def run(conn, day: date = TODAY) -> None:
     number = conn.execute("SELECT coalesce(max(run_no), 0) + 1 FROM fleet_ops.runs").fetchone()[0]
     newest = conn.execute("SELECT max(finished_at) + interval '1 minute' FROM fleet_ops.runs").fetchone()[0]
     at, failed = max(filter(None, (day_start(day) + timedelta(hours=RUN_HOUR), newest))), None
+    at += timedelta(microseconds=time.time_ns() // 1000 % 10**6)        # as in real life, no two runs begin at exactly the same time
     for step in STEPS:
         version, body = conn.execute("SELECT version, body FROM fleet_ops.sql_versions WHERE step = %s ORDER BY version DESC LIMIT 1", (step,)).fetchone()
         status, message = ("skipped", f"Not run, because {failed} failed") if failed else ("success", None)

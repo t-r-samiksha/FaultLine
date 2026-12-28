@@ -156,7 +156,9 @@ def storm():
     ("code", "route planner", "What route planner can write to, as an entry in the system inventory"),
     ("infra", "fleet database", "What fleet database wrote to"),
 ])
-def test_not_ruled_out_is_open(layer, target, settles, storm, tmp_path):
+def test_not_ruled_out_is_open(layer, target, settles, storm, tmp_path, monkeypatch):
+    listed = Fleet.components       # the company's inventory says that its database can write to the calls
+    monkeypatch.setattr(Fleet, "components", lambda self: (fact := listed(self), fact.result.append({"name": "fleet database", "can_alter": ["fleet_ops.calls"]}))[0])
     with saved_copy("fleet_ops.change_log"):
         with fleet.connect() as conn:
             fleet.log(conn, "FC-1", layer, target, "Small tidy-up", MIDNIGHT)
@@ -165,7 +167,7 @@ def test_not_ruled_out_is_open(layer, target, settles, storm, tmp_path):
     assert all({s.suspect_id: s for s in run.suspects}[i].status == "open" for i in run.replay.not_ruled_out)
     suspect = next(s for s in run.suspects if s.change_ref == "FC-1")
     assert suspect.suspect_id in run.replay.not_ruled_out
-    if layer != "infra":        # this one was never dropped, so it keeps its own reason
+    if layer == "code":        # the others were never dropped, so they keep their own reason
         assert suspect.reason.endswith("but it was not ruled out")
     assert any("FC-1" in text and settles in text for text in run.verdict.would_settle), run.verdict.would_settle
     found = next(c.text for c in run.checks if c.result == "supports" and c.suspect_id is None)       # it still says what was found
@@ -228,12 +230,12 @@ WHERE c.crossing = k.crossing AND c.due_on = '{TODAY}' AND c.pier = '{truth.plac
 
 @pytest.mark.parametrize("hidden, limit, level", [(3, 3, "S1"), (1, 3, "S3")])
 def test_hidden_important_records_count_when_another_number_is_wrong_too(hidden, limit, level, tmp_path, monkeypatch):
-    """A small fault: 8 crossings disappear, some of them medical, and 10 others arrive 3 hours late."""
+    """A small fault: 8 crossings disappear, some of them medical, and 14 others arrive 3 hours late."""
     monkeypatch.setattr(Fleet, "priority_limit", limit)
     load(None)
     pick = (f"SELECT crossing FROM fleet_ops.crossings WHERE due_on = '{TODAY}' AND class = '%s' ORDER BY md5(crossing) LIMIT %s OFFSET %s")
     change(*(f"DELETE FROM fleet_ops.calls WHERE kind = 'arrived' AND crossing IN ({pick % chosen})" for chosen in (("medical", hidden, 0), ("passenger", 10 - hidden, 0))),
-           LATE_ARRIVALS + f"k.crossing IN ({pick % ('passenger', 10, 100)})", rerun=True)
+           LATE_ARRIVALS + f"k.crossing IN ({pick % ('passenger', 14, 100)})", rerun=True)
     run = look(tmp_path)
     assert run.detection.status == "incident" and [n.status for n in run.watched] == ["incident"]
     assert max(abs(n.change) for n in [run.detection] + run.watched) < 5        # by size alone it is S3

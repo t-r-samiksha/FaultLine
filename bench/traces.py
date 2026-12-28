@@ -1,6 +1,6 @@
 """Save the final reasoning trace of every benchmark incident in docs/traces/, as JSON and as Markdown.
 
-    python -m bench.traces results-mini_fedex-seed-1.json results-demo_courier-seed-1.json
+    python -m bench.traces results-ferry-seed-1.json results-tadam-seed-1.json
 """
 import json
 import sys

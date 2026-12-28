@@ -174,7 +174,8 @@ COMMON = set("the and from with for now was were has have had its this that not 
 
 
 def words(text: str) -> set[str]:
-    return {w for w in re.split(r"[^A-Za-z0-9_/:]+", text) if len(w) > 2 and w.lower() not in COMMON}
+    """Short words say nothing, except a letter with a digit, such as K7: many companies call a place or a machine so."""
+    return {w for w in re.split(r"[^A-Za-z0-9_/:]+", text) if w.lower() not in COMMON and (len(w) > 2 or re.fullmatch(r"[A-Za-z]\d|\d[A-Za-z]", w))}
 
 
 def is_name(word: str) -> bool:
@@ -185,8 +186,8 @@ def is_name(word: str) -> bool:
 def match(quote: str, written: datetime, rows: list[dict]) -> dict | None:
     """The one change in the platform's records that this quote is about, or None.
 
-    It uses the note's own words, never the LLM's. The two must share a name and another word, and the change must
-    have happened shortly before the note was written."""
+    It uses the note's own words, never the LLM's. The two must share a name, or the whole name of what was changed, and another
+    word, and the change must have happened shortly before the note was written."""
     said, best = {w.lower() for w in words(quote)}, []
     for row in rows:
         gap = written - datetime.fromisoformat(row["effective_at"])
@@ -195,7 +196,7 @@ def match(quote: str, written: datetime, rows: list[dict]) -> dict | None:
         shared = {w for w in words(" ".join(filter(None, (row["target"], row["summary"], row["before_ref"], row["after_ref"]))))
                   | {part for w in (row["target"], row["after_ref"] or "") for part in words(w.replace("_", " "))}
                   if w.lower() in said}
-        if len({w.lower() for w in shared}) >= 2 and any(is_name(w) for w in shared):
+        if len({w.lower() for w in shared}) >= 2 and any(is_name(w) or w.lower() == row["target"].lower() for w in shared):
             best.append((len({w.lower() for w in shared}), row))
     top = [row for score, row in best if score == max(s for s, _ in best)]
     return top[0] if len(top) == 1 else None        # a tie tells us nothing

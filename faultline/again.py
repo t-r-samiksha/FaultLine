@@ -36,8 +36,9 @@ def pointed_to(note: str, rows: list[dict]) -> list[dict]:
     said, found = {w.lower() for w in re.findall(r"[\w.-]+", note)} | {w.lower() for w in words(note)}, []
     said |= {w.strip(".-") for w in said}
     for row in rows:
-        names = {part.lower() for part in re.split(r"[./]", row["target"]) if "_" in part}
-        if has_id(note, row["ref"]) or names & said:
+        parts = [part.lower() for part in re.split(r"[./]", row["target"])]
+        # A step called "arrivals" has no underscore. A setting of one place is meant when the note names both the place and the setting.
+        if has_id(note, row["ref"]) or {part for part in parts if "_" in part} & said or set(parts[1:] or parts) <= said:
             found.append(row)
     for text in sentences(note):
         # Written long after the change, so the time says nothing here. Every row is compared as if it had just happened.

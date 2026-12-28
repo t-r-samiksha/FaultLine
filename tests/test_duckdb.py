@@ -25,7 +25,10 @@ def test_a_fault_is_proven_in_duckdb_and_the_file_stays_as_it_was(case, causes, 
         assert run.verdict.verdict == "PROVEN" and sorted(s.change_ref for s in run.suspects if s.suspect_id in run.verdict.cause_ids) == causes
         assert not [e.evidence_id for e in run.evidence if "not available: " in e.request]      # every question works in this database too
         package = propose(connector, run)
-        assert package.recommended and package.status == "awaiting_approval"
+        if case == "proven":
+            assert package.recommended and package.status == "awaiting_approval"
+        else:       # one patch changes one step. Each half alone leaves the number wrong, so none is offered as the answer
+            assert package.status == "no_fix" and package.recommended is None and {fix.result for fix in package.fixes} == {"reject"}
     text = (tmp_path / f"{run.incident_id}.json").read_text(encoding="utf-8")
     assert '"complete": true' in text and not re.search(r"\bO\d{7}\b", text)
     assert hashlib.sha256(file.read_bytes()).hexdigest() == before
