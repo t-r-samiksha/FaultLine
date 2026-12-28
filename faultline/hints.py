@@ -14,7 +14,7 @@ HINTS = {
     "Read-only login": Hint(good_for="FAULTLINE must not be able to change anything, so it refuses to start with a login that can write",
                             write="Make a login of its own that can only read, and put its address in .env as PLATFORM_DB_URL",
                             example="CREATE ROLE reader LOGIN PASSWORD '...'; GRANT USAGE ON SCHEMA build TO reader; GRANT SELECT ON ALL TABLES IN SCHEMA build TO reader;"),
-    "The number": Hint(good_for="Everything starts with it: is the newest value normal for this weekday? Five earlier values of the same weekday are needed",
+    "The number": Hint(good_for="Everything starts with it: is the newest value normal for this weekday? Four earlier values of the same weekday are needed",
                        write="`number`: a query for day and value. In a full connector: metric_history and metric_sql",
                        example='number = TheNumber("revenue", "Revenue", step="daily", kind="amount", unit="EUR", sql="SELECT day, revenue AS value FROM daily")'),
     "Days without a number": Hint(good_for="A day that is left out looks as if nothing was missing, so a stopped pipeline would not be noticed",

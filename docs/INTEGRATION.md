@@ -4,14 +4,67 @@ FAULTLINE is a Python package. You install it, write **one connector file in you
 
 **What works today:** pipelines whose steps are SQL, in PostgreSQL, dbt on PostgreSQL, or DuckDB. A developer has to write some Python and SQL. [What does not work yet](#what-does-not-work-yet) is at the end.
 
+- [Connect your first company in 30 minutes](#connect-your-first-company-in-30-minutes)
 - [Install and start](#install-and-start)
 - [What your platform must have](#what-your-platform-must-have)
-- [Write the connector](#write-the-connector)
+- [The short connector](#the-short-connector)
+- [The full connector](#write-the-connector)
 - [Undo a change](#undo-a-change)
 - [From cause to recovery](#from-cause-to-recovery)
 - [Other databases and systems](#other-databases-and-systems)
 - [How it went for three companies](#how-it-went-for-three-companies)
 - [What does not work yet](#what-does-not-work-yet)
+
+## Connect your first company in 30 minutes
+
+You need Python 3.12 or newer, Docker, and a login to your PostgreSQL database that **can only read** ([how to make one](#install-and-start), step 3). A DuckDB file works too. Your pipeline's steps must be SQL that is kept in a table, with a table of its runs.
+
+**1. Install** (3 minutes), in an empty folder.
+
+```
+python -m venv .venv
+.venv\Scripts\Activate.ps1                          (Windows)   or   source .venv/bin/activate
+python -m pip install "git+https://github.com/t-r-samiksha/FaultLine"
+```
+
+For a DuckDB file, install `"faultline[duckdb] @ git+https://github.com/t-r-samiksha/FaultLine"` instead.
+
+**2. Let FAULTLINE look at your tables** (2 minutes).
+
+```
+faultline new-connector
+```
+
+It asks for the address with the read-only login. It reads the names of your tables and columns and a few rows, and writes `company_connector.py`. No value from your records goes into the file. It also says what it found and what it did not find.
+
+**3. Read the file** (15 minutes). It has seven parts, and [the short connector](#the-short-connector) explains each one.
+
+- `GUESS`: we think this is right. Check it, correct it, and delete the mark.
+- `CHANGE`: we did not find it. Write it. The mark says what it is good for.
+
+Look at three things with care: that a **good** and a **bad** record are the right way round, that `records` leaves out what your number does not count, and that **every private column is in `copies`**.
+
+**4. Start the sandbox** (3 minutes, the first time it downloads PostgreSQL). For a DuckDB file you can skip this.
+
+```
+docker compose -f faultline_sandbox/docker-compose.yml up -d --wait
+```
+
+**5. Check** (5 minutes). Repeat it until you are satisfied. For each part that is missing it says what it is good for, what to write, and an example.
+
+```
+faultline check
+```
+
+The most important line is **Test run in the sandbox**. When it is ready, FAULTLINE has run your own SQL on a copy and got exactly your number.
+
+**6. Start**, and open <http://127.0.0.1:8000/>.
+
+```
+faultline start
+```
+
+**What to add next:** `undo` for your settings, so that a changed setting can be proven, and `checks`, which show the first step that goes wrong.
 
 ## Install and start
 
@@ -35,12 +88,12 @@ faultline new-connector
 
 | File | What it is |
 | --- | --- |
-| `company_connector.py` | A commented connector, complete for an invented tiny shop. You change its queries |
+| `company_connector.py` | A first [short connector](#the-short-connector), with guesses from your tables. `--full` writes the long example with every function instead |
 | `test_company_connector.py` | Tests that only read. Run them with `python -m pytest` |
 | `faultline_sandbox/` | A second, empty PostgreSQL in Docker, where the replay runs |
 | `.env` | The settings. Never put it in Git |
 
-Nothing that is already there is replaced. `faultline new-connector other_name` uses another file name.
+Nothing that is already there is replaced. `faultline new-connector other_name` uses another file name. The command asks for the read-only login, so make it first (step 3). Without one, press Enter, and every part is left for you to write. `--look` takes the login from `.env` instead of asking.
 
 **3. Give a read-only login**, in `.env`. FAULTLINE tries one harmless write at every start, and refuses a login that can write to any table in your schemas. `faultline check` looks at every table of the database. For PostgreSQL:
 
@@ -71,7 +124,7 @@ docker compose -f faultline_sandbox/docker-compose.yml up -d --wait
 
 If port 5435 is taken, set `SANDBOX_PORT` before this command, and use the same port in `SANDBOX_DB_URL`.
 
-**5. Change the queries** in `company_connector.py`, at every place marked CHANGE. The next sections explain them.
+**5. Read and correct** `company_connector.py`, at every place marked GUESS or CHANGE. The next sections explain them.
 
 **6. Check, and start.**
 
@@ -121,11 +174,60 @@ curl -X POST http://127.0.0.1:8000/api/v1/signals -H "Authorization: Bearer $MON
 | The numbers as first published | A change that also rewrites past days can look normal |
 | Sandbox, on another server | Nothing can be proven. SUPPORTED at best |
 
-**The number must be on a scale like a percentage.** The limits are fixed: a number is unusual when it moved by at least 2 points, and by more than four times its normal variation, compared with the same weekday in the past eight weeks. The normal variation counts as at least 0.5 points. So a share from 0 to 100 fits. For a number such as money, give the share of records that are right instead. The records behind the number must be good or bad.
+**The number can be** a percentage, a rate from 0 to 1, a count, an amount such as money, or a duration. It is compared with the same weekday in the past eight weeks. A percentage is unusual when it moved by at least 2 points, and the other kinds when they moved by at least 2% of what is normal, and in each case by more than four times the normal variation. The records behind the number must be good or bad.
+
+## The short connector
+
+You say **what you have**, and FAULTLINE writes all other queries: the bad records, the groups, the first bad one, the impact and the history. This is a complete one:
+
+```python
+import os
+
+from faultline.connectors.company import Changes, Copy, Records, Runs, SqlCompany, Setting, Steps, TheNumber
+
+class Connector(SqlCompany):                    # DuckDbCompany for a DuckDB file
+    name, title, schemas = "shop", "Example Shop", ["shop"]
+    default_url = os.getenv("PLATFORM_DB_URL", "")
+    number = TheNumber("revenue", "Revenue", step="daily", kind="amount", unit="EUR", bad="lower",
+                       sql="SELECT ordered_on AS day, revenue AS value FROM daily")
+    records = Records("orders", good="paid", bad="unpaid", groups=["country"], priority="tier", important="business", step="order_payment", sql="""
+SELECT o.ordered_on AS day, o.order_no AS record, o.ordered_at AS happened_at, o.tier, o.country,
+       CASE WHEN r.order_no IS NULL THEN 'missing' WHEN r.paid THEN 'good' ELSE 'bad' END AS result
+FROM orders o LEFT JOIN order_payment r ON r.order_no = o.order_no""")
+    steps = Steps("SELECT step, version, body AS sql FROM sql_versions")
+    runs = Runs("SELECT run_no AS run, step, version, status, started_at, finished_at, message FROM runs")
+    changes = Changes("SELECT ref, layer, target, summary, before_ref, after_ref, went_live AS effective_at, country FROM releases")
+    copies = {"orders": Copy(private=["order_no"], day="ordered_on"), "tax_rates": Copy()}
+    undo = [Setting("tax_rates", "rate", keys={"country": "country"})]
+```
+
+| Part | What to write |
+| --- | --- |
+| `number` | `day, value`, one row for each day. `step` is the pipeline step that makes it. `kind`: percent, rate, count, amount or duration |
+| `records` | One row for **each record that is due**, also one without a result: `day, record, result, happened_at`, and every column that `groups`, `priority` and `value` name. `result` is `good`, `bad` or `missing`. `step` is the one that gives each record its result. This query also runs in the sandbox |
+| `steps` | `step, version, sql`: **every** version that you kept, not only the newest. The name of a step is the name of the table that it makes |
+| `runs` | One row for each step of each run: `run, step, version, status, started_at, finished_at`. Better with `message` (the error), `account` and `day` (the newest day that the run counted). If your words for a state are not success, failed and skipped, add `success="done", failed="broken", ended=("done", "broken")` |
+| `changes` | `ref, layer, target, summary, before_ref, after_ref, effective_at`, and any column that `undo` needs. For SQL the layer is `code`, the target is the step, and before and after are its versions. [All layers and targets](#the-changes) |
+| `copies` | **Every source table that a step reads.** `private=[...]` are the columns to replace. `day="..."` copies only the days that are needed, `where="..."` does the same with a condition in which `%s` is the list of days, and `Copy()` copies a whole table, which is right for settings. The first table is used for the harmless write at the start |
+
+Everything below is optional:
+
+| Part | What it gives |
+| --- | --- |
+| `undo` | `Setting(table, column, keys={column of the table: column of changes})` puts an earlier value back. `ReplaceValue(layer, table, column, old="...", new="...")` puts an old value back in a whole column, for example after a code got a new name. An earlier version of SQL needs nothing here |
+| `checks` | `StepCheck(step, name, sql)` with `day, number`: shows the first step that goes wrong |
+| `published` | `Published(sql)` with `day, run, value`: finds changes that also rewrite earlier days |
+| `notes` | `Notes(sql)` with `ref, at, author, text` |
+| `questions` | `Question(name, sql, text, finding, real)`: something only you can ask about the bad records of a day |
+| `value="..."` in `records` | What each record adds to the number, such as its price. The report then also shows the difference in your unit |
+| `does_not_touch` | Targets of changes that no step can notice, such as `["web server"]` |
+| `titles`, `history`, `priority_limit`, `run_every` | Plain words for steps and columns, tables that only grow, how many important records make an incident severe, and how often a run should start |
+
+Write each SQL text as it runs in your database, with a single `%`. The class can also replace any function of the full connector, if one case is special.
 
 ## Write the connector
 
-`company_connector.py` is a working example with one number and SQL changes only. Settings, a second number and unlogged changes are explained here. For PostgreSQL it builds on `PostgresConnector`, which brings the login check, one consistent snapshot, the exact text of every request as evidence, the watcher's look at the newest run, and the table names inside your SQL.
+This is the full way, for a platform that does not fit the short one. `faultline new-connector --full` writes it as a working example with one number and SQL changes only. Settings, a second number and unlogged changes are explained here. For PostgreSQL it builds on `PostgresConnector`, which brings the login check, one consistent snapshot, the exact text of every request as evidence, the watcher's look at the newest run, and the table names inside your SQL.
 
 Helpers that you get from it:
 
