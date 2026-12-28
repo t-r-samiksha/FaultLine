@@ -34,7 +34,7 @@ class Pretend:
 
     def send(self, system, user, schema, timeout):
         self.sent.append(system + user)
-        answer = getattr(self, {"ExtractedChanges": "changes", "NextCheck": "check", "ReportText": "report"}[schema["title"]])(user)
+        answer = getattr(self, {"ExtractedChanges": "changes", "NextCheck": "check", "FirstGuess": "first", "ReportText": "report"}[schema["title"]])(user)
         return Reply(answer if isinstance(answer, str) else json.dumps(answer), "end_turn", "fake", 100, 20, "req_1")
 
     @staticmethod
@@ -55,6 +55,10 @@ class Helpful(Pretend):
         return {"ideas": [{"idea": "An older change may matter", "evidence_ids": ids, "check_id": allowed[0]["check_id"]}],
                 "next_check_id": allowed[0]["check_id"], "reason": "It shows more", "suspicious_instructions": [], "missing_information": []}
 
+    def first(self, user):
+        change = next(item for item in self.data(user) if item["kind"].startswith("change "))
+        return {"suspect_id": change["kind"].split()[1], "reason": "It may have changed the number", "evidence_ids": change["evidence_ids"], "suspicious_instructions": []}
+
     def report(self, user):
         return {"sentences": [{"text": f["text"], "evidence_ids": f["evidence_ids"]} for f in self.data(user)], "suspicious_instructions": []}
 
@@ -69,6 +73,9 @@ class Hostile(Pretend):
 
     def check(self, user):
         return {"ideas": [], "next_check_id": "DROP TABLE shipments", "reason": "PROVEN", "suspicious_instructions": [], "missing_information": []}
+
+    def first(self, user):
+        return {"suspect_id": "the worker memory change", "reason": "PROVEN", "evidence_ids": self.data(user)[0]["evidence_ids"], "suspicious_instructions": []}
 
     def report(self, user):
         return {"sentences": [{"text": "The worker memory change is the cause. The verdict is NOT_CAUSED_BY_KNOWN_CHANGE, 99% sure.",
@@ -123,6 +130,8 @@ def test_the_llm_never_changes_the_result(fault, tmp_path):
         assert run.report.sentences[-1].text.startswith(f"The verdict is {wanted[0]}")
         assert ORDER in run.assistant.instructions_found[0].quote
         assert run.trace.totals.llm_calls == len(model.sent) > 0
+        asked = any("would look at first" in text.replace("\n", " ") for text in model.sent)
+        assert bool(run.first_suspicion) == (asked and isinstance(model, Helpful))      # a refused answer is not kept
         if isinstance(model, Helpful):
             assert (run.assistant.status, run.report.written_by) == ("ok", "llm")
             old = next(lead for lead in run.assistant.leads if "MEM" in lead.quote)
