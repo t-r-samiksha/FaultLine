@@ -306,7 +306,7 @@ class MiniFedexConnector(WithOtherSystems, PostgresConnector):
     main_metric, metrics = "on_time_pct", list(METRICS)
     numbers = {name: Number("percent", bad_when="lower") for name in METRICS}
     plain_names = {"on_time_pct": "On-time delivery", "parcels_counted_pct": "Parcels counted", "stg_scans": "Scans, cleaned", "int_journey": "Each parcel's journey",
-                   "fct_on_time": "On time or late", "on_time_daily": "The daily number"}
+                   "fct_on_time": "On time or late", "on_time_daily": "The daily number", "station_code": "Station", "origin_hub": "Hub"}
     history_tables = HISTORY_TABLES
 
     def _opened(self) -> None:

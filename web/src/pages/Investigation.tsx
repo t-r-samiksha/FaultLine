@@ -6,7 +6,7 @@ import { Impact } from "../components/Impact";
 import { Layers } from "../components/Layers";
 import { MetricChart } from "../components/MetricChart";
 import { Progress } from "../components/Progress";
-import { Proof } from "../components/Proof";
+import { NotChecked, Proof } from "../components/Proof";
 import { Rounds } from "../components/Rounds";
 import { SendBackForm, SentBack } from "../components/SentBack";
 import { Suspects } from "../components/Suspects";
@@ -67,6 +67,7 @@ function measured(report: Report): string {
   if (!d) return isOver(report.status ?? "failed") ? "Nothing was measured" : "Measuring the latest number";
   const name = titleOf(d.metric, report.names);
   const normally = d.expected === null ? "and what is normal is not known" : `normally ${metricValue(d.expected, d)}`;
+  if (d.actual === null && typeof d.shown === "number") return `${name} has no new number. The platform still shows ${metricValue(d.shown, d)}, which may be from an earlier run, ${normally}`;
   if (d.actual === null) return `${name} ${name === "The number" ? "is missing" : "has no number"}, ${normally}`;
   return `${name} was ${metricValue(d.actual, d)}, ${normally}`;
 }
@@ -96,6 +97,7 @@ function Lead({ report, isSaved, running, fromFiles }: { report: Report; isSaved
         {causes.length > 0 && separate.length > 1 && (
           <ul className="separate" aria-label="Separate causes">{separate.map((c) => (
             <li key={c.run_id}><b>{causes.filter((s) => c.cause_ids.includes(s.suspect_id)).map((s) => s.summary).join(" + ")}</b><span>{c.records} {report.names?.records ?? "records"} wrong because of it</span></li>))}</ul>)}
+        {separate.length > 1 && report.story?.counts && <p>{report.story.counts}</p>}
         {verdict?.finding && <p>Finding: <b>{verdict.finding}</b></p>}
         {verdict?.finding && (report.checks ?? []).filter((c) => c.finding === verdict.finding && c.result === "supports").map((c) => <p key={c.text}>{c.text}. <Tags ids={c.evidence_ids} /></p>)}
         {verdict?.verdict === "INSUFFICIENT_EVIDENCE" && <p>No cause is named, because the evidence does not settle it.</p>}
@@ -114,13 +116,13 @@ function Lead({ report, isSaved, running, fromFiles }: { report: Report; isSaved
 
 /** The page for one loaded report. It answers in this order: what happened, where, the proof, how we know, and then every detail. */
 export function Investigation({ report, isSaved, connected }: Loaded & { connected?: boolean }) {
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openIds, setOpenIds] = useState<string[] | null>(null);
   const d = report.detection;
   const running = report.status !== undefined && !isOver(report.status);
   const fromFiles = report.platform === "files", proven = report.verdict?.verdict === "PROVEN", counted = !!report.impact?.available;
   const impact = <Impact impact={report.impact} running={running} words={(text) => inWords(text, report)} />;
   return (
-    <OpenEvidence.Provider value={setOpenId}>
+    <OpenEvidence.Provider value={setOpenIds}>
       <Top isSaved={isSaved} connected={connected} />
       <main className="incident">
         <Lead {...{ report, isSaved, running, fromFiles }} />
@@ -141,6 +143,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
             <SentBack report={report} />
             {fromFiles && !running && <p className="panel">This incident came from files, so there is no system on which a fix could be tested. <a href="/files">Open files again</a> to add what is missing.</p>}
             {(running || proven) && <Why report={report} />}
+            {!running && proven && <NotChecked report={report} />}
             {!isSaved && !running && !fromFiles && report.verdict && [null, undefined, "no_fix", "sent_back", "rejected", "not_recovered"].includes(report.fix) && <SendBackForm key={report.sent_back?.round ?? 0} report={report} />}
           </>
         ))}
@@ -150,7 +153,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
           {(!!report.rounds?.length || !!report.rounds_stopped) && <Fold name="What was checked next">{<Rounds report={report} />}</Fold>}
           <Fold name="By day"><MetricChart report={report} /></Fold>
           {d.status !== "normal" && <Fold name="Every change that was looked at"><Suspects report={report} /></Fold>}
-          {d.status !== "normal" && <Fold name="Each step of the pipeline"><Where location={report.location} names={report.names} /></Fold>}
+          {d.status !== "normal" && <Fold name="Each step of the pipeline"><Where location={report.location} names={report.names} detection={d} /></Fold>}
           <Fold name="Other numbers"><OtherNumbers report={report} /></Fold>
           {!!report.timeline?.length && <Fold name="Timeline"><Timeline report={report} /></Fold>}
           {d.status !== "normal" && <Fold name="The report as text"><Written report={report} /></Fold>}
@@ -159,9 +162,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
         <Trace trace={report.trace} />
         <EvidenceLog items={report.evidence} />
       </main>
-      {openId && (
-        <EvidenceDialog key={openId} id={openId} item={report.evidence.find((e) => e.evidence_id === openId)} onClose={() => setOpenId(null)} />
-      )}
+      {openIds && <EvidenceDialog key={openIds.join()} ids={openIds} items={report.evidence} onClose={() => setOpenIds(null)} />}
     </OpenEvidence.Provider>
   );
 }

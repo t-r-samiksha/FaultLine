@@ -74,6 +74,15 @@ function ProofSoFar({ report, runs, metric }: { report: Report; runs: ReplayRun[
   );
 }
 
+/** What was missing for the verdict, and what no check covered. */
+const notChecked = (report: Report) => [...(report.verdict?.missing ?? []), ...(report.not_looked_at ?? [])];
+
+/** A proof has limits too. */
+export function NotChecked({ report }: { report: Report }) {
+  const missing = notChecked(report);
+  return missing.length === 0 ? null : <section className="panel"><h2>What we could not check</h2><ul className="missing">{missing.map((m) => <li key={m}>{inWords(m, report)}</li>)}</ul></section>;
+}
+
 export function Proof({ report }: { report: Report }) {
   const metric: Named = report.detection!;
   const runs = report.replay?.runs ?? [];
@@ -96,13 +105,14 @@ export function Proof({ report }: { report: Report }) {
     );
   }
 
+  const missing = notChecked(report);
   const useful = (report.checks ?? []).filter((c) => c.result !== "unknown");
   const unsure = (report.checks ?? []).length - useful.length;
   return (
     <section className="panel">
       <h2>What we could not check</h2>
-      {verdict?.missing.length
-        ? <ul className="missing">{verdict.missing.map((m) => <li key={m}>{inWords(m, report)}</li>)}</ul>
+      {missing.length
+        ? <ul className="missing">{missing.map((m) => <li key={m}>{inWords(m, report)}</li>)}</ul>
         : <p>{NOT_AVAILABLE}</p>}
       {verdict?.verdict === "INSUFFICIENT_EVIDENCE" && (
         <>

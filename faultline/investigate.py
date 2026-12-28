@@ -5,20 +5,24 @@ faultline investigate [--connector company_connector:Connector]
 import argparse
 import sys
 import time
+from datetime import datetime, timezone
+from datetime import time as day_time
 from pathlib import Path
 
 from faultline.assistant import assist
 from faultline.connectors.base import Fact, NotAvailable, PlatformError
 from faultline.engine.checks import read_jobs, run_checks
 from faultline.engine.advice import next_steps
-from faultline.engine.detect import compare_days, detect, severity, severity_share, values_needed, wrong_days_of
+from faultline.engine.detect import compare_days, detect, severity, severity_share, values_needed, wrong_days_in
 from faultline.engine.domain import find_domains
 from faultline.engine.evidence import EvidenceLog, UnknownEvidence, reject_unknown_ids
 from faultline.engine.impact import measure_impact
 from faultline.engine.locate import locate, steps_in_order
+from faultline.engine.measure import day_text
+from faultline.engine.newest import Runs, earlier_reports
 from faultline.engine.replay import Search, label_suspects
-from faultline.engine.story import headline, how_causes_work, names_of
-from faultline.engine.suspects import list_suspects
+from faultline.engine.story import headline, how_causes_work, how_counts_add_up, names_of
+from faultline.engine.suspects import LOOK_BACK_FURTHER, list_suspects
 from faultline.engine.timeline import timeline
 from faultline.engine.trace import TracedConnector
 from faultline.engine.verdict import conclude, decide_verdict
@@ -55,17 +59,19 @@ def investigate(connector, metric: str, folder: Path = RUNS, sandbox_url: str = 
 
 def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> None:
     run, results, histories, due = log.run, {}, {}, None
-    wrong = wrong_days_of(log.path.parent, connector.name)
-    numbers = [detect(connector, log, name, wrong.get(name, ())) for name in connector.watched_metrics(metric)]
+    earlier = earlier_reports(log.path.parent, connector.name)
+    wrong, runs = wrong_days_in(earlier), Runs(connector, earlier)
+    numbers = [detect(connector, log, name, wrong.get(name, ()), runs) for name in connector.watched_metrics(metric)]
     # Investigate the first number that is wrong. The others must be normal before anything counts as fixed.
     found = next((n for status in (DetectionStatus.INCIDENT, DetectionStatus.UNCERTAIN) for n in numbers
                   if n.status == status), numbers[0])
+    run.run_at = runs.finished_at
     run.detection, run.watched, metric = found, [n for n in numbers if n is not found], found.metric
     if found.status == DetectionStatus.NORMAL:
         log.trace.state("closed_false_alarm")
     else:
         log.trace.state("investigating", step="jobs")
-        jobs = read_jobs(connector, log, found)
+        jobs = read_jobs(connector, log, found, runs.until)
         log.trace.state("investigating", step="locate")
         run.location = locate(connector, log, metric, found.day, past_changed=bool(found.changed_days),
                               past=compare_days(found), needed=values_needed(found))
@@ -96,7 +102,7 @@ def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> 
             "results": {r.label: {g.name: g.records for g in r.groups} for r in run.impact.results},
             "not_compared": run.impact.not_compared, "past_days": run.impact.past_summary}, began)
         counted.saved_as += [e.evidence_id for e in run.evidence[saved:] if e.source == "sandbox"]
-        run.domains, run.story = find_domains(run), Story(causes=how_causes_work(run))
+        run.domains, run.story = find_domains(run), Story(causes=how_causes_work(run), counts=how_counts_add_up(run))
         log.trace.rule("failure_domain", result=[d.name for d in run.domains])
         assist(connector, log, llm)         # after the verdict. The AI can choose what to check next. It never decides the verdict
         report_on_note(run)
@@ -144,6 +150,8 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
     inputs = {source for source, step in lineage.result if step in order}
     noted = tuple(change.change_ref for change in run.sent_back.points_to) if run.sent_back else ()
     run.suspects, undos = list_suspects(connector, log, metric, day, run.location, lineage.result, order, noted, run.detection)
+    oldest = datetime.combine(run.detection.since or day, day_time(), timezone.utc) - LOOK_BACK_FURTHER
+    run.not_looked_at = [f"Changes from before {day_text(oldest)}. FAULTLINE looks back {LOOK_BACK_FURTHER.days} days, and tests an older change only when a person names it"]
     code, metric_sql = connector.code_that_ran(), {
         d.metric: connector.metric_sql(d.metric) for d in [run.detection] + others}
 

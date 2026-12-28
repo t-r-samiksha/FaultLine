@@ -8,6 +8,7 @@ from datetime import datetime
 
 from faultline.assistant import CHECKS, MAX_RESULT_CHARS, as_row, match, note_failure, prepare, sentences
 from faultline.connectors.base import Fact
+from faultline.engine.measure import show
 from faultline.engine.replay import Search
 from faultline.engine.verdict import conclude, decide_verdict
 from faultline.formats import Claim, FurtherCheck, Round, Verdict, VerdictType
@@ -129,7 +130,7 @@ def test(search: Search, changes: list[str], made: Round) -> None:
     runs = search.outcome.runs[before:]
     names = " and ".join(changes)
     made.rows, made.evidence_ids = len(runs), [r.evidence_id for r in runs]
-    first = f"With {names} undone too, the number is {runs[0].metric_value if runs[0].metric_value is not None else 'missing'}" if runs else "No run was made"
+    first = f"With {names} undone too, the number is {show(runs[0].metric_value, search.runner.detection.measure)}" if runs else "No run was made"
     made.came_back = first + {True: f", which is normal. So {names} matters", False: ", which is still wrong", None: ". This proves nothing"}[matter]
 
 

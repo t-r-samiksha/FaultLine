@@ -74,6 +74,8 @@ export interface Detection {
   measure?: Measure;
   looks_better?: boolean | null; // it moved in the good direction, and can still be wrong
   why?: string | null; // why it cannot be judged
+  shown?: number | null; // without a new number: what the platform still shows from an earlier run
+  stopped_step?: string | null; // the first job that failed, when the number is missing
   warning?: string | null; // a slow change, or a problem that has lasted for weeks
 }
 
@@ -208,6 +210,7 @@ export interface IncidentRow {
   actual: number | null;
   expected: number | null;
   severity: string | null;
+  stopped_at?: string | null; // the step that stopped, in the company's words
   breaks?: boolean; // a first wrong step was found
   also_wrong: { metric: string; title?: string | null; measure?: Measure; actual: number | null; expected: number | null }[];
   verdict: VerdictType | null;
@@ -219,8 +222,9 @@ export interface IncidentRow {
 
 export interface Report {
   progress?: { again_problem?: string } | null; // only from the API
+  not_looked_at?: string[]; // what no check covered, such as changes from long ago
   names?: Names | null; // the connector's own words
-  story?: { headline?: string | null; causes: string | null } | null; // plain sentences from fixed templates
+  story?: { headline?: string | null; causes: string | null; counts?: string | null } | null; // plain sentences from fixed templates
   domains?: { name: string; why: string; evidence_ids: string[] }[];
   timeline?: { at: string; kind: string; text: string; suspect_id: string | null; evidence_ids: string[] }[];
   next_steps?: string[]; // for a job that a permission, a limit or a service stopped

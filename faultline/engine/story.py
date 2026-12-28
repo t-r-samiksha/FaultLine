@@ -20,6 +20,10 @@ def title_of(name: str, names: Names) -> str:
     return text[:1].upper() + text[1:]
 
 
+def title_in(connector, name: str) -> str:
+    return title_of(name, Names(titles=getattr(connector, "plain_names", None) or {}))
+
+
 def headline(run: Investigation) -> str:
     """What happened, in one sentence. It says only what was counted or found."""
     found, names = run.detection, run.names or Names()
@@ -29,7 +33,7 @@ def headline(run: Investigation) -> str:
     if found.status == DetectionStatus.UNCERTAIN:
         return f"{metric} cannot be judged yet"
     verdict = run.verdict.verdict if run.verdict else None
-    if verdict == VerdictType.PROVEN and (damage := largest_damage(run, names)):
+    if verdict == VerdictType.PROVEN and (damage := all_damage(run, names)):
         return damage
     if verdict == VerdictType.NOT_CAUSED_BY_KNOWN_CHANGE:
         real = {check.real for check in run.checks if check.result == "supports" and check.finding == run.verdict.finding}
@@ -48,19 +52,59 @@ def headline(run: Investigation) -> str:
     return f"{metric} is {state}, and the cause is not settled yet"
 
 
-def largest_damage(run: Investigation, names: Names) -> str | None:
-    """The largest group of records that a cause made wrong. Several answers give a range, as in the count itself."""
+def all_damage(run: Investigation, names: Names) -> str | None:
+    """Every record that a cause made wrong. Several answers give a range, as in the count itself."""
     if not run.impact or not run.impact.available:
         return None
     sets = [run.impact.groups] if run.impact.groups else [result.groups for result in run.impact.results]
     says = {"wrongly_bad": f"were counted as {names.bad}, but they were {names.good}", "wrongly_good": f"were counted as {names.good}, but they were {names.bad}",
-            "missing": "are missing from the count", "wrong_value": "have a wrong value"}
+            "missing": "are missing from the count", "wrong_value": "have a wrong value", "only_in_bad_run": "were counted, but should not be"}
     counts = {name: [sum(group.records for group in groups if group.name == name) for groups in sets] for name in says}
-    name = max(counts, key=lambda each: max(counts[each], default=0))
-    if not max(counts[name], default=0):
+    found = sorted((name for name in says if max(counts[name], default=0)), key=lambda name: -max(counts[name]))
+    if not found:
         return None
-    low, high = plain(min(counts[name])), plain(max(counts[name]))
-    return f"{low if low == high else f'{low} to {high}'} {names.records} {says[name]}"
+    if len(found) == 1:
+        return f"{records_text(counts[found[0]], names)} {agree(counts[found[0]], says[found[0]])}"
+    parts = [f"{span(counts[name])} {agree(counts[name], says[name])}" for name in found]
+    return f"{span([sum(each) for each in zip(*counts.values())])} {names.records} have a wrong result: {', '.join(parts[:-1])}, and {parts[-1]}"
+
+
+def agree(counts: list[int], text: str) -> str:
+    """One record "was", several "were"."""
+    if set(counts) != {1}:
+        return text
+    for many, one in (("were counted", "was counted"), ("they were", "it was"), ("are ", "is "), ("have ", "has ")):
+        text = text.replace(many, one)
+    return text
+
+
+def records_text(counts: list[int], names: Names) -> str:
+    """The connector only knows the word for several records."""
+    return f"1 of the {names.records}" if set(counts) == {1} else f"{span(counts)} {names.records}"
+
+
+def span(counts: list[int]) -> str:
+    low, high = plain(min(counts)), plain(max(counts))
+    return low if low == high else f"{low} to {high}"
+
+
+def how_counts_add_up(run: Investigation) -> str | None:
+    """One line, so that the reader can add up the counts of separate causes."""
+    found = run.impact and run.impact.overlap
+    if not found:
+        return None
+    two, records = len(run.impact.causes) == 2, (run.names or Names()).records
+    be, it = lambda count: "is" if count == 1 else "are", lambda count: "it" if count == 1 else "them"      # noqa: E731
+    parts = [f"{plain(found.total)} {records} are wrong in total"]
+    if n := found.several:
+        why, who = ("both problems", "both counts include") if two else ("more than one problem", "more than one count includes")
+        parts.append(f"{plain(n)} of them {be(n)} wrong because of {why}, so {who} {it(n)}")
+    if n := found.only_together:
+        why, who = ("both problems", "neither count includes") if two else ("several problems", "no count includes")
+        parts.append(f"{plain(n)} of them {be(n)} wrong only because {why} came together, so {who} {it(n)}")
+    if n := found.only_alone:
+        parts.append(f"{plain(n)} {'other' if n == 1 else 'others'} would be wrong with one problem alone, but {be(n)} right with {'both' if two else 'all of them'}")
+    return ". ".join(parts) + "."
 
 
 def how_causes_work(run: Investigation) -> str | None:

@@ -154,7 +154,7 @@ Helpers that you get from it:
 | `main_metric`, `metrics` | The number to watch, and all numbers |
 | `numbers` | Optional. What kind each number is: `{"revenue": Number("amount", "EUR", "lower")}`. Kinds: percent (the default), rate (0 to 1), count, amount, duration. The last value says in which direction it gets worse |
 | `rows_to_copy(table, days)` | Optional. About how many rows would be copied, so that FAULTLINE can refuse a copy that is too big before it starts |
-| `plain_names` | Optional. Plain words for steps and metrics: `{"fct_orders": "Paid or unpaid"}`. Without them the page shows the technical names |
+| `plain_names` | Optional. Plain words for steps, metrics, and the fields that `affected_groups` lists: `{"fct_orders": "Paid or unpaid", "site_code": "Shop"}`. Without them the page shows the technical names |
 | `record_words` | What to call the records, and a good and a bad one: `{"records", "good", "bad"}` |
 | `priority_limit` | This many bad priority records make an incident the most severe |
 | `history_tables` | Optional. Tables that only grow and keep earlier results. Writing to them makes nothing suspicious |
@@ -167,7 +167,7 @@ Helpers that you get from it:
 | --- | --- |
 | `watched_metrics(metric)` | This metric first, and any others that must also be normal. A second number such as "how many records were counted" notices records that disappear |
 | `metric_step(metric)` | The pipeline step that makes it |
-| `metric_history(metric, days)` | Rows `day, value` of the last `days` days, oldest first. A day whose run is over but that has no number has the value null, **and that is an incident if it is the newest day**. Leave out a day whose run has not ended yet |
+| `metric_history(metric, days)` | Rows `day, value` of the last `days` days, oldest first. A day whose run is over but that has no number has the value null, **and that is an incident if it is the newest day**. If you leave such a day out, the day before looks like the newest one. FAULTLINE then looks at the runs to notice the missing day, and `faultline check` warns you, but only null is certain. Leave out a day whose run has not ended yet |
 | `metric_sql(metric)` | A query for exactly two columns, day and value. **It also runs in the sandbox**, so it may read only steps and copied tables |
 | `lineage(all_versions)` | Pairs [input, step]. With `all_versions` also those of older SQL |
 | `components()` | Rows `name, can_alter` (a list of tables): your other systems, and what each one can write to. Something that is not listed counts as able to change anything, so it is never dropped wrongly. Example: `{"name": "price-importer", "can_alter": ["prices"]}` |

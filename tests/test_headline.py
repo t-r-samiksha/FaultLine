@@ -32,14 +32,23 @@ def test_the_same_template_for_a_shop_and_a_hospital():
     assert told(WARD, groups=[group("wrongly_bad", 1200)]) == "1,200 samples were counted as ready too late, but they were ready in time"
 
 
-def test_the_largest_damage_is_told():
-    assert told(SHOP, groups=[group("wrongly_bad", 2), group("wrongly_good", 9)]) == "9 orders were counted as paid, but they were unpaid"
+def test_every_wrong_record_is_told_the_most_common_damage_first():
+    assert told(SHOP, groups=[group("wrongly_bad", 2), group("wrongly_good", 9)]) == \
+        "11 orders have a wrong result: 9 were counted as paid, but they were unpaid, and 2 were counted as unpaid, but they were paid"
+    assert told(SHOP, groups=[group("wrongly_bad", 223), group("wrong_value", 114), group("correct", 411)]) == \
+        "337 orders have a wrong result: 223 were counted as unpaid, but they were paid, and 114 have a wrong value"
+    assert told(SHOP, groups=[group("only_in_bad_run", 3)]) == "3 orders were counted, but should not be"
     assert told(SHOP, groups=[group("missing", 9)]) == "9 orders are missing from the count"
     assert told(SHOP, groups=[group("wrong_value", 9)]) == "9 orders have a wrong value"
 
 
 def test_different_answers_give_a_range():
     assert told(SHOP, results=[[group("wrongly_bad", 216)], [group("wrongly_bad", 222)]]) == "216 to 222 orders were counted as unpaid, but they were paid"
+
+
+def test_a_range_of_several_kinds_adds_up():
+    assert told(SHOP, results=[[group("wrongly_bad", 5), group("missing", 1)], [group("wrongly_bad", 7), group("missing", 1)]]) == \
+        "6 to 8 orders have a wrong result: 5 to 7 were counted as unpaid, but they were paid, and 1 is missing from the count"
 
 
 def test_nothing_is_claimed_that_was_not_counted():

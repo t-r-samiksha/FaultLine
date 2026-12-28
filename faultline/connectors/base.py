@@ -107,7 +107,7 @@ class Connector(Protocol):
     priority_limit: int             # this many bad priority records make an incident S1
     record_words: dict[str, str]    # what to call the records, and a good and a bad result: {records, good, bad}
 
-    plain_names: dict[str, str]     # plain words for steps and metrics, for people who do not know the system: {name: words}
+    plain_names: dict[str, str]     # plain words for steps, metrics and the fields that records share, for people who do not know the system: {name: words}
 
     history_tables: list[str]       # append-only records of earlier results. Writing to them changes no result
 

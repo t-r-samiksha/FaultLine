@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { LayersSmall } from "../components/Layers";
 import { Top } from "../components/Top";
 import { HAS_SAVED, listIncidents } from "../data";
-import { dayText, FIX_WORDS, metricValue, orNoNumber, verdictWords } from "../format";
+import { dayText, FIX_WORDS, metricValue, orNoNumber, titleOf, verdictWords } from "../format";
 import { isOver, useIncidents } from "../live";
 import type { IncidentRow } from "../types";
 
@@ -40,6 +40,7 @@ function now(rows: IncidentRow[]): string {
   if (!isOver(newest.status)) return "A new pipeline run is being investigated";
   if (newest.fix === "resolved") return "The last problem is repaired";
   if (newest.result === "normal") return "The newest number is normal";
+  if (newest.result === "incident" && newest.actual === null) return "The newest number is missing";
   return newest.result === "incident" ? "The newest number is wrong" : "The newest number could not be judged";
 }
 
@@ -55,20 +56,21 @@ export function Incidents({ rows, isSaved, connected }: { rows: IncidentRow[]; i
             <thead><tr><th scope="col">What happened</th><th scope="col">Number</th><th scope="col">Verdict</th></tr></thead>
             <tbody>
               {rows.map((row) => {
-                const running = !isOver(row.status), wrong = row.result === "incident";
+                const running = !isOver(row.status), wrong = row.result === "incident", stopped = wrong && row.actual === null && row.stopped_at;
                 const verdict = running ? { text: "Investigating", look: "running" } : verdictWords(row.verdict, row.result ?? undefined);
                 const numbers = row.metric ? [{ metric: row.metric, measure: row.measure, actual: row.actual, expected: row.expected, wrong, title: null }, ...row.also_wrong.map((n) => ({ ...n, wrong: true }))] : [];
                 return (
                   <tr key={row.incident_id}>
                     <td><div className="what">
-                      <LayersSmall change={row.actual === null || row.expected === null ? null : row.actual - row.expected} expected={row.expected} wrong={wrong && row.breaks !== false && row.verdict !== "NOT_CAUSED_BY_KNOWN_CHANGE"} />
+                      <LayersSmall change={row.actual === null || row.expected === null ? null : row.actual - row.expected} expected={row.expected} stopped={!!stopped} wrong={wrong && row.breaks !== false && row.verdict !== "NOT_CAUSED_BY_KNOWN_CHANGE"} />
                       <div><a href={`${isSaved ? "/saved/incidents" : "/incidents"}/${row.incident_id}`}>{row.headline ?? whatWasFound(row)}</a>
+                        {stopped && <p><span className="word weak">Stopped here:</span> {titleOf(stopped)}</p>}
                         {row.headline && row.causes.length > 0 && <p>{row.causes.join(" + ")}</p>}
-                        <p className="quiet">{row.incident_id}{row.day && `, ${dayText(row.day)}`}{`, severity: ${row.severity ?? (row.result === "normal" ? "None" : running ? "not set yet" : "not available")}`}</p></div>
+                        <p className="quiet">{row.incident_id}{row.day && `, ${dayText(row.day)}`}{wrong && `, severity: ${row.severity ?? (running ? "not set yet" : "not available")}`}</p></div>
                     </div></td>
                     <td>
                       {numbers.length ? numbers.map((n) => (
-                        <div key={n.metric}>{n.title && <span className="quiet">{n.title}</span>}<b className={n.wrong ? "bad-text" : ""}>{orNoNumber(metricValue(n.actual, n))}</b> <span className="quiet">normally {metricValue(n.expected, n)}</span></div>
+                        <div key={n.metric}>{n.title && <span className="quiet">{n.title}</span>}<b className={!n.wrong ? "" : n.actual === null && stopped ? "warn-text" : "bad-text"}>{orNoNumber(metricValue(n.actual, n))}</b> <span className="quiet">normally {metricValue(n.expected, n)}</span></div>
                       )) : running ? "being measured" : "not available"}
                     </td>
                     <td><span className={`word ${verdict.look}`}>{verdict.text}</span>{row.fix && <p className="quiet">{FIX_WORDS[row.fix] ?? row.fix}</p>}</td>

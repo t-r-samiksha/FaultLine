@@ -2,12 +2,17 @@ import { useEffect, useState } from "react";
 import { Top } from "../components/Top";
 import { NotFound, readReport } from "../data";
 import { checkRecovery, chosenFix, decide, draftPackage, patchLink, readPackage, reportApplied } from "../decide";
-import { FIX_WORDS, inWords, metricValue, titleOf } from "../format";
+import { FIX_WORDS, inWords, metricValue, timeText, titleOf } from "../format";
 import type { AgainAnswer, Fix, FixTest, Package, Report } from "../types";
 
+/** The five tests, in this order. */
 const TESTS = ["recovered", "repaired", "honest", "contained", "reversible"];
 const CHECK_MS = 5000;
 const WRITTEN_BY = { faultline: "Fixed rules", ai: "AI", person: "Engineer" };
+
+/** Only true when every one of the five tests was run and passed. */
+const passedAll = (fix: Fix) => TESTS.every((name) => fix.tests[name]?.passed);
+const recommended = (fix: Fix) => `Recommended${passedAll(fix) ? `: passed all ${TESTS.length} tests` : ""}`;
 
 /** What the AI did for these fixes. Its drafts pass the same tests as the others, or they are rejected. */
 export function aiText(pack: Package): string {
@@ -117,23 +122,18 @@ export function Approval({ id, pack, problem, busy, note, setNote, name, setName
                       <li key={name}><b className={check.passed ? "ok-text" : "bad-text"}>{check.passed ? "Passed" : "Failed"}, {name.replace("_", " ")}:</b> {check.text}</li>))}</ul>
                   </>
                 )}
-                {pack.decisions.map((d) => <p key={d.at} className="quiet">Version {d.package_version}: {d.decision.replace("_", " ")}{d.name && ` by ${d.name}, ${d.at.slice(0, 16).replace("T", " ")} UTC`}{d.note && `, "${d.note}"`}</p>)}
+                {pack.decisions.map((d) => <p key={d.at} className="quiet">Version {d.package_version}: {d.decision.replace("_", " ")}{d.name && ` by ${d.name}, ${timeText(d.at)}`}{d.note && `, "${d.note}"`}</p>)}
               </section>
             </div>
             <section className="panel">
               <h2>Every fix and its five tests</h2>
-              <div className="wide"><table className="fixes">
-                <thead><tr><th scope="col">Fix</th><th scope="col">Written by</th><th scope="col">Number</th>{TESTS.map((t) => <th key={t} scope="col">{t}</th>)}<th scope="col">Result</th></tr></thead>
-                <tbody>{pack.fixes.map((fix) => (
-                  <tr key={fix.fix_id}>
-                    <th scope="row">{fix.fix_id} {fix.title}</th>
-                    <td>{WRITTEN_BY[fix.drafted_by]}{fix.changed_lines ? <span className="quiet"><br />{fix.changed_lines} changed lines</span> : null}</td>
-                    <td>{fix.value === null ? "none" : report?.detection ? metricValue(fix.value, report.detection) : fix.value}</td>
-                    {TESTS.map((t) => <Cell key={t} test={fix.tests[t]} />)}
-                    <td><b>{fix === chosen ? "Recommended" : fix.result === "pass" ? "Passed" : "Rejected"}</b></td>
-                  </tr>
-                ))}</tbody>
-              </table></div>
+              <ul className="fixes">{[...pack.fixes].sort((a, b) => Number(b === chosen) - Number(a === chosen)).map((fix) => (
+                <li key={fix.fix_id} className={fix === chosen ? "chosen" : ""}>
+                  <h3>{say(fix.title)}</h3>
+                  <p className="quiet">{fix.fix_id}. Written by {WRITTEN_BY[fix.drafted_by]}{fix.changed_lines ? `, ${fix.changed_lines} changed lines` : ""}. The number with it: {fix.value === null ? "none" : report?.detection ? metricValue(fix.value, report.detection) : fix.value}</p>
+                  <dl>{TESTS.map((name) => <Tested key={name} name={name} test={fix.tests[name]} text={say(fix.tests[name]?.text ?? "")} />)}</dl>
+                  <p className="result">{fix === chosen ? recommended(fix) : fix.result === "pass" ? "Passed" : "Rejected"}</p>
+                </li>))}</ul>
               <p className="quiet">{aiText(pack)} When several pass, the one with the fewest changed lines is recommended.</p>
               {pack.not_drafted.map((text) => <p key={text} className="quiet">No patch for {text}</p>)}
             </section>
@@ -151,7 +151,7 @@ export function Approval({ id, pack, problem, busy, note, setNote, name, setName
               <ul className="plain">
                 {chosen?.risks.map((text) => <li key={text}><b>Risk:</b> {text}</li>)}
                 <li><b>Past data:</b> {pack.past_data}</li>
-                {pack.rollback.map((text) => <li key={text}><b>To take it back:</b> {text}</li>)}
+                {pack.rollback.length > 0 && <li><b>To take it back:</b><ol className="plain">{pack.rollback.map((text) => <li key={text}>{say(text)}</li>)}</ol></li>}
                 {pack.unknowns.map((text) => <li key={text}><b>Unknown:</b> {text}</li>)}
               </ul>
             </section>
@@ -168,10 +168,11 @@ const headOf = (pack: Package) => HEADS[pack.status] ?? FIX_WORDS[pack.status] ?
 
 /** The number and the records now and with the fix, and why the other fixes were rejected. Every value is from the tests. */
 function Compared({ pack, chosen, report }: { pack: Package; chosen?: Fix | null; report: Report | null }) {
-  const d = report?.detection, wrong = report?.impact?.groups.filter((g) => ["wrongly_bad", "wrongly_good", "missing", "wrong_value"].includes(g.name)).reduce((sum, g) => sum + g.records, 0);
+  const d = report?.detection, wrong = report?.impact?.groups.filter((g) => ["wrongly_bad", "wrongly_good", "missing", "wrong_value", "only_in_bad_run"].includes(g.name)).reduce((sum, g) => sum + g.records, 0);
   const others = pack.fixes.filter((fix) => fix !== chosen), left = chosen?.tests.repaired?.records;
   return (
     <section className="panel">
+      {chosen && <p className="recommended">{recommended(chosen)}</p>}
       <h2>{chosen ? (report ? inWords(chosen.title, report) : chosen.title) : "What was tried"}</h2>
       {chosen && d && (
         <table className="compared">
@@ -188,7 +189,6 @@ function Compared({ pack, chosen, report }: { pack: Package; chosen?: Fix | null
   );
 }
 
-function Cell({ test }: { test?: FixTest }) {
-  if (!test) return <td className="quiet">Not run</td>;
-  return <td><b className={test.passed ? "ok-text" : "bad-text"}>{test.passed ? "Pass" : "Fail"}</b><br /><span className="quiet">{test.text}</span></td>;
+function Tested({ name, test, text }: { name: string; test?: FixTest; text: string }) {
+  return <><dt>{name}</dt><dd><b className={!test ? "quiet" : test.passed ? "ok-text" : "bad-text"}>{!test ? "Not run" : test.passed ? "Pass" : "Fail"}</b> <span>{text}</span></dd></>;
 }

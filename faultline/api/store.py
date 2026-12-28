@@ -72,6 +72,7 @@ class Store:
                 "severity": found.get("severity"), "expected": found.get("expected"), "actual": found.get("actual"), "measure": found.get("measure"),
                 "verdict": verdict.get("verdict"), "created_at": self.created_at(report), "day": found.get("day"),
                 "result": found.get("status"), "finding": verdict.get("finding"), "causes": causes, "headline": (report.get("story") or {}).get("headline"),
+                "stopped_at": (stopped := found.get("stopped_step")) and (titles.get(stopped) or stopped),
                 "breaks": bool((report.get("location") or {}).get("first_bad_step")),
                 "also_wrong": [{key: other[key] for key in ("metric", "actual", "expected", "measure") if key in other} | {"title": titles.get(other["metric"])}
                                for other in report.get("watched") or [] if other["status"] == "incident"]}

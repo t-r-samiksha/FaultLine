@@ -72,7 +72,7 @@ def test_better_can_be_wrong_too(tmp_path):
 
 
 def test_words_with_units():
-    assert show(87.7, Measure()) == "87.7" and moved_by(-1.5, Measure()) == "-1.5 points"
+    assert show(87.7, Measure()) == "87.7%" and moved_by(-1.5, Measure()) == "-1.5 points"
     assert show(1800000.0, Measure(kind="amount", unit="EUR")) == "1,800,000 EUR" and moved_by(-10.0, Measure(kind="amount", unit="EUR")) == "-10 EUR"
     assert show(30212.4, Measure(kind="amount", unit="EUR")) == "30,212.40 EUR" and show(12.5, Measure(kind="duration", unit="minutes")) == "12.5 minutes"
     assert show(0.96, Measure(kind="rate")) == "0.96" and show(None, Measure()) == "missing"
@@ -104,7 +104,7 @@ def test_ordinary_noise_gives_no_warning(values, tmp_path):
 def test_a_problem_that_lasts_is_not_the_new_normal(tmp_path):
     d = found(LASTS, None, tmp_path)
     assert d.status == "incident" and d.since == DAY - timedelta(weeks=5) and d.expected == 96.0
-    assert d.compare_days == [DAY - timedelta(weeks=n) for n in (8, 7, 6)] and "since 2029-12-04" in d.warning
+    assert d.compare_days == [DAY - timedelta(weeks=n) for n in (8, 7, 6)] and "since 4 December 2029" in d.warning
 
 
 def test_older_values_are_used_when_the_company_has_them(tmp_path):
@@ -141,7 +141,7 @@ def test_an_earlier_report_names_its_wrong_day(tmp_path):
 
 def test_a_new_company_hears_why_and_from_when(tmp_path):
     d = found([96.0] * 3 + [50.0], None, tmp_path)
-    assert d.status == "uncertain" and "3 earlier values" in d.why and "4 are needed" in d.why and "2030-01-15" in d.why
+    assert d.status == "uncertain" and "3 earlier values" in d.why and "4 are needed" in d.why and "15 January 2030" in d.why
 
 
 def test_a_gap_in_the_history_is_no_value(tmp_path):

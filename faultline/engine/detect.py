@@ -1,12 +1,13 @@
 """Decide whether the latest number is a real incident. Plain maths, no platform knowledge."""
-import json
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 from statistics import median
 
 from faultline.connectors.base import Fact
-from faultline.engine.measure import PERCENT, measure_of, show
+from faultline.engine.measure import PERCENT, day_text, measure_of, show
+from faultline.engine.newest import Runs, earlier_reports, why_unknown
+from faultline.engine.story import title_in
 from faultline.formats import ChangedDay, Detection, DetectionStatus, Measure
 
 WEEKS = 8
@@ -64,31 +65,34 @@ def wrong_days_of(folder: Path, platform: str) -> dict[str, set[date]]:
     """For each metric, the days that already had an incident. They are not normal days.
 
     A number that only looked better, and that nobody proved to be wrong, may be a real improvement, so its day still counts."""
+    return wrong_days_in(earlier_reports(folder, platform))
+
+
+def wrong_days_in(reports: list[dict]) -> dict[str, set[date]]:
     found: dict[str, set[date]] = {}
-    for path in folder.glob("INC-*.json"):
-        try:
-            run = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue            # still being written
-        if run.get("platform") != platform or not run.get("complete"):
-            continue
-        proven = (run.get("verdict") or {}).get("verdict") == "PROVEN"
-        for number in [run.get("detection") or {}, *(run.get("watched") or [])]:
-            if number.get("status") == "incident" and (proven or not number.get("looks_better")):
+    for report in reports:
+        for number in report["numbers"]:
+            if number.get("status") == "incident" and (report["proven"] or not number.get("looks_better")):
                 found.setdefault(number["metric"], set()).add(date.fromisoformat(number["day"]))
     return found
 
 
-def detect(connector, log, metric: str, wrong_days=()) -> Detection:
-    """wrong_days are past days that had an incident of their own."""
+def detect(connector, log, metric: str, wrong_days=(), runs: Runs | None = None) -> Detection:
+    """wrong_days are past days that had an incident of their own. runs tells which day should have a number by now."""
     fact = connector.metric_history(metric, WEEKS * 7 + 1)
     evidence_ids = [log.record(fact)]
     if not fact.result:
         raise ValueError(f"No values found for {metric}")
     day = max(date.fromisoformat(r["day"]) for r in fact.result)
-    history = values_of(fact)
+    history, last, newest = values_of(fact), day, None
+    if runs:
+        newest = runs.judge(metric, history, day)
+        day = newest.day
     published = first_published(connector, log, metric, day)
     evidence_ids += published.pop("evidence_ids")
+    if newest and newest.fact:
+        evidence_ids.append(log.record(newest.fact))
+        log.trace.rule("newest_day", metric=metric, newest_number=last, expected=day, stopped=newest.stopped, may_be_missing=newest.may_miss)
     # A new calculation rebuilds the past days as well, so today is compared with what was first published.
     known = history | published["past"]
     normal_days = days = same_weekdays(day)
@@ -107,12 +111,17 @@ def detect(connector, log, metric: str, wrong_days=()) -> Detection:
         evidence_ids.append(log.record(Fact("FAULTLINE", f"Read the days of earlier incidents of {metric}. They are not used as normal days", [d.isoformat() for d in wrong])))
         normal_days = look_back(day)
     past = [known[d] for d in normal_days if d in known]
-    if day not in history:      # a missing number is a problem itself, so never use an older one instead
+
+    def missing() -> Detection:
+        """A missing number is a problem itself, so an older one never stands in for it."""
         measure = measure_of(connector, metric, median(past) if past else None)
         log.trace.rule("missing_number", metric=metric, day=day, result=DetectionStatus.INCIDENT)
-        return Detection(status=DetectionStatus.INCIDENT, metric=metric, day=day, actual=None, measure=measure, wrong_days=wrong,
+        return Detection(status=DetectionStatus.INCIDENT, metric=metric, day=day, actual=None, shown=rounded(history.get(day), measure), measure=measure, wrong_days=wrong,
                          compare_days=normal_days if normal_days != days else [],
                          expected=rounded(median(past), measure) if past else None, evidence_ids=evidence_ids, **published)
+
+    if day not in history:
+        return missing()
     measure = measure_of(connector, metric, median(past) if past else history[day])
     result, warning, since = compare(history[day], past, measure.min_change, measure.min_spread), None, None
     status = {None: DetectionStatus.UNCERTAIN, True: DetectionStatus.INCIDENT, False: DetectionStatus.NORMAL}[result.abnormal]
@@ -120,28 +129,32 @@ def detect(connector, log, metric: str, wrong_days=()) -> Detection:
         dated = [(d, known[d]) for d in normal_days if d in known] + [(day, history[day])]
         kind, before, since = slow_or_lasting(dated, measure)
         if kind == "slow":
-            warning = f"Slow change: {metric} was {show(rounded(before, measure), measure)} in the oldest weeks and is {show(rounded(history[day], measure), measure)} now. Each week alone looked normal"
+            warning = f"Slow change: {title_in(connector, metric)} was {show(rounded(before, measure), measure)} in the oldest weeks and is {show(rounded(history[day], measure), measure)} now. Each week alone looked normal"
         elif kind == "lasting" and (history[day] > before) == (measure.bad_when == "lower") and measure.bad_when:
-            warning, since = f"{metric} has been better since {since}, so this level is accepted as normal", None
+            warning, since = f"{title_in(connector, metric)} has been better since {day_text(since)}, so this level is accepted as normal", None
         elif kind == "lasting":
             normal_days = look_back(since) or [d for d, _ in dated if d < since]
             past = [known[d] for d in normal_days]
             result = compare(history[day], past, measure.min_change, measure.min_spread, MIN_BEFORE_A_STEP)
             if result.abnormal:
-                status, warning = DetectionStatus.INCIDENT, f"This has lasted since {since}. The weeks after that are not used as normal"
+                status, warning = DetectionStatus.INCIDENT, f"This has lasted since {day_text(since)}. The weeks after that are not used as normal"
             else:
                 since, normal_days = None, days
+    if newest and newest.stopped and status != DetectionStatus.INCIDENT:
+        return missing()        # the newest run failed, so this number may be from the run before
     why = None
-    if status == DetectionStatus.UNCERTAIN:
+    if status == DetectionStatus.NORMAL and newest and newest.may_miss:
+        status, why = DetectionStatus.UNCERTAIN, why_unknown(last, newest.may_miss, runs.newest.at)
+    elif status == DetectionStatus.UNCERTAIN:
         first = day + timedelta(weeks=MIN_PAST_VALUES - len(past))
         why = (f"There {'is' if len(past) == 1 else 'are'} only {len(past)} earlier value{'' if len(past) == 1 else 's'} for the same weekday that can be used, and {MIN_PAST_VALUES} are needed. "
-               f"If every week brings one, FAULTLINE can judge this number from {first} on")
+               f"If every week brings one, FAULTLINE can judge this number from {day_text(first)} on")
     log.trace.rule("compare_with_past", metric=metric, day=day, actual=history[day], expected=rounded(result.expected, measure),
                    change=rounded(result.change, measure), score=rounded(result.score),
                    limits={"score": MAX_SCORE, "change": measure.min_change}, result=status,
                    past="as first published" if published["past"] else "as it is now", **({"warning": warning} if warning else {}))
     better = None if not measure.bad_when or not result.change else (result.change > 0) == (measure.bad_when == "lower")
-    return Detection(status=status, metric=metric, day=day, actual=history[day], measure=measure, looks_better=better, why=why, warning=warning,
+    return Detection(status=status, metric=metric, day=day, actual=history[day], measure=measure, looks_better=better, why=why, may_miss=newest.may_miss if newest and why else None, warning=warning,
                      since=since, compare_days=normal_days if normal_days != days else [], wrong_days=wrong,
                      expected=rounded(result.expected, measure), change=rounded(result.change, measure),
                      seen={} if published["past"] else {d: known[d] for d in normal_days if d in known},

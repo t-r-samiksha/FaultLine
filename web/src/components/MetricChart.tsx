@@ -28,7 +28,7 @@ export function MetricChart({ report }: { report: Report }) {
   const { id } = found, days = withFirst(report, found.days);
   const moved = report.detection!.changed_days?.length ?? 0;
   const last = days[days.length - 1];
-  const bad = report.detection!.status === "incident";
+  const bad = number.status === "incident" && number.actual !== null;
   return (
     <section className="panel">
       <h2>{name} by day <Tags ids={[id]} /></h2>

@@ -87,7 +87,7 @@ def test_the_check_runs_the_sql_once_and_leaves_nothing(company):
     found = check_connection(Ferry)
     assert {item.state for item in found.items if item.name not in ("The number as first published", "Team notes")} == {"ready"}
     assert "ferry_build.crossings > punctual > daily" in text_of(found, "Steps and what they read")
-    assert "in_time_pct on 2030-03-11: the same as on the platform" in text_of(found, "Test run in the sandbox")
+    assert "In time on 11 March 2030: the same as on the platform" in text_of(found, "Test run in the sandbox")
     assert found.best[0] == "PROVEN for changes of SQL and settings"
 
 
@@ -169,7 +169,7 @@ def test_a_sandbox_that_gives_another_number_is_no_proof(company):
     company.execute("UPDATE ferry_build.daily SET in_time_pct = 80 WHERE sailed_on = '2030-03-11'")
     company.commit()
     found = check_connection(Ferry)
-    assert "gives 95.0 for in_time_pct on 2030-03-11, but the platform shows 80.0" in text_of(found, "Test run in the sandbox")
+    assert "gives 95.0% for In time on 11 March 2030, but the platform shows 80.0%" in text_of(found, "Test run in the sandbox")
     assert not found.best[0].startswith("PROVEN")
 
 

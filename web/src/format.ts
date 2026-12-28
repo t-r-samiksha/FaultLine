@@ -11,7 +11,8 @@ export type Named = Pick<Detection, "metric" | "measure">;
 /** 87.7 becomes "87.7%", and 1800000 becomes "1,800,000 EUR", as the connector says it. */
 export function metricValue(value: number | null | undefined, { metric, measure }: Named): string {
   if (value === null || value === undefined) return NOT_AVAILABLE;
-  if (!measure || measure.kind === "percent") return metric.endsWith("_pct") ? `${value}%` : String(value);
+  if (measure?.kind === "percent" || (!measure && metric.endsWith("_pct"))) return `${value}%`;
+  if (!measure) return String(value);
   if (measure.kind === "rate") return String(value);
   return value.toLocaleString("en-US", { minimumFractionDigits: measure.kind === "amount" && !Number.isInteger(value) ? 2 : 0, maximumFractionDigits: measure.digits }) + (measure.unit ? ` ${measure.unit}` : "");
 }
@@ -28,16 +29,22 @@ export function titleOf(name: string, names?: Names | null): string {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : metricName(name);
 }
 
+/** 12 January 2027 */
 export function dayText(day: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+    day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
   });
+}
+
+/** The step that stopped, when there is no new number. The same for every company, whatever its steps report. */
+export function stoppedStep(d: Detection | null | undefined): string | null {
+  return !d || d.actual !== null ? null : d.stopped_step ?? d.job_error?.job ?? null;
 }
 
 export function timeText(time: string): string {
   const text = new Date(time).toLocaleString("en-GB", {
-    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC",
-  });
+    day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC",
+  }).replace(" at ", ", ");
   return `${text} UTC`;
 }
 
@@ -70,8 +77,10 @@ export function runWith(changes: string[], runs: ReplayRun[], harmless: string[]
  *  the evidence. Reports from before the plain names are shown word for word. */
 export function inWords(text: string, report: Report): string {
   if (!report.names) return text;
+  // A field can have an ordinary word as its name, such as "country". Only the names of steps and numbers are surely no ordinary words here.
+  const codes = new Set([...(report.location?.steps ?? []).map((s) => s.name), ...[report.detection, ...(report.watched ?? [])].map((d) => d?.metric)]);
   const words = new Map<string, string>([...(report.suspects ?? []).map((s) => [s.suspect_id, `“${s.summary}”`] as const), ...Object.entries(VERDICT_WORDS).map(([k, v]) => [k, v.toLowerCase()] as const),
-    ...Object.entries(report.names.titles).map(([k, v]) => [k, `“${v}”`] as const)]);
+    ...Object.entries(report.names.titles).filter(([k]) => k.includes("_") || codes.has(k)).map(([k, v]) => [k, `“${v}”`] as const)]);
   for (const s of report.suspects ?? []) text = text.replaceAll(`${s.suspect_id} ${s.change_ref}, ${s.summary}`, s.suspect_id).replaceAll(`${s.suspect_id}: ${s.summary}`, s.suspect_id);
   return text.replace(/[A-Za-z_][\w-]*/g, (word) => words.get(word) ?? word);
 }
