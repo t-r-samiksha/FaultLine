@@ -442,6 +442,22 @@ For the second case a person approved the fix on the page, the company applied t
 
 We invented all three and know FAULTLINE well. The guesses will be worse for a company whose tables are less tidy.
 
+### Three companies with nothing in common
+
+These invented companies are small tests, in [`tests/three_companies.py`](../tests/three_companies.py). Each works with a connector alone, written with the short connector of this guide. All three connectors together are [56 lines](../tests/three_connectors.py), and each is an example to copy from.
+
+| Company | Number | Where its data is | The mistakes |
+| --- | --- | --- | --- |
+| Tea Shop | Revenue for each day, in EUR | PostgreSQL, one schema, SQL in Git | A SQL step that leaves out orders in pounds. A new word of the bank together with a SQL step that knows one word only |
+| City Laboratory | Average wait in minutes, lower is better | PostgreSQL, two schemas, settings with a history | A wrong setting. Another spelling of a setting together with a SQL step that compares it exactly |
+| Hill School | Rate of present pupils, from 0 to 1 | One DuckDB file | A SQL step that counts only one mark. An earlier closing time together with a SQL step that uses one time for all |
+
+For each one, `python -m pytest tests/test_three_companies.py` checks the whole way through the API that the page uses: a harmless change is normal, one mistake and two changes together are `PROVEN`, "Try it" works, the texts use the company's own words, a fix is approved and then applied by hand or with Git, and the next run gives "Recovered".
+
+They found two faults in FAULTLINE, which are repaired for every company: a setting with a space in its name got no hand-over page, and Git refused the patch when the file in the repository ended with a line break.
+
+**What this does not show:** we wrote the companies, the mistakes and the connectors ourselves, and they are small. A real company will have surprises.
+
 ## What does not work yet
 
 - **No login on the page or the approval.** Use it only on one computer.
