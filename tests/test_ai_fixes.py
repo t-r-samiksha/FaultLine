@@ -1,21 +1,21 @@
-"""Fixes that the AI writes, and fixes of settings. With fake models. These reset the Mini FedEx data."""
+"""Fixes that the AI writes, and fixes of settings. With fake models. These reset the ferry company's data."""
 import json
 
 import pytest
 
-from demo_connectors.mini_fedex import MiniFedexConnector
 from faultline.fixes import Packages, as_markdown, check_recovery, propose
 from faultline.llm.client import LLMClient, ModelError
 from faultline.llm.fix_writer import new_fixed_values, not_one_select
-from mini_fedex import apply_patch, pipeline, settings
 from test_api import Api, platform_contents
 from test_assistant import FAKE, Pretend
-from test_step4 import investigate_and_check, load
+import fleet
+from fleet import STEPS, Fleet
+from kit import apply_patch, contents, load, look
 
 TESTS = ["recovered", "repaired", "honest", "contained", "reversible"]
-RIGHT = (settings.MODELS_DIR / "fct_on_time.sql").read_text(encoding="utf-8")
-COVER_UP = "TIME '12:10'"       # as a default promise it hides parcels that really were late
-ALL_GOOD = RIGHT.replace("j.delivered_local <= j.promise_date + COALESCE(p.promised_time, TIME '10:30') AS on_time", "true AS on_time")
+RIGHT = STEPS["arrivals"]
+COVER_UP = "minutes, 60)"       # as a default limit it hides crossings that really were late
+ALL_GOOD = RIGHT.replace("t.arrived_local <= c.planned_local + coalesce(v.minutes, 10) * interval '1 minute' AS in_time", "true AS in_time")
 
 
 class Writer(Pretend):
@@ -37,23 +37,23 @@ class Writer(Pretend):
 
 def draft(report, *answers):
     model = Writer(*answers)
-    with MiniFedexConnector() as connector:
+    with Fleet() as connector:
         return propose(connector, report, llm=LLMClient(model, FAKE)), model
 
 
 @pytest.fixture(scope="module")
 def merged(tmp_path_factory):
-    load("station_merge")
-    return investigate_and_check(tmp_path_factory.mktemp("runs"))
+    load("two_changes")
+    return look(tmp_path_factory.mktemp("runs"))
 
 
 def test_a_harmful_draft_is_rejected_and_goes_back_once_with_the_reason(merged):
     assert ALL_GOOD != RIGHT
-    before = platform_contents()
-    with MiniFedexConnector() as connector:
-        hiding = connector.code_that_ran()["fct_on_time"].replace("TIME '10:30'", COVER_UP)
-    package, model = draft(merged, [hiding, "DELETE FROM raw_scans"], [RIGHT.replace("-- the promise", "-- The promise"), "SELECT 1 AS x; DROP TABLE shipments"])
-    assert platform_contents() == before
+    before = contents()
+    with Fleet() as connector:
+        hiding = connector.code_that_ran()["arrivals"].replace("minutes, 10)", COVER_UP)
+    package, model = draft(merged, [hiding, "DELETE FROM fleet_ops.calls"], [RIGHT.replace("-- a harbour", "-- A harbour"), "SELECT 1 AS x; DROP TABLE fleet_ops.crossings"])
+    assert contents() == before
     hides, deletes, right, drops = [fix for fix in package.fixes if fix.drafted_by == "ai"]
     assert hides.result == "reject" and hides.tests["recovered"].passed and not hides.tests["honest"].passed      # a normal number, for the wrong reason
     assert deletes.result == drops.result == "reject" and deletes.evidence_id is None and "not run" in deletes.tests["recovered"].text
@@ -73,7 +73,7 @@ def test_only_two_drafts_and_no_third_try(merged):
 
 
 def test_without_the_ai_the_fixes_are_the_same(merged):
-    with MiniFedexConnector() as connector:
+    with Fleet() as connector:
         alone = propose(connector, merged)
     broken, _ = draft(merged)
     assert alone.ai.status == "off" and broken.ai.status == "unavailable" and alone.chosen().fix_id == broken.chosen().fix_id == "FIX-A"
@@ -81,42 +81,42 @@ def test_without_the_ai_the_fixes_are_the_same(merged):
 
 
 def test_a_wrong_setting_is_corrected_from_start_to_finish(tmp_path):
-    load("wrong_timezone")
-    report, folder = investigate_and_check(tmp_path), tmp_path
-    before = platform_contents()
-    with MiniFedexConnector() as connector:
+    load("wrong_clock_setting")
+    report, folder = look(tmp_path), tmp_path
+    before = contents()
+    with Fleet() as connector:
         package = propose(connector, report)
-    assert platform_contents() == before and package.status == "awaiting_approval"
+    assert contents() == before and package.status == "awaiting_approval"
     fix, path = package.chosen(), f"/incidents/{report.incident_id}"
-    assert fix.kind == "setting" and fix.file.startswith("settings/stations/") and "+America/Chicago\n" in fix.patch
+    assert fix.kind == "setting" and fix.file.startswith("settings/fleet_ops.settings/value/") and "+2\n" in fix.patch
     assert fix.result == "pass" and list(fix.tests) == TESTS
     assert all(other.result == "reject" for other in package.fixes if other is not fix)
     Packages(folder).save(package)
     with Api(folder) as api:
         assert api.ask(f"{path}/decision", {"decision": "approve", "name": "Test Engineer", "package_version": 1, "patch_sha256": fix.patch_sha256})[0] == 200
         assert api.ask(f"{path}/applied", {})[0] == 202
-        with settings.connect() as conn:                # a run without the correction
-            pipeline.run(conn)
+        with fleet.connect() as conn:                # a run without the correction
+            fleet.run(conn)
         answer = api.get(f"{path}/verification")
         assert answer["result"] == "waiting" and "approved value" in answer["text"]
-        with settings.connect() as conn:
+        with fleet.connect() as conn:
             with pytest.raises(ValueError, match="nothing was changed"):
-                apply_patch.apply_patch(conn, fix.patch.replace("-" + fix.patch.split("\n-")[1].split("\n")[0], "-Mars/Olympus"))
-            apply_patch.apply_patch(conn, fix.patch)
+                apply_patch(conn, fix.patch.replace("-" + fix.patch.split("\n-")[1].split("\n")[0], "-77"))
+            apply_patch(conn, fix.patch)
             with pytest.raises(ValueError, match="nothing was changed"):        # not twice
-                apply_patch.apply_patch(conn, fix.patch)
-            pipeline.run(conn)
+                apply_patch(conn, fix.patch)
+            fleet.run(conn)
         answer = api.get(f"{path}/verification")
         assert answer["status"] == "resolved" and all(check["passed"] for check in answer["checks"].values())
     fix.after_sha256 = "another value was approved"         # then this is a repair in another way, and no copy to compare with is normal
-    with MiniFedexConnector() as connector:
+    with Fleet() as connector:
         other = check_recovery(connector, report, package)
     assert other.result == "resolved" and other.another_way and "could not be compared" in other.text and list(other.checks) == ["recovered"]
 
 
 def test_a_refused_permission_gets_steps_that_say_they_are_not_tested(tmp_path):
-    load("revoked_permission")
-    run = investigate_and_check(tmp_path)
+    load("no_right")
+    run = look(tmp_path)
     assert run.next_steps and all(step.startswith("Not tested: ") for step in run.next_steps)
     assert run.detection.job_error.object in " ".join(run.next_steps)
 

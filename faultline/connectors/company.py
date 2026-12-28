@@ -403,6 +403,12 @@ count(*) FILTER (WHERE {self._bad(metric)} AND {self._important()}) AS priority_
             return None, f"The version of {step} from before the change is not stored, or it uses the current time", None
         return Undo(f"Run version {before} of {step}", step, row[0], version=after), "", None
 
+    def sql_of(self, step: str, version: str | None) -> str | None:
+        """The text of one version, for finding the commit that holds it."""
+        number = version_in(version)
+        row = None if number is None else self.conn.execute(self._safe(f"SELECT sql FROM ({self.steps.sql}) kept") + " WHERE step = %s AND version = %s", (step, number)).fetchone()
+        return row and row[0]
+
     def setting_now(self, file: str) -> str | None:
         return next((value for way in self.said.get("undo", []) if isinstance(way, Setting) and (value := way.now(self, file)) is not None), None)
 
@@ -415,7 +421,7 @@ count(*) FILTER (WHERE {self._bad(metric)} AND {self._important()}) AS priority_
         columns = self._columns(table)
         if missing := set(copy.private) - {name for name, _ in columns}:
             raise NotAvailable(f"{table} has no column {', '.join(sorted(missing))}, so nobody knows what is private in it")
-        chosen = ", ".join(f"md5('{self._salt}' || CAST({quoted(name)} AS text)) AS {quoted(name)}" if name in copy.private else quoted(name) for name, _ in columns)
+        chosen = ", ".join(f"'P' || md5('{self._salt}' || CAST({quoted(name)} AS text)) AS {quoted(name)}" if name in copy.private else quoted(name) for name, _ in columns)
         where = copy.where or (f"{quoted(copy.day)} = ANY(%s)" if copy.day else None)
         query = f"SELECT {self._safe(chosen)} FROM {self._full_name(table)}" + (f" WHERE {where}" if where else "")
         return [(name, "text" if name in copy.private else kind) for name, kind in columns], self._rows(query, (days,) * where.count("%s") if where else ())

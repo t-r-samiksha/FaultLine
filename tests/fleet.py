@@ -15,7 +15,7 @@ READER_URL = os.getenv("TEST_READER_URL", "postgresql://faultline_reader:reader@
 TODAY, DAYS, A_DAY = date(2030, 3, 12), 57, 240        # today plus eight weeks. 40 crossings a day to each harbour
 JOB, RUN_HOUR = "fleet_job", 23
 HARBOURS, PIERS = ["H1", "H2", "H3", "H4", "H5", "H6"], ["North", "South"]
-LATER = ("H3", "H4")            # their ships may arrive 45 minutes after the plan, the others 20
+LATER = ("H3", "H4")            # their ships may arrive 45 minutes after the plan. H1 and H2 have 60 minutes, H5 and H6 have 20
 
 STEPS = {
     "clean_calls": """-- keep the first copy of each call
@@ -31,11 +31,11 @@ SELECT s.*, c.due_on, c.class, s.arrived_at AT TIME ZONE 'UTC' + (SELECT v.value
          ORDER BY v.harbour = 'all', v.valid_from DESC LIMIT 1) * interval '1 hour' AS arrived_local
 FROM sides s JOIN fleet_ops.crossings c USING (crossing) WHERE s.arrived_at IS NOT NULL""",
     "arrivals": """-- a harbour with a new name has the limit of its old one. Without a limit, 10 minutes are allowed
-SELECT t.crossing, t.harbour, t.due_on, coalesce(v.value::int, 10) AS allowed,
-       t.arrived_local <= c.planned_local + coalesce(v.value::int, 10) * interval '1 minute' AS in_time
+SELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 10) AS allowed,
+       t.arrived_local <= c.planned_local + coalesce(v.minutes, 10) * interval '1 minute' AS in_time
 FROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)
 LEFT JOIN fleet_ops.new_names n ON n.new_name = t.harbour
-LEFT JOIN LATERAL (SELECT value FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = coalesce(n.old_name, t.harbour)
+LEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = coalesce(n.old_name, t.harbour)
   AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true""",
     "daily": """SELECT due_on, count(*) AS crossings, round(100.0 * avg(in_time::int), 1) AS in_time_pct FROM fleet_dwh.arrivals GROUP BY due_on""",
 }
@@ -73,13 +73,13 @@ SELECT 'F' || to_char(d, 'YYMMDD') || '-' || n, CASE WHEN n % 40 = 0 THEN 'medic
 FROM (SELECT date '{TODAY}' - g AS d FROM generate_series(0, {DAYS - 1}) g) days, generate_series(1, {A_DAY}) n;
 WITH trip AS (
   SELECT c.*, planned_left + pg_temp.mix('l{{seed}}' || crossing, 10) * interval '1 minute' AS left_at,
-         planned_local AT TIME ZONE 'UTC' - interval '2 hours' + (CASE WHEN harbour IN ('H3', 'H4') THEN 15 + pg_temp.mix('a{{seed}}' || crossing, 25) ELSE pg_temp.mix('a{{seed}}' || crossing, 35) - 40 END
-           + CASE WHEN pg_temp.mix('w{{seed}}' || crossing, 100) < 4 THEN 100 ELSE 0 END) * interval '1 minute' AS arrived_at
+         planned_local AT TIME ZONE 'UTC' - interval '2 hours' + (CASE WHEN harbour IN ('H3', 'H4') THEN 15 + pg_temp.mix('a{{seed}}' || crossing, 14) ELSE pg_temp.mix('a{{seed}}' || crossing, 35) - 40 END
+           + CASE WHEN pg_temp.mix('w{{seed}}' || crossing, 100) >= 4 THEN 0 WHEN harbour IN ('H3', 'H4') THEN 31 ELSE 101 END) * interval '1 minute' AS arrived_at
   FROM fleet_ops.crossings c)
 INSERT INTO fleet_ops.calls SELECT row_number() OVER (ORDER BY due_on, crossing, k.place), crossing, harbour, k.kind, k.at, k.at + (5 + pg_temp.mix(crossing || k.kind, 20)) * interval '1 second',
        to_char(due_on, 'YYYYMMDD') || '-' || harbour
 FROM trip CROSS JOIN LATERAL (VALUES (1, 'left', left_at), (2, 'near', arrived_at - interval '12 minutes'), (3, 'arrived', arrived_at)) k(place, kind, at);
-INSERT INTO fleet_ops.settings SELECT h, 'allowed', CASE WHEN h IN ('H3', 'H4') THEN '45' ELSE '20' END, timestamptz '{BEGAN}' FROM unnest(ARRAY{HARBOURS}) h
+INSERT INTO fleet_ops.settings SELECT h, 'allowed', CASE WHEN h IN ('H3', 'H4') THEN '45' WHEN h IN ('H1', 'H2') THEN '60' ELSE '20' END, timestamptz '{BEGAN}' FROM unnest(ARRAY{HARBOURS}) h
   UNION ALL SELECT h, 'hours_ahead', '2', timestamptz '{BEGAN}' FROM unnest(ARRAY['all'] || ARRAY{HARBOURS}) h;
 INSERT INTO fleet_ops.settings VALUES ('H6', 'allowed', '21', '{MIDNIGHT - timedelta(days=14)}');       -- an old harmless change that nobody logged
 INSERT INTO fleet_ops.services VALUES ('radio_gateway', true, 5000), ('tide_service', true, 5000);

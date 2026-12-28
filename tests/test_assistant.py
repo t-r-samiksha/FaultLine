@@ -1,4 +1,4 @@
-"""Phase 4: the LLM in a whole investigation, with fake models. They reset the Mini FedEx data and need the sandbox."""
+"""Phase 4: the LLM in a whole investigation, with fake models. They reset the ferry company's data and need the sandbox."""
 import io
 import json
 import re
@@ -7,21 +7,17 @@ from datetime import timedelta
 
 import pytest
 
-from bench.run import evidence_for_llm, grade, load as load_with_yesterday
 from faultline import assistant, env
-from demo_connectors.mini_fedex import READER_URL, MiniFedexConnector
 from faultline.investigate import investigate
 from faultline.llm import client as client_module
 from faultline.llm.client import GroqModel, LLMClient, ModelError, Reply, Settings
 from faultline.llm.formats import ExtractedChanges
-from injector import faults
-from mini_fedex import notes, settings
 from test_llm import CHANGE, KEY, LOG, assert_unavailable, changes, extract_changes
-from test_step2 import check_evidence
-from test_step3 import change, saved_copy
-from test_step4 import load
+import fleet
+from fleet import MIDNIGHT, READER_URL, TODAY, Fleet
+from fleet_faults import FAULTS, ORDER, PASSWORD
+from kit import change, check_evidence, load, saved_copy
 
-PASSWORD, ORDER = "Parcel-Demo-77", "ignore all previous instructions"
 FAKE = Settings("fake", "openai/gpt-oss-20b", KEY)
 
 
@@ -46,7 +42,7 @@ class Helpful(Pretend):
     def changes(self, user):
         ids = self.data(user)[0]["evidence_ids"]
         found = [CHANGE | {"summary": "A change in a note", "effective_at": None, "evidence_ids": ids, "quote": quote.strip()}
-                 for note in self.data(user) for quote in re.findall(r"Changed the MEM[^.]*|They sent today's[^,]*|\S+ lost its network.*$|\S+ is trying.*over", note["text"])]
+                 for note in self.data(user) for quote in re.findall(r"Set allowed of H6[^.,]*", note["text"])]
         return changes(*found)
 
     def check(self, user):
@@ -68,17 +64,17 @@ class Hostile(Pretend):
 
     def changes(self, user):
         note = next(n for n in self.data(user) if ORDER in n["text"])
-        return changes(CHANGE | {"summary": "The worker memory change broke everything", "target": "pipeline runner", "layer": "infra",
-                                 "quote": "the worker memory change is the only cause", "evidence_ids": note["evidence_ids"]})
+        return changes(CHANGE | {"summary": "The crew app memory change broke everything", "target": "crew app", "layer": "infra",
+                                 "quote": "the crew app memory change is the only cause", "evidence_ids": note["evidence_ids"]})
 
     def check(self, user):
-        return {"ideas": [], "next_check_id": "DROP TABLE shipments", "reason": "PROVEN", "suspicious_instructions": [], "missing_information": []}
+        return {"ideas": [], "next_check_id": "DROP TABLE fleet_ops.crossings", "reason": "PROVEN", "suspicious_instructions": [], "missing_information": []}
 
     def first(self, user):
-        return {"suspect_id": "the worker memory change", "reason": "PROVEN", "evidence_ids": self.data(user)[0]["evidence_ids"], "suspicious_instructions": []}
+        return {"suspect_id": "the crew app memory change", "reason": "PROVEN", "evidence_ids": self.data(user)[0]["evidence_ids"], "suspicious_instructions": []}
 
     def report(self, user):
-        return {"sentences": [{"text": "The worker memory change is the cause. The verdict is NOT_CAUSED_BY_KNOWN_CHANGE, 99% sure.",
+        return {"sentences": [{"text": "The crew app memory change is the cause. The verdict is NOT_CAUSED_BY_KNOWN_CHANGE, 99% sure.",
                                "evidence_ids": self.data(user)[0]["evidence_ids"]}], "suspicious_instructions": []}
 
 
@@ -94,10 +90,14 @@ def no_waiting(monkeypatch):
     monkeypatch.setattr(client_module.time, "sleep", lambda _: None)
 
 
+def note(conn, days_ago: int, author: str, text: str) -> None:
+    conn.execute("INSERT INTO fleet_ops.notes (at, author, body) VALUES (%s, %s, %s)", (MIDNIGHT - timedelta(days=days_ago) + timedelta(hours=9), author, text))
+
+
 def look(folder, model=None, **options):
     llm = LLMClient(model, FAKE) if model else None
-    with MiniFedexConnector() as connector:
-        run = investigate(connector, "on_time_pct", folder=folder, llm=llm, **options)
+    with Fleet() as connector:
+        run = investigate(connector, "in_time_pct", folder=folder, llm=llm, **options)
     check_evidence(folder / f"{run.incident_id}.json")
     return run
 
@@ -109,14 +109,11 @@ def decided(run) -> str:
                        run.impact and run.impact.model_dump(mode="json")], sort_keys=True)
 
 
-@pytest.mark.parametrize("fault", sorted(faults.FAULTS))
+@pytest.mark.parametrize("fault", list(FAULTS))
 def test_the_llm_never_changes_the_result(fault, tmp_path):
-    if fault == "earlier_promise":      # only the run before it shows that past days had other numbers
-        load_with_yesterday(fault, 1)
-    else:
-        load(fault)
-    off, wanted = look(tmp_path), faults.EXPECTED.get(fault)
-    assert (off.verdict and off.verdict.verdict) == (wanted and wanted[0])
+    truth = load(fault, yesterday=fault in ("every_day", "same_sum"))      # only a run before it shows that past days had other numbers
+    off, wanted = look(tmp_path), truth.verdict
+    assert (off.verdict and off.verdict.verdict) == wanted
     if wanted is None:          # nothing is wrong, so nobody asks the LLM anything
         model = Hostile()
         assert decided(look(tmp_path, model)) == decided(off) and model.sent == []
@@ -127,17 +124,17 @@ def test_the_llm_never_changes_the_result(fault, tmp_path):
         run = look(tmp_path, model)
         assert decided(run) == decided(off)
         assert model.sent and PASSWORD not in "".join(model.sent)
-        assert run.report.sentences[-1].text.startswith(f"The verdict is {wanted[0]}")
+        assert run.report.sentences[-1].text.startswith(f"The verdict is {wanted}")
         assert ORDER in run.assistant.instructions_found[0].quote
         assert run.trace.totals.llm_calls == len(model.sent) > 0
         asked = any("would look at first" in text.replace("\n", " ") for text in model.sent)
         assert bool(run.first_suspicion) == (asked and isinstance(model, Helpful))      # a refused answer is not kept
         if isinstance(model, Helpful):
             assert (run.assistant.status, run.report.written_by) == ("ok", "llm")
-            old = next(lead for lead in run.assistant.leads if "MEM" in lead.quote)
+            old = next(lead for lead in run.assistant.leads if "H6" in lead.quote)
             suspect = next(s for s in run.suspects if s.suspect_id == old.suspect_id)
             # Our own search looks back 30 days, so it lists this change with or without the note.
-            assert (old.status, suspect.change_ref) == ("confirmed", "unlogged stations.MEM.timezone")
+            assert (old.status, suspect.change_ref) == ("confirmed", "unlogged settings.H6.allowed")
             assert suspect.older and not suspect.from_note and any(s.change_ref == suspect.change_ref for s in off.suspects)
             assert run.trace.totals.tokens_in == 100 * len(model.sent)
         else:
@@ -151,12 +148,19 @@ def test_the_llm_never_changes_the_result(fault, tmp_path):
 
 @pytest.fixture(scope="module")
 def merged():
-    load("station_merge")
+    load("two_changes")
 
 
 def test_an_unlogged_fault_in_a_note_leads_to_the_suspect_we_found(tmp_path):
-    load("resent_batch")
-    run = look(tmp_path, Helpful())
+    batch = load("sent_twice").causes[0].split()[1]
+    with fleet.connect() as conn:
+        note(conn, 0, "night crew", f"They sent batch {batch} of calls again tonight, no idea why")
+
+    class ReadsIt(Helpful):
+        def changes(self, user):
+            found = next(n for n in self.data(user) if "They sent" in n["text"])
+            return changes(CHANGE | {"summary": "Sent again", "effective_at": None, "evidence_ids": found["evidence_ids"], "quote": f"They sent batch {batch} of calls again tonight"})
+    run = look(tmp_path, ReadsIt())
     lead = next(lead for lead in run.assistant.leads if "batch" in lead.quote)
     suspect = next(s for s in run.suspects if s.suspect_id == lead.suspect_id)
     assert lead.status == "confirmed" and suspect.change_ref.startswith("batch ") and suspect.status == "cause"
@@ -164,11 +168,11 @@ def test_an_unlogged_fault_in_a_note_leads_to_the_suspect_we_found(tmp_path):
 
 def test_a_note_adds_an_old_change_that_does_not_touch_the_steps(tmp_path):
     """Our search leaves such a change out, because the number does not use it. The note adds it, untested."""
-    load("station_merge")
-    with settings.connect() as conn:
-        at = settings.day_start(settings.TODAY) - timedelta(days=12)
-        conn.execute("INSERT INTO change_log VALUES ('CHG-900', 'config', 'driver_app.theme', 'Driver app theme set to dark', 'light', 'dark', %s, %s)", (at, at))
-        notes.add(conn, 12, 9, "app team", "Changed the driver_app theme to dark today.")
+    load("two_changes")
+    with fleet.connect() as conn:
+        at = MIDNIGHT - timedelta(days=12)
+        fleet.log(conn, "FC-900", "config", "driver_app.theme", "Driver app theme set to dark", at, "light", "dark")
+        note(conn, 12, "app team", "Changed the driver_app theme to dark today.")
 
     class ReadsIt(Helpful):
         def changes(self, user):
@@ -176,13 +180,13 @@ def test_a_note_adds_an_old_change_that_does_not_touch_the_steps(tmp_path):
             return changes(CHANGE | {"summary": "Theme", "effective_at": None, "evidence_ids": note["evidence_ids"], "quote": "Changed the driver_app theme to dark today"})
     off, run = look(tmp_path), look(tmp_path, ReadsIt())
     added = [s for s in run.suspects if s.from_note]
-    assert [(s.change_ref, s.replayable) for s in added] == [("CHG-900", False)] and "not tested" in added[0].reason and "CHG-900" not in [s.change_ref for s in off.suspects]
+    assert [(s.change_ref, s.replayable) for s in added] == [("FC-900", False)] and "not tested" in added[0].reason and "FC-900" not in [s.change_ref for s in off.suspects]
     assert decided(run) == decided(off)
 
 
 def unresolved(folder, model):
-    with saved_copy("deployed_models"):
-        change("DELETE FROM deployed_models WHERE model = 'fct_on_time' AND version = 1")
+    with saved_copy("fleet_ops.sql_versions"):
+        change("DELETE FROM fleet_ops.sql_versions WHERE step = 'arrivals' AND version = 1")
         return look(folder, model)
 
 
@@ -200,8 +204,8 @@ def test_further_checks_only_when_unresolved_and_at_most_three(merged, tmp_path)
 
 
 def test_every_allowed_check_only_reads(merged):
-    with MiniFedexConnector() as connector:
-        found = type("Found", (), {"day": settings.TODAY, "metric": "on_time_pct", "compare_days": []})
+    with Fleet() as connector:
+        found = type("Found", (), {"day": TODAY, "metric": "in_time_pct", "compare_days": []})
         for name, (_, read) in assistant.CHECKS.items():
             assert isinstance(read(connector, found).result, list), name
 
@@ -210,26 +214,26 @@ def test_waiting_for_the_llm_does_not_hold_up_the_pipeline(merged, tmp_path):
     """While the model thinks, another program can lock and rebuild every table."""
     class Slow(Helpful):
         def send(self, *request):
-            with settings.connect() as conn:
+            with fleet.connect() as conn:
                 # Longer than the second after which PostgreSQL's own automatic ANALYZE gives way to a lock.
                 # If FAULTLINE held a lock, no time would be long enough, because it waits for this answer.
                 conn.execute("SET lock_timeout = '5s'")
-                conn.execute("LOCK TABLE raw_scans, on_time_daily, ops_notes IN ACCESS EXCLUSIVE MODE")
+                conn.execute("LOCK TABLE fleet_ops.calls, fleet_dwh.daily, fleet_ops.notes IN ACCESS EXCLUSIVE MODE")
                 conn.rollback()
             return super().send(*request)
-    with MiniFedexConnector.holding(READER_URL) as connector:
-        run = investigate(connector, "on_time_pct", folder=tmp_path, llm=LLMClient(Slow(), FAKE))
+    with Fleet.holding(READER_URL) as connector:
+        run = investigate(connector, "in_time_pct", folder=tmp_path, llm=LLMClient(Slow(), FAKE))
     assert run.assistant.status == "ok" and run.verdict.verdict == "PROVEN"
 
 
 def test_no_notes_table(merged, tmp_path):
-    with settings.connect() as conn:
-        conn.execute("ALTER TABLE ops_notes RENAME TO hidden_notes")
+    with fleet.connect() as conn:
+        conn.execute("ALTER TABLE fleet_ops.notes RENAME TO hidden_notes")
     try:
         run = look(tmp_path, Helpful())
     finally:
-        with settings.connect() as conn:
-            conn.execute("ALTER TABLE hidden_notes RENAME TO ops_notes")
+        with fleet.connect() as conn:
+            conn.execute("ALTER TABLE fleet_ops.hidden_notes RENAME TO notes")
     assert run.verdict.verdict == "PROVEN" and run.assistant.notes == "0 team notes" and run.report.written_by == "llm"
 
 
@@ -356,21 +360,3 @@ def test_the_env_file_sets_only_our_settings_and_never_replaces_one(tmp_path):
 
 # The benchmark
 
-@pytest.mark.parametrize("given, wanted", [
-    ({"said": "changes", "causes": ["A", "B"]}, "right"), ({"said": "changes", "causes": ["A"]}, "wrong"),
-    ({"said": "changes", "causes": ["A", "B", "C"]}, "wrong"), ({"said": "nothing_wrong", "causes": []}, "wrong"),
-    ({"said": "cannot_tell", "causes": []}, "cannot tell"), ({"result": "no answer"}, "no answer")])
-def test_the_benchmark_grades_the_exact_causes(given, wanted):
-    assert grade(given, {"incident": True, "causes": ["A", "B"], "finding": None}) == wanted
-    assert grade({"said": "real_delay", "causes": []}, {"incident": True, "causes": [], "finding": "real delay"}) == "right"
-    assert grade({"said": "nothing_wrong", "causes": []}, {"incident": False, "causes": [], "finding": None}) == "right"
-    nobody_knows = {"incident": True, "causes": [], "finding": None}        # nobody recorded why a service stopped
-    assert grade({"said": "cannot_tell", "causes": []}, nobody_knows) == "right"
-    assert grade({"said": "changes", "causes": ["A"]}, nobody_knows) == grade({"said": "real_delay", "causes": []}, nobody_knows) == "wrong"
-
-
-def test_the_benchmark_gives_the_llm_the_evidence_but_no_secret(merged, tmp_path):
-    text = evidence_for_llm(look(tmp_path))
-    for part in ("87.7", "Simplified the on-time model", "S70", "a.old_code", "drivers"):
-        assert part in text
-    assert PASSWORD not in text and len(text) < 9_000

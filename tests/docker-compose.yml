@@ -1,0 +1,56 @@
+# The servers for the tests, with invented data only. FAULTLINE's own sandbox is in the main docker-compose.yml.
+#   docker compose up -d --wait sandbox-db
+#   docker compose -f tests/docker-compose.yml up -d --wait                                  the company's database
+#   docker compose -f tests/docker-compose.yml --profile more up -d --wait                   also MongoDB, MySQL and file storage
+name: faultline-tests
+services:
+  company-db:
+    image: postgres:16
+    command: postgres -c wal_level=minimal -c max_wal_senders=0 -c synchronous_commit=off -c shared_buffers=256MB
+    environment: {POSTGRES_USER: pipeline, POSTGRES_PASSWORD: pipeline, POSTGRES_DB: platform}
+    ports: ["127.0.0.1:5434:5432"]
+    volumes: ["./db/company.sql:/docker-entrypoint-initdb.d/company.sql:ro"]
+    healthcheck:
+      # -h 127.0.0.1 waits for the real server, not the temporary one used while company.sql runs.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U pipeline -d platform"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  radio-db:
+    image: mongo:7
+    profiles: [more]
+    command: --wiredTigerCacheSizeGB 0.25
+    mem_limit: 512m
+    restart: on-failure:5       # at the first start, the image's own set-up server can still hold the port
+    environment: {MONGO_INITDB_ROOT_USERNAME: admin, MONGO_INITDB_ROOT_PASSWORD: admin}
+    ports: ["127.0.0.1:27018:27017"]
+    volumes: ["./db/radios.js:/docker-entrypoint-initdb.d/radios.js:ro"]
+    healthcheck:
+      # By name and not 127.0.0.1: that set-up server listens only there, and must not count.
+      test: ["CMD", "mongosh", "--quiet", "mongodb://faultline_reader:reader@radio-db:27017/radios", "--eval", "db.runCommand({ping: 1})"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  timetable-db:
+    image: mysql:8.4
+    profiles: [more]
+    command: --innodb-buffer-pool-size=64M --performance-schema=OFF --skip-log-bin --max-connections=30
+    mem_limit: 512m
+    environment: {MYSQL_ROOT_PASSWORD: admin, MYSQL_DATABASE: timetable, MYSQL_USER: timetable_owner, MYSQL_PASSWORD: timetable_owner}
+    ports: ["127.0.0.1:3307:3306"]
+    volumes: ["./db/timetable.sql:/docker-entrypoint-initdb.d/timetable.sql:ro"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "faultline_reader", "-preader"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  file-storage:
+    image: chrislusf/seaweedfs:4.59
+    profiles: [more]
+    command: server -dir=/data -s3 -s3.config=/etc/storage.json -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=64 -volume.max=20
+    mem_limit: 384m
+    ports: ["127.0.0.1:8333:8333"]
+    volumes: ["./db/storage.json:/etc/storage.json:ro"]
