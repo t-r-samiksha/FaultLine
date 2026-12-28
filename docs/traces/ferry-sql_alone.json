@@ -1,0 +1,212 @@
+{
+ "incident": "ferry-sql_alone",
+ "seed": 1,
+ "verdict": null,
+ "suspects": [],
+ "trace": {
+  "items": [
+   {
+    "step_id": 1,
+    "kind": "state",
+    "name": "detecting",
+    "detail": {},
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-28T22:20:35.856296Z"
+   },
+   {
+    "step_id": 2,
+    "kind": "tool_call",
+    "name": "metric_history",
+    "detail": {
+     "arguments": [
+      "in_time_pct",
+      57
+     ],
+     "rows": 57
+    },
+    "saved_as": [
+     "EV-0001"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 23,
+    "at": "2026-12-28T22:20:35.915982Z"
+   },
+   {
+    "step_id": 3,
+    "kind": "tool_call",
+    "name": "job_runs",
+    "detail": {
+     "arguments": [
+      "2030-03-04T00:00:00+00:00",
+      "2030-05-11T00:00:00+00:00"
+     ],
+     "rows": 8
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 6,
+    "at": "2026-12-28T22:20:35.923990Z"
+   },
+   {
+    "step_id": 4,
+    "kind": "tool_call",
+    "name": "published_history",
+    "detail": {
+     "arguments": [
+      "in_time_pct",
+      57
+     ],
+     "rows": 57
+    },
+    "saved_as": [
+     "EV-0002"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 6,
+    "at": "2026-12-28T22:20:35.930189Z"
+   },
+   {
+    "step_id": 5,
+    "kind": "rule",
+    "name": "compare_past_days",
+    "detail": {
+     "metric": "in_time_pct",
+     "limit": 0.1,
+     "days": 56,
+     "result": "0 of 56 past days have another number than when they were first published"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-28T22:20:35.933127Z"
+   },
+   {
+    "step_id": 6,
+    "kind": "rule",
+    "name": "compare_with_past",
+    "detail": {
+     "metric": "in_time_pct",
+     "day": "2030-03-12",
+     "actual": 95.8,
+     "expected": 96.05,
+     "change": -0.25,
+     "score": 0.2,
+     "limits": {
+      "score": 4,
+      "change": 2.0
+     },
+     "result": "normal",
+     "past": "as first published"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-28T22:20:35.933529Z"
+   },
+   {
+    "step_id": 7,
+    "kind": "tool_call",
+    "name": "metric_history",
+    "detail": {
+     "arguments": [
+      "counted_pct",
+      57
+     ],
+     "rows": 57
+    },
+    "saved_as": [
+     "EV-0003"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 29,
+    "at": "2026-12-28T22:20:35.962783Z"
+   },
+   {
+    "step_id": 8,
+    "kind": "tool_call",
+    "name": "published_history",
+    "detail": {
+     "arguments": [
+      "counted_pct",
+      57
+     ],
+     "rows": 0
+    },
+    "saved_as": [
+     "EV-0004"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 0,
+    "at": "2026-12-28T22:20:35.966169Z"
+   },
+   {
+    "step_id": 9,
+    "kind": "rule",
+    "name": "compare_past_days",
+    "detail": {
+     "metric": "counted_pct",
+     "limit": 0.1,
+     "days": 0,
+     "result": "Not possible: the platform keeps no record of the numbers it published earlier"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-28T22:20:35.967299Z"
+   },
+   {
+    "step_id": 10,
+    "kind": "rule",
+    "name": "compare_with_past",
+    "detail": {
+     "metric": "counted_pct",
+     "day": "2030-03-12",
+     "actual": 100.0,
+     "expected": 100.0,
+     "change": 0.0,
+     "score": 0.0,
+     "limits": {
+      "score": 4,
+      "change": 2.0
+     },
+     "result": "normal",
+     "past": "as it is now"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-28T22:20:35.967541Z"
+   },
+   {
+    "step_id": 11,
+    "kind": "state",
+    "name": "closed_false_alarm",
+    "detail": {},
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-28T22:20:35.967640Z"
+   }
+  ],
+  "totals": {
+   "tool_calls": 5,
+   "replay_runs": 0,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0
+  }
+ }
+}

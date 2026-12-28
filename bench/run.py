@@ -206,6 +206,11 @@ def one(fault: str, seed: int, folder: Path, platform: str = "ferry") -> dict:
     return row
 
 
+def cut_off(row: dict) -> bool:
+    """The free limit of the provider was used up. That says nothing about the model, so the case is run again next time."""
+    return any("limit was reached" in str(row[part].get("why", "")) for part in ("llm_alone", "llm_alone_30_days"))
+
+
 def table(rows: list[dict]) -> str:
     lines = ["| Fault | LLM alone | FAULTLINE without replay | FAULTLINE |", "| --- | --- | --- | --- |"]
     for row in rows:
@@ -226,6 +231,7 @@ def main() -> None:
         load_env()
     path = HERE / f"results-{args.platform}-seed-{args.seed}.json"
     rows = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    rows = [row for row in rows if not cut_off(row)]
     for fault in args.faults or PLATFORMS[args.platform].faults:
         if any(row["fault"] == fault for row in rows):
             continue
