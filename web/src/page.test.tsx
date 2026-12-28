@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { listIncidents, loadInvestigation, NotFound } from "./data";
-import { runWith, suspectStatus } from "./format";
+import { inWords, runWith, suspectStatus } from "./format";
 import { Incidents } from "./pages/Incidents";
 import { Investigation } from "./pages/Investigation";
 import type { Report, Suspect } from "./types";
@@ -42,10 +42,10 @@ describe("the proven report", () => {
     expect(page).toContain(`${report.detection!.actual}%`);
     expect(page).toContain("Saved run");
     expect(page).toContain("Proven");
-    for (const claim of report.verdict!.causal_chain) expect(page).toContain(claim.text);
+    for (const claim of report.verdict!.causal_chain) expect(page).toContain(inWords(claim.text, report));
     for (const s of report.suspects!) {
       expect(page).toContain(s.summary);
-      expect(page).toContain(s.reason!);
+      expect(page).toContain(inWords(s.reason!, report));
     }
   });
 
@@ -77,7 +77,7 @@ describe("other results", () => {
     const page = text(sample("INC-0032"));
     expect(page).toContain("No known change caused this");
     expect(page).toContain("What we could not check");
-    expect(page).toContain(sample("INC-0032").verdict!.missing[0]);
+    expect(page).toContain(inWords(sample("INC-0032").verdict!.missing[0], sample("INC-0032")));
     expect(page).not.toMatch(/ Proof | Cause | Cleared/);
   });
 
@@ -130,8 +130,8 @@ describe("missing and broken data", () => {
   it("shows the company's name and never the connector's ID", async () => {
     for (const id of ALL) {
       const { report } = await loadInvestigation(id);
-      expect(text(report)).toContain("Demo Parcel Network");
-      expect(text(report) + JSON.stringify(report.evidence)).not.toMatch(/fedex/i);
+      expect(text(report)).toContain("Example Ferries");
+      expect(text(report) + JSON.stringify(report.evidence)).not.toMatch(/\bfleet\b(?!_)/);
     }
   });
 });
@@ -146,7 +146,7 @@ describe("impact", () => {
 
   it("shows one count, with the split by priority, when the comparisons agree", () => {
     const g = sample("INC-0042").impact!.groups.find((x) => x.name === "wrongly_bad")!;
-    expect(row(sample("INC-0042"), g.label)).toEqual([g.records, g.by_priority.healthcare, g.by_priority.standard].map(String));
+    expect(row(sample("INC-0042"), g.label)).toEqual([g.records, g.by_priority.medical, g.by_priority.passenger].map(String));
   });
 
   it("shows a range when they differ", () => {
@@ -171,7 +171,7 @@ it("lists every step of the trace, closed at first", () => {
 
 it("shows the gaps of the real insufficient-evidence run", () => {
   const report = sample("INC-0045");
-  for (const m of report.verdict!.missing) expect(text(report)).toContain(m);
+  for (const m of report.verdict!.missing) expect(text(report)).toContain(inWords(m, report));
   const settle = report.verdict!.would_settle;
   expect(text(report)).toContain(`What would settle it ${settle?.length ? settle[0] : "not available"}`);
 });
@@ -200,7 +200,7 @@ it("shows each further check: what was unknown, who chose it and why, what came 
   report.rounds = [{ number: 1, unknown: "What else changed", check_id: "test_older_changes", question: "Undo the older changes", chosen_by: "ai", why: "One of them may matter",
     rows: 2, came_back: "The number is 96.4, which is normal", changed: "The fixed rules now say PROVEN: SUS-09", evidence_ids: [] }];
   const page = text(report);
-  for (const part of ["Undo the older changes", "Chosen by the AI", "What else changed", "One of them may matter", "which is normal", "The fixed rules now say PROVEN", "It never decides the verdict"])
+  for (const part of ["Undo the older changes", "Chosen by the AI", "What else changed", "One of them may matter", "which is normal", "The fixed rules now say proven", "It never decides the verdict"])
     expect(page).toContain(part);
   expect(text(sample("INC-0042"))).not.toContain("What we checked next");
 });

@@ -2,7 +2,7 @@
 
 Read from the installed packages and lock files on 2026-12-25. Versions are the ones we tested with. **We found no conflict.** Five things to know are marked with "Note".
 
-Our own code, documents and video are under the MIT licence, in [LICENSE](LICENSE). The parts below keep their own licences.
+Our own code and documents are under the MIT licence, in [LICENSE](LICENSE). The parts below keep their own licences.
 
 ## Used when FAULTLINE runs
 
@@ -20,7 +20,7 @@ Our own code, documents and video are under the MIT licence, in [LICENSE](LICENS
 
 ## Used only with the company's other systems
 
-The normal demo installs and starts none of these. They are in `requirements-connectors.txt` and in the Compose profile `connectors`.
+The normal demo installs and starts none of these. They are in `requirements-connectors.txt` and in `tests/docker-compose.yml`.
 
 | Part | Version | Licence |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ The normal demo installs and starts none of these. They are in `requirements-con
 | SeaweedFS (Docker image) | 4.59 | Apache-2.0 |
 | MongoDB (Docker image `mongo:7`) | 7 | SSPL-1.0. **Note:** used unchanged as a local test server. We offer it to nobody as a service |
 | MySQL (Docker image `mysql:8.4`) | 8.4 | GPL-2.0. **Note:** used unchanged as a local test server |
-| Git (in the image of `connectors.env`) | | GPL-2.0. Only run as a tool |
+| Git | | GPL-2.0. Only run as a tool |
 
 ## Used only to build and test
 
@@ -45,15 +45,9 @@ The normal demo installs and starts none of these. They are in `requirements-con
 | Node.js (Docker image `node:24-slim`) | 24 | MIT |
 | Playwright and its Chromium | 1.66.1 | Apache-2.0, and Chromium's BSD-style licences |
 
-## Used only to make the demo video
+## The demo company
 
-These are not in this repository and FAULTLINE does not need them.
-
-| Part | Version | Licence |
-| --- | --- | --- |
-| Piper (speech, runs on this computer) | 1.9.2 | GPL-3.0-or-later. **Note:** we only ran it as a tool. No Piper code is in this project |
-| Voice `en_US-ljspeech-medium` | | From the `piper-voices` collection, which is marked MIT. Its [model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD) says it was trained from scratch, only on the LJ Speech dataset, which is in the public domain |
-| ffmpeg | 9.1, full build | GPL-3.0. Only run as a tool |
+[Tadam](https://github.com/trsanjith07-ops/tadam) is a project of its own, with its own list of licences. Nothing of it is in this repository. `docker compose up --build` downloads one fixed commit and builds it on your computer. Its build also uses Node.js and `uv` (MIT or Apache-2.0).
 
 ## Language models and services
 

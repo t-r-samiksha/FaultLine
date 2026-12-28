@@ -2,4 +2,3 @@
 import type { Report } from "./types";
 
 export const files: Record<string, () => Promise<Report>> = {};
-export const withCompanyName = (report: Report): Report => report;

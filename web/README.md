@@ -27,20 +27,17 @@ The page that is installed with FAULTLINE is `faultline/page`, in Git, so a comp
 
 ## Saved runs
 
-The files in `sample/` are exact copies from `runs/`. Do not edit them. The page shows the company's name instead of the connector's ID.
-To replace one, delete the old file, copy the new one in, and update the IDs at the top of `src/page.test.tsx`.
+The files in `sample/` are exact reports about Example Ferries, the invented company of our tests. Do not edit them. `python -m bench.samples` makes all of them again.
 
-| Report | Scenario |
-| --- | --- |
-| INC-0029 | healthy |
-| INC-0032 | hub_storm |
-| INC-0040 | new_scan_code |
-| INC-0042 | station_merge |
-| INC-0045 | secret_c, insufficient evidence |
-| INC-0047 | secret_a |
-| INC-0049 | secret_b |
-
-INC-0032, INC-0040, INC-0042 and INC-0045 were saved before the severity fix and need a new run.
+| Report | What happened | Verdict |
+| --- | --- | --- |
+| INC-0029 | Nothing | Normal |
+| INC-0032 | A storm | A real delay, no change to blame |
+| INC-0040 | A new kind of call that the SQL does not know | PROVEN |
+| INC-0042 | Two harbours became one, and new SQL forgot the old names | PROVEN, both |
+| INC-0045 | The arrivals of one harbour are lost, and nothing explains it | INSUFFICIENT_EVIDENCE |
+| INC-0047 | A wrong clock setting | PROVEN |
+| INC-0049 | The same as INC-0042, but the two harbours had different limits | PROVEN, with a range |
 
 ## How the live page works
 
@@ -48,7 +45,7 @@ INC-0032, INC-0040, INC-0042 and INC-0045 were saved before the severity fix and
 - `src/live.ts` keeps every step once, by its number. If the connection drops, the page says "Connection lost" and
   reconnects. The API then repeats the steps that were missed.
 - The proof grid fills from real `replay_run` steps. The verdict comes only from the report.
-- `e2e/live_check.py` tests all this in a real browser. Its first lines say how to run it.
+- `e2e/tadam_story.py` plays the whole story with Tadam in a real browser. Its first lines say how to run it.
 
 ## Libraries
 

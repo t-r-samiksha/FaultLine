@@ -1,0 +1,1501 @@
+{
+ "incident_id": "INC-0001",
+ "platform": "tadam",
+ "version": 1,
+ "created_at": "2026-12-28T22:52:17.281673Z",
+ "status": "awaiting_approval",
+ "summary": "On time shows 86.9% for 5 January 2027. Without the causes it is 97.0%",
+ "causes": [
+  "CH-00034 (Merged Guindy (GDY) and Velachery (VLC) into Guindy Velachery (GVY))",
+  "CH-00037 (Simplify the promise lookup (version 2))"
+ ],
+ "root_cause": "Two changes broke the number together. Take back any one of them, and the number is normal. Neither did any harm alone.",
+ "confidence": "High",
+ "impact": [
+  "119 parcels wrongly marked late",
+  "35 parcels genuinely late in both runs"
+ ],
+ "how_validated": [
+  "The whole pipeline ran again on a copy of the company's data with FIX-A. The real system was not touched",
+  "Every one of the parcels was compared with the same data without the causes",
+  "The number is 97.0% and is normal again",
+  "0 parcels still have a wrong result",
+  "0 parcels that really were late are hidden",
+  "0 other parcels changed",
+  "Without it the number is 86.9% again"
+ ],
+ "validate_after": [
+  "Run the pipeline. On time for 5 January 2027 should then be 97.0%",
+  "FAULTLINE sees the new run by itself, compares the parcels again and shows Recovered or Not recovered",
+  "If it says Not recovered, take the fix back"
+ ],
+ "causal_chain": [
+  {
+   "text": "On time was 86.9% on 5 January 2027; normal is 97.1%. Jobs: no job failed",
+   "evidence_ids": [
+    "EV-0001",
+    "EV-0002",
+    "EV-0005"
+   ]
+  },
+  {
+   "text": "It first shows at parcel_promises: parcels promised by 10:30, per 100: 38.1, normally 24.6",
+   "evidence_ids": [
+    "EV-0007"
+   ]
+  },
+  {
+   "text": "129 of the 199 parcels with station GVY are late",
+   "evidence_ids": [
+    "EV-0008"
+   ]
+  },
+  {
+   "text": "SUS-03: Merged Guindy (GDY) and Velachery (VLC) into Guindy Velachery (GVY)",
+   "evidence_ids": [
+    "EV-0011"
+   ]
+  },
+  {
+   "text": "SUS-05: Simplify the promise lookup (version 2)",
+   "evidence_ids": [
+    "EV-0011"
+   ]
+  },
+  {
+   "text": "The number breaks with these changes together, and undoing any one of them fixes it",
+   "evidence_ids": [
+    "EV-0014",
+    "EV-0015",
+    "EV-0016",
+    "EV-0017",
+    "EV-0018",
+    "EV-0019",
+    "EV-0020",
+    "EV-0021"
+   ]
+  }
+ ],
+ "fixes": [
+  {
+   "fix_id": "FIX-A",
+   "title": "Put back the SQL of parcel_promises from before CH-00037",
+   "drafted_by": "faultline",
+   "kind": "sql",
+   "step": "parcel_promises",
+   "file": "models/parcel_promises.sql",
+   "patch": "--- a/models/parcel_promises.sql\n+++ b/models/parcel_promises.sql\n@@ -1,6 +1,7 @@\n SELECT j.tracking_no,\n        COALESCE(d.promised_time, TIME '10:30') AS promised_time\n FROM pipeline.parcel_journeys j\n-LEFT JOIN ops.delivery_promises d ON d.station_code = j.delivery_station\n+LEFT JOIN ops.station_code_map m  ON m.new_code = j.delivery_station\n+LEFT JOIN ops.delivery_promises d ON d.station_code = COALESCE(m.old_code, j.delivery_station)\n                                  AND d.service_code = j.service_code\n WHERE j.delivered_at IS NOT NULL\n\\ No newline at end of file\n",
+   "patch_sha256": "96aa050fe4ac2dded2a17490596d71853ab8cbf17f643065847c90263b974e7b",
+   "before_sha256": "637061246be1988d63a84e2f2c84fadbc8f427c5cd20feff00f38e2d3fab40a9",
+   "after_sha256": "a2a8949998fa387299a936a7548514bd337dd1b28468b0c7f36608dc178136a5",
+   "changed_lines": 3,
+   "before": "SELECT j.tracking_no,\n       COALESCE(d.promised_time, TIME '10:30') AS promised_time\nFROM pipeline.parcel_journeys j\nLEFT JOIN ops.delivery_promises d ON d.station_code = j.delivery_station\n                                 AND d.service_code = j.service_code\nWHERE j.delivered_at IS NOT NULL",
+   "after": "SELECT j.tracking_no,\n       COALESCE(d.promised_time, TIME '10:30') AS promised_time\nFROM pipeline.parcel_journeys j\nLEFT JOIN ops.station_code_map m  ON m.new_code = j.delivery_station\nLEFT JOIN ops.delivery_promises d ON d.station_code = COALESCE(m.old_code, j.delivery_station)\n                                 AND d.service_code = j.service_code\nWHERE j.delivered_at IS NOT NULL",
+   "healed": {
+    "shown": "97.0%",
+    "today": "86.9%",
+    "repaired": 119,
+    "stay_bad": 35,
+    "example": {
+     "priority": "SAVER",
+     "today": "bad",
+     "now": "good",
+     "right": "good",
+     "today_value": null,
+     "now_value": null
+    }
+   },
+   "would": null,
+   "risks": [
+    "What CH-00037 (Simplify the promise lookup (version 2)) was meant to improve is lost"
+   ],
+   "value": 97.0,
+   "tests": {
+    "recovered": {
+     "passed": true,
+     "text": "The number is 97.0% and is normal again",
+     "records": null
+    },
+    "repaired": {
+     "passed": true,
+     "text": "0 parcels still have a wrong result",
+     "records": 0
+    },
+    "honest": {
+     "passed": true,
+     "text": "0 parcels that really were late are hidden",
+     "records": 0
+    },
+    "contained": {
+     "passed": true,
+     "text": "0 other parcels changed",
+     "records": 0
+    },
+    "reversible": {
+     "passed": true,
+     "text": "Without it the number is 86.9% again",
+     "records": null
+    }
+   },
+   "result": "pass",
+   "evidence_id": "EV-0036"
+  },
+  {
+   "fix_id": "FIX-B",
+   "title": "Use 14:00:00 instead of TIME '10:30' when promised_time is not found",
+   "drafted_by": "faultline",
+   "kind": "sql",
+   "step": "parcel_promises",
+   "file": "models/parcel_promises.sql",
+   "patch": "--- a/models/parcel_promises.sql\n+++ b/models/parcel_promises.sql\n@@ -1,5 +1,5 @@\n SELECT j.tracking_no,\n-       COALESCE(d.promised_time, TIME '10:30') AS promised_time\n+       COALESCE(d.promised_time, TIME '14:00:00') AS promised_time\n FROM pipeline.parcel_journeys j\n LEFT JOIN ops.delivery_promises d ON d.station_code = j.delivery_station\n                                  AND d.service_code = j.service_code\n",
+   "patch_sha256": "7f217efb4bb92acc91f40863b1893b32915dcec84621110909910a4afb6b5b88",
+   "before_sha256": "637061246be1988d63a84e2f2c84fadbc8f427c5cd20feff00f38e2d3fab40a9",
+   "after_sha256": "b5af6baa8ca5ccb61d1a4260fd52fc30e5e3b7940622fe07534fbce6dc3d66d5",
+   "changed_lines": 2,
+   "before": "SELECT j.tracking_no,\n       COALESCE(d.promised_time, TIME '10:30') AS promised_time\nFROM pipeline.parcel_journeys j\nLEFT JOIN ops.delivery_promises d ON d.station_code = j.delivery_station\n                                 AND d.service_code = j.service_code\nWHERE j.delivered_at IS NOT NULL",
+   "after": "SELECT j.tracking_no,\n       COALESCE(d.promised_time, TIME '14:00:00') AS promised_time\nFROM pipeline.parcel_journeys j\nLEFT JOIN ops.delivery_promises d ON d.station_code = j.delivery_station\n                                 AND d.service_code = j.service_code\nWHERE j.delivered_at IS NOT NULL",
+   "healed": {
+    "shown": "93.9%",
+    "today": "86.9%",
+    "repaired": 77,
+    "stay_bad": 29,
+    "example": {
+     "priority": "SAVER",
+     "today": "bad",
+     "now": "good",
+     "right": "good",
+     "today_value": null,
+     "now_value": null
+    }
+   },
+   "would": "It would hide 6 parcels that really were late",
+   "risks": [
+    "It treats every record without a value the same, also where the old value was right"
+   ],
+   "value": 93.9,
+   "tests": {
+    "recovered": {
+     "passed": false,
+     "text": "The number is 93.9% and is still wrong",
+     "records": null
+    },
+    "repaired": {
+     "passed": false,
+     "text": "42 parcels still have a wrong result",
+     "records": 42
+    },
+    "honest": {
+     "passed": false,
+     "text": "6 parcels that really were late are hidden",
+     "records": 6
+    },
+    "contained": {
+     "passed": false,
+     "text": "6 other parcels changed",
+     "records": 6
+    },
+    "reversible": {
+     "passed": true,
+     "text": "Without it the number is 86.9% again",
+     "records": null
+    }
+   },
+   "result": "reject",
+   "evidence_id": "EV-0038"
+  },
+  {
+   "fix_id": "FIX-C",
+   "title": "Use 20:00:00 instead of TIME '10:30' when promised_time is not found",
+   "drafted_by": "faultline",
+   "kind": "sql",
+   "step": "parcel_promises",
+   "file": "models/parcel_promises.sql",
+   "patch": "--- a/models/parcel_promises.sql\n+++ b/models/parcel_promises.sql\n@@ -1,5 +1,5 @@\n SELECT j.tracking_no,\n-       COALESCE(d.promised_time, TIME '10:30') AS promised_time\n+       COALESCE(d.promised_time, TIME '20:00:00') AS promised_time\n FROM pipeline.parcel_journeys j\n LEFT JOIN ops.delivery_promises d ON d.station_code = j.delivery_station\n                                  AND d.service_code = j.service_code\n",
+   "patch_sha256": "66f8fac2f903d818489992fb503d95a3572da1354eb127413dcee7d0143d26be",
+   "before_sha256": "637061246be1988d63a84e2f2c84fadbc8f427c5cd20feff00f38e2d3fab40a9",
+   "after_sha256": "b9d6f5c5c85e738cff56cc4cd0380b9ee30a5047e3335004387bbefb3dd41284",
+   "changed_lines": 2,
+   "before": "SELECT j.tracking_no,\n       COALESCE(d.promised_time, TIME '10:30') AS promised_time\nFROM pipeline.parcel_journeys j\nLEFT JOIN ops.delivery_promises d ON d.station_code = j.delivery_station\n                                 AND d.service_code = j.service_code\nWHERE j.delivered_at IS NOT NULL",
+   "after": "SELECT j.tracking_no,\n       COALESCE(d.promised_time, TIME '20:00:00') AS promised_time\nFROM pipeline.parcel_journeys j\nLEFT JOIN ops.delivery_promises d ON d.station_code = j.delivery_station\n                                 AND d.service_code = j.service_code\nWHERE j.delivered_at IS NOT NULL",
+   "healed": {
+    "shown": "97.6%",
+    "today": "86.9%",
+    "repaired": 119,
+    "stay_bad": 28,
+    "example": {
+     "priority": "SAVER",
+     "today": "bad",
+     "now": "good",
+     "right": "good",
+     "today_value": null,
+     "now_value": null
+    }
+   },
+   "would": "It would hide 7 parcels that really were late",
+   "risks": [
+    "It treats every record without a value the same, also where the old value was right"
+   ],
+   "value": 97.6,
+   "tests": {
+    "recovered": {
+     "passed": true,
+     "text": "The number is 97.6% and is normal again",
+     "records": null
+    },
+    "repaired": {
+     "passed": true,
+     "text": "0 parcels still have a wrong result",
+     "records": 0
+    },
+    "honest": {
+     "passed": false,
+     "text": "7 parcels that really were late are hidden",
+     "records": 7
+    },
+    "contained": {
+     "passed": false,
+     "text": "7 other parcels changed",
+     "records": 7
+    },
+    "reversible": {
+     "passed": true,
+     "text": "Without it the number is 86.9% again",
+     "records": null
+    }
+   },
+   "result": "reject",
+   "evidence_id": "EV-0040"
+  }
+ ],
+ "recommended": "FIX-A",
+ "not_drafted": [
+  "CH-00034 (Merged Guindy (GDY) and Velachery (VLC) into Guindy Velachery (GVY)): not a change of SQL or of a setting. Whether to take it back is the company's decision"
+ ],
+ "rollback": [
+  "Take the patch back: git apply -R, or deploy the SQL of parcel_promises that runs now again",
+  "Run the pipeline again"
+ ],
+ "past_data": "Run the pipeline again for every day since 5 January 2027. The fix corrects only the days that are built again",
+ "unknowns": [
+  "The sandbox used copies of the days that the check needs, not the whole history",
+  "Nobody has checked whether another team depends on what is changed"
+ ],
+ "evidence": [
+  {
+   "evidence_id": "EV-0024",
+   "source": "Tadam database",
+   "request": "SELECT d.day, n.value FROM (SELECT DISTINCT promise_date AS day FROM parcels) d LEFT JOIN (SELECT day, on_time_pct AS value FROM daily_on_time) n ON n.day = d.day\nWHERE d.day <= (SELECT max(business_date) FROM runs) AND d.day > (SELECT max(business_date) FROM runs) - %s ORDER BY 1\n-- parameters: [57]",
+   "result": [
+    {
+     "day": "2026-11-10",
+     "value": 95.4
+    },
+    {
+     "day": "2026-11-11",
+     "value": 96.4
+    },
+    {
+     "day": "2026-11-12",
+     "value": 96.5
+    },
+    {
+     "day": "2026-11-13",
+     "value": 95.8
+    },
+    {
+     "day": "2026-11-14",
+     "value": 96.8
+    },
+    {
+     "day": "2026-11-15",
+     "value": 96.0
+    },
+    {
+     "day": "2026-11-16",
+     "value": 95.4
+    },
+    {
+     "day": "2026-11-17",
+     "value": 97.1
+    },
+    {
+     "day": "2026-11-18",
+     "value": 97.3
+    },
+    {
+     "day": "2026-11-19",
+     "value": 96.9
+    },
+    {
+     "day": "2026-11-20",
+     "value": 96.5
+    },
+    {
+     "day": "2026-11-21",
+     "value": 95.5
+    },
+    {
+     "day": "2026-11-22",
+     "value": 96.8
+    },
+    {
+     "day": "2026-11-23",
+     "value": 96.7
+    },
+    {
+     "day": "2026-11-24",
+     "value": 96.9
+    },
+    {
+     "day": "2026-11-25",
+     "value": 96.6
+    },
+    {
+     "day": "2026-11-26",
+     "value": 97.3
+    },
+    {
+     "day": "2026-11-27",
+     "value": 94.9
+    },
+    {
+     "day": "2026-11-28",
+     "value": 97.2
+    },
+    {
+     "day": "2026-11-29",
+     "value": 95.5
+    },
+    {
+     "day": "2026-11-30",
+     "value": 96.9
+    },
+    {
+     "day": "2026-12-01",
+     "value": 97.1
+    },
+    {
+     "day": "2026-12-02",
+     "value": 94.5
+    },
+    {
+     "day": "2026-12-03",
+     "value": 96.4
+    },
+    {
+     "day": "2026-12-04",
+     "value": 97.4
+    },
+    {
+     "day": "2026-12-05",
+     "value": 97.8
+    },
+    {
+     "day": "2026-12-06",
+     "value": 95.5
+    },
+    {
+     "day": "2026-12-07",
+     "value": 97.0
+    },
+    {
+     "day": "2026-12-08",
+     "value": 97.4
+    },
+    {
+     "day": "2026-12-09",
+     "value": 96.8
+    },
+    {
+     "day": "2026-12-10",
+     "value": 96.0
+    },
+    {
+     "day": "2026-12-11",
+     "value": 96.2
+    },
+    {
+     "day": "2026-12-12",
+     "value": 96.6
+    },
+    {
+     "day": "2026-12-13",
+     "value": 97.5
+    },
+    {
+     "day": "2026-12-14",
+     "value": 95.9
+    },
+    {
+     "day": "2026-12-15",
+     "value": 96.9
+    },
+    {
+     "day": "2026-12-16",
+     "value": 97.8
+    },
+    {
+     "day": "2026-12-17",
+     "value": 95.6
+    },
+    {
+     "day": "2026-12-18",
+     "value": 96.3
+    },
+    {
+     "day": "2026-12-19",
+     "value": 96.3
+    },
+    {
+     "day": "2026-12-20",
+     "value": 96.3
+    },
+    {
+     "day": "2026-12-21",
+     "value": 95.9
+    },
+    {
+     "day": "2026-12-22",
+     "value": 97.7
+    },
+    {
+     "day": "2026-12-23",
+     "value": 97.4
+    },
+    {
+     "day": "2026-12-24",
+     "value": 96.0
+    },
+    {
+     "day": "2026-12-25",
+     "value": 97.6
+    },
+    {
+     "day": "2026-12-26",
+     "value": 97.2
+    },
+    {
+     "day": "2026-12-27",
+     "value": 96.3
+    },
+    {
+     "day": "2026-12-28",
+     "value": 95.6
+    },
+    {
+     "day": "2026-12-29",
+     "value": 97.4
+    },
+    {
+     "day": "2026-12-30",
+     "value": 96.1
+    },
+    {
+     "day": "2026-12-31",
+     "value": 97.4
+    },
+    {
+     "day": "2027-01-01",
+     "value": 97.6
+    },
+    {
+     "day": "2027-01-02",
+     "value": 98.0
+    },
+    {
+     "day": "2027-01-03",
+     "value": 96.1
+    },
+    {
+     "day": "2027-01-04",
+     "value": 96.3
+    },
+    {
+     "day": "2027-01-05",
+     "value": 86.9
+    }
+   ],
+   "result_sha256": "721cee34102b1397fd1cb010dd60555c2c607d661cd07a1955b8e3af31befd5e",
+   "retrieved_at": "2026-12-28T22:52:09.567223Z"
+  },
+  {
+   "evidence_id": "EV-0025",
+   "source": "Tadam database",
+   "request": "SELECT day, (array_agg(on_time_pct ORDER BY run_id))[1] AS first, (array_agg(on_time_pct ORDER BY run_id DESC))[1] AS now, count(*) AS runs\nFROM published_results WHERE day > (SELECT max(business_date) FROM runs) - %s GROUP BY 1 ORDER BY 1\n-- parameters: [57]",
+   "result": [
+    {
+     "day": "2026-11-10",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-11",
+     "first": 96.4,
+     "now": 96.4,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-12",
+     "first": 96.5,
+     "now": 96.5,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-13",
+     "first": 95.8,
+     "now": 95.8,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-14",
+     "first": 96.8,
+     "now": 96.8,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-15",
+     "first": 96.0,
+     "now": 96.0,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-16",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-17",
+     "first": 97.1,
+     "now": 97.1,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-18",
+     "first": 97.3,
+     "now": 97.3,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-19",
+     "first": 96.9,
+     "now": 96.9,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-20",
+     "first": 96.5,
+     "now": 96.5,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-21",
+     "first": 95.5,
+     "now": 95.5,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-22",
+     "first": 96.8,
+     "now": 96.8,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-23",
+     "first": 96.7,
+     "now": 96.7,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-24",
+     "first": 96.9,
+     "now": 96.9,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-25",
+     "first": 96.6,
+     "now": 96.6,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-26",
+     "first": 97.3,
+     "now": 97.3,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-27",
+     "first": 94.9,
+     "now": 94.9,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-28",
+     "first": 97.2,
+     "now": 97.2,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-29",
+     "first": 95.5,
+     "now": 95.5,
+     "runs": 3
+    },
+    {
+     "day": "2026-11-30",
+     "first": 96.9,
+     "now": 96.9,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-01",
+     "first": 97.1,
+     "now": 97.1,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-02",
+     "first": 94.5,
+     "now": 94.5,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-03",
+     "first": 96.4,
+     "now": 96.4,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-04",
+     "first": 97.4,
+     "now": 97.4,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-05",
+     "first": 97.8,
+     "now": 97.8,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-06",
+     "first": 95.5,
+     "now": 95.5,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-07",
+     "first": 97.0,
+     "now": 97.0,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-08",
+     "first": 97.4,
+     "now": 97.4,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-09",
+     "first": 96.8,
+     "now": 96.8,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-10",
+     "first": 96.0,
+     "now": 96.0,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-11",
+     "first": 96.2,
+     "now": 96.2,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-12",
+     "first": 96.6,
+     "now": 96.6,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-13",
+     "first": 97.5,
+     "now": 97.5,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-14",
+     "first": 95.9,
+     "now": 95.9,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-15",
+     "first": 96.9,
+     "now": 96.9,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-16",
+     "first": 97.8,
+     "now": 97.8,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-17",
+     "first": 95.6,
+     "now": 95.6,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-18",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-19",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-20",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-21",
+     "first": 95.9,
+     "now": 95.9,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-22",
+     "first": 97.7,
+     "now": 97.7,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-23",
+     "first": 97.4,
+     "now": 97.4,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-24",
+     "first": 96.0,
+     "now": 96.0,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-25",
+     "first": 97.6,
+     "now": 97.6,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-26",
+     "first": 97.2,
+     "now": 97.2,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-27",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-28",
+     "first": 95.6,
+     "now": 95.6,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-29",
+     "first": 97.4,
+     "now": 97.4,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-30",
+     "first": 96.1,
+     "now": 96.1,
+     "runs": 3
+    },
+    {
+     "day": "2026-12-31",
+     "first": 97.4,
+     "now": 97.4,
+     "runs": 3
+    },
+    {
+     "day": "2027-01-01",
+     "first": 97.6,
+     "now": 97.6,
+     "runs": 3
+    },
+    {
+     "day": "2027-01-02",
+     "first": 98.0,
+     "now": 98.0,
+     "runs": 3
+    },
+    {
+     "day": "2027-01-03",
+     "first": 96.1,
+     "now": 96.1,
+     "runs": 3
+    },
+    {
+     "day": "2027-01-04",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 3
+    },
+    {
+     "day": "2027-01-05",
+     "first": 97.0,
+     "now": 86.9,
+     "runs": 2
+    }
+   ],
+   "result_sha256": "79a416d0eaa982cdc2c396e8fb7f113491c0c030d01783a96acf71dab323c1ad",
+   "retrieved_at": "2026-12-28T22:52:09.575750Z"
+  },
+  {
+   "evidence_id": "EV-0026",
+   "source": "Tadam database",
+   "request": "SELECT d.day, n.value FROM (SELECT DISTINCT promise_date AS day FROM parcels) d LEFT JOIN (SELECT p.promise_date AS day, 100.0 * count(r.tracking_no) / count(*) AS value FROM parcels p LEFT JOIN delivery_results r ON r.tracking_no = p.tracking_no GROUP BY 1) n ON n.day = d.day\nWHERE d.day <= (SELECT max(business_date) FROM runs) AND d.day > (SELECT max(business_date) FROM runs) - %s ORDER BY 1\n-- parameters: [57]",
+   "result": [
+    {
+     "day": "2026-11-10",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-11",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-12",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-13",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-14",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-15",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-16",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-17",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-18",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-19",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-20",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-21",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-22",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-23",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-24",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-25",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-26",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-27",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-28",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-29",
+     "value": 100.0
+    },
+    {
+     "day": "2026-11-30",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-01",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-02",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-03",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-04",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-05",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-06",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-07",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-08",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-09",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-10",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-11",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-12",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-13",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-14",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-15",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-16",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-17",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-18",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-19",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-20",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-21",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-22",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-23",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-24",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-25",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-26",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-27",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-28",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-29",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-30",
+     "value": 100.0
+    },
+    {
+     "day": "2026-12-31",
+     "value": 100.0
+    },
+    {
+     "day": "2027-01-01",
+     "value": 100.0
+    },
+    {
+     "day": "2027-01-02",
+     "value": 100.0
+    },
+    {
+     "day": "2027-01-03",
+     "value": 100.0
+    },
+    {
+     "day": "2027-01-04",
+     "value": 100.0
+    },
+    {
+     "day": "2027-01-05",
+     "value": 100.0
+    }
+   ],
+   "result_sha256": "5693a0e31099c0b1245055fa6d1e64a4f1c4094303c0e9ae2f8abe0bb8602ce0",
+   "retrieved_at": "2026-12-28T22:52:09.662737Z"
+  },
+  {
+   "evidence_id": "EV-0027",
+   "source": "Tadam",
+   "request": "Tadam does not publish this number",
+   "result": [],
+   "result_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+   "retrieved_at": "2026-12-28T22:52:09.664452Z"
+  },
+  {
+   "evidence_id": "EV-0028",
+   "source": "Tadam deployed SQL",
+   "request": "SELECT step, sql_text FROM step_versions ORDER BY step, version DESC\n-- then: table names after FROM and JOIN",
+   "result": [
+    [
+     "clean_scans",
+     "parcel_journeys"
+    ],
+    [
+     "delivery_promises",
+     "parcel_promises"
+    ],
+    [
+     "delivery_results",
+     "daily_on_time"
+    ],
+    [
+     "parcel_journeys",
+     "delivery_results"
+    ],
+    [
+     "parcel_journeys",
+     "parcel_promises"
+    ],
+    [
+     "parcel_promises",
+     "delivery_results"
+    ],
+    [
+     "parcels",
+     "parcel_journeys"
+    ],
+    [
+     "scans",
+     "clean_scans"
+    ],
+    [
+     "station_code_map",
+     "parcel_promises"
+    ]
+   ],
+   "result_sha256": "84a23b710f308ea78d394c76d44388212902db9ee05ed8f8308b024aeba47712",
+   "retrieved_at": "2026-12-28T22:52:09.677635Z"
+  },
+  {
+   "evidence_id": "EV-0029",
+   "source": "Tadam",
+   "request": "Settings of Tadam that the pipeline does not read",
+   "result": [
+    {
+     "name": "opening hours",
+     "can_alter": []
+    },
+    {
+     "name": "prices",
+     "can_alter": []
+    },
+    {
+     "name": "staff users",
+     "can_alter": []
+    },
+    {
+     "name": "help texts",
+     "can_alter": []
+    }
+   ],
+   "result_sha256": "2ff15619fc4d45442f493f2662e924bd4b88f5dc72c8061d491ec20e80fafa7a",
+   "retrieved_at": "2026-12-28T22:52:09.679969Z"
+  },
+  {
+   "evidence_id": "EV-0030",
+   "source": "Tadam database",
+   "request": "SELECT l.change_id AS ref, l.summary, l.before_value AS before_ref, l.after_value AS after_ref, l.changed_at AS effective_at, true AS logged,\n       CASE WHEN l.area = 'pipeline' THEN 'code' WHEN m.new_code IS NOT NULL THEN 'network' ELSE 'config' END AS layer,\n       CASE WHEN l.area = 'pipeline' THEN l.target\n            WHEN m.new_code IS NOT NULL THEN 'scans.station_code ' || l.target\n            WHEN h.item IS NOT NULL THEN 'delivery_promises.' || replace(h.item, ' ', '.') || '.promised_time'\n            WHEN l.area = 'station' THEN 'opening hours'\n            WHEN l.area = 'service' AND l.summary NOT LIKE '%%: days is now %%' THEN 'prices'\n            WHEN l.area = 'user' THEN 'staff users' WHEN l.area = 'setting' THEN 'help texts' ELSE l.area || 's.' || l.target END AS target,\n       CASE WHEN l.area = 'pipeline' THEN substring(l.after_value from '\\d+')::int\n            <= (SELECT max(version) FROM step_runs s WHERE s.step = l.target AND s.status = 'success') END AS ran,\n       m.old_code, m.new_code, h.item,\n       h.id = (SELECT max(id) FROM settings_history n WHERE n.setting = h.setting AND n.item = h.item) AS newest\nFROM change_log l\nLEFT JOIN station_code_map m ON l.area = 'station' AND m.new_code = l.target AND l.after_value = l.target\nLEFT JOIN (settings_history h JOIN services v ON v.service_code = split_part(h.item, ' ', 2))\n       ON l.area = 'station' AND h.setting = 'promised_time' AND h.valid_from = l.changed_at AND h.old_value = l.before_value\n      AND h.new_value = l.after_value AND l.summary LIKE '%%: ' || v.name || ' is now promised by %%'\nWHERE l.changed_at >= %s AND l.changed_at < %s AND NOT (l.area = 'setting' AND l.target = 'company date')\nORDER BY l.changed_at, l.change_id\n-- parameters: ['2026-12-29T00:00:00+00:00', '2027-01-07T00:00:00+00:00']",
+   "result": [
+    {
+     "ref": "CH-00014",
+     "summary": "KK Nagar now closes at 19:30",
+     "before_ref": "20:00",
+     "after_ref": "19:30",
+     "effective_at": "2026-12-29T16:47:00+00:00",
+     "logged": true,
+     "layer": "config",
+     "target": "opening hours",
+     "ran": null,
+     "old_code": null,
+     "new_code": null,
+     "item": null,
+     "newest": null
+    },
+    {
+     "ref": "CH-00015",
+     "summary": "Made the comment clearer (version 3)",
+     "before_ref": "version 2",
+     "after_ref": "version 3",
+     "effective_at": "2027-01-02T16:54:00+00:00",
+     "logged": true,
+     "layer": "code",
+     "target": "clean_scans",
+     "ran": true,
+     "old_code": null,
+     "new_code": null,
+     "item": null,
+     "newest": null
+    },
+    {
+     "ref": "CH-00034",
+     "summary": "Merged Guindy (GDY) and Velachery (VLC) into Guindy Velachery (GVY)",
+     "before_ref": "GDY, VLC",
+     "after_ref": "GVY",
+     "effective_at": "2027-01-04T16:36:00+00:00",
+     "logged": true,
+     "layer": "network",
+     "target": "scans.station_code GVY",
+     "ran": null,
+     "old_code": "GDY",
+     "new_code": "GVY",
+     "item": null,
+     "newest": null
+    },
+    {
+     "ref": "CH-00036",
+     "summary": "Anna Nagar now opens at 07:00",
+     "before_ref": "08:00",
+     "after_ref": "07:00",
+     "effective_at": "2027-01-05T16:31:00+00:00",
+     "logged": true,
+     "layer": "config",
+     "target": "opening hours",
+     "ran": null,
+     "old_code": null,
+     "new_code": null,
+     "item": null,
+     "newest": null
+    },
+    {
+     "ref": "CH-00037",
+     "summary": "Simplify the promise lookup (version 2)",
+     "before_ref": "version 1",
+     "after_ref": "version 2",
+     "effective_at": "2027-01-05T16:32:00+00:00",
+     "logged": true,
+     "layer": "code",
+     "target": "parcel_promises",
+     "ran": true,
+     "old_code": null,
+     "new_code": null,
+     "item": null,
+     "newest": null
+    }
+   ],
+   "result_sha256": "4aad9eae19f526ba995091d68278d952724944fe6abbd0692ec0f2a914309bc7",
+   "retrieved_at": "2026-12-28T22:52:09.692941Z"
+  },
+  {
+   "evidence_id": "EV-0031",
+   "source": "Tadam database",
+   "request": "SELECT min(r.delivered_at) AS first_bad_at FROM parcels p LEFT JOIN delivery_results r ON r.tracking_no = p.tracking_no WHERE p.promise_date = %s AND NOT r.on_time AND coalesce(r.delivery_station, p.dest_station) = %s\n-- parameters: ['2027-01-05', 'GVY']",
+   "result": [
+    {
+     "first_bad_at": "2027-01-05T05:00:12+00:00"
+    }
+   ],
+   "result_sha256": "ae822cdd6251f7e9da946d7a03ad894fa159e320e2ebd3590a31519bd19336be",
+   "retrieved_at": "2026-12-28T22:52:09.711917Z"
+  },
+  {
+   "evidence_id": "EV-0032",
+   "source": "Tadam database",
+   "request": "Copy raw tables to the sandbox for ['2026-11-10', '2026-11-17', '2026-11-24', '2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22', '2026-12-29', '2027-01-05'], record IDs replaced",
+   "result": [
+    {
+     "table": "delivery_promises",
+     "rows": 36
+    },
+    {
+     "table": "parcels",
+     "rows": 10795
+    },
+    {
+     "table": "scans",
+     "rows": 65441
+    },
+    {
+     "table": "station_code_map",
+     "rows": 1
+    }
+   ],
+   "result_sha256": "aea49c4ad6c7c779bb8bf432848d74ba4aa259a316953a017923696b97c58f67",
+   "retrieved_at": "2026-12-28T22:52:10.914571Z"
+  },
+  {
+   "evidence_id": "EV-0033",
+   "source": "sandbox",
+   "request": "Run the pipeline. Every cause undone: the comparison for every fix",
+   "result": {
+    "values": {
+     "on_time_pct": 97.0,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "a4a2e83bfa1bc477c3f47bce30437c4b92aa812fedde5f2393cdeeeb32ff661d",
+   "retrieved_at": "2026-12-28T22:52:11.476307Z"
+  },
+  {
+   "evidence_id": "EV-0034",
+   "source": "sandbox",
+   "request": "Run the pipeline. As it is now, without a fix",
+   "result": {
+    "values": {
+     "on_time_pct": 86.9,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "cf77f971d1c0a4d8f4839c307028445e30913b15e13a9d06e8c94309f644e3c3",
+   "retrieved_at": "2026-12-28T22:52:11.950526Z"
+  },
+  {
+   "evidence_id": "EV-0035",
+   "source": "sandbox",
+   "request": "Run the pipeline. Which values does parcel_promises.promised_time have?",
+   "result": {
+    "values": {
+     "on_time_pct": 97.0,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "a4a2e83bfa1bc477c3f47bce30437c4b92aa812fedde5f2393cdeeeb32ff661d",
+   "retrieved_at": "2026-12-28T22:52:12.457560Z"
+  },
+  {
+   "evidence_id": "EV-0036",
+   "source": "sandbox",
+   "request": "Run the pipeline. With FIX-A: Put back the SQL of parcel_promises from before CH-00037",
+   "result": {
+    "values": {
+     "on_time_pct": 97.0,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "a4a2e83bfa1bc477c3f47bce30437c4b92aa812fedde5f2393cdeeeb32ff661d",
+   "retrieved_at": "2026-12-28T22:52:12.975277Z"
+  },
+  {
+   "evidence_id": "EV-0037",
+   "source": "sandbox",
+   "request": "Run the pipeline. After FIX-A was taken back",
+   "result": {
+    "values": {
+     "on_time_pct": 86.9,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "cf77f971d1c0a4d8f4839c307028445e30913b15e13a9d06e8c94309f644e3c3",
+   "retrieved_at": "2026-12-28T22:52:13.454796Z"
+  },
+  {
+   "evidence_id": "EV-0038",
+   "source": "sandbox",
+   "request": "Run the pipeline. With FIX-B: Use 14:00:00 instead of TIME '10:30' when promised_time is not found",
+   "result": {
+    "values": {
+     "on_time_pct": 93.9,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "b4f9136cd0f971a46dbd5923f4496079b54818d44149afcb1ed05390d503d608",
+   "retrieved_at": "2026-12-28T22:52:13.928604Z"
+  },
+  {
+   "evidence_id": "EV-0039",
+   "source": "sandbox",
+   "request": "Run the pipeline. After FIX-B was taken back",
+   "result": {
+    "values": {
+     "on_time_pct": 86.9,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "cf77f971d1c0a4d8f4839c307028445e30913b15e13a9d06e8c94309f644e3c3",
+   "retrieved_at": "2026-12-28T22:52:14.447206Z"
+  },
+  {
+   "evidence_id": "EV-0040",
+   "source": "sandbox",
+   "request": "Run the pipeline. With FIX-C: Use 20:00:00 instead of TIME '10:30' when promised_time is not found",
+   "result": {
+    "values": {
+     "on_time_pct": 97.6,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "af5a8bd14edc4b1fbcb64eb8964edd2778497e12b363fc2192fb09a06d4e5c9c",
+   "retrieved_at": "2026-12-28T22:52:14.987468Z"
+  },
+  {
+   "evidence_id": "EV-0041",
+   "source": "sandbox",
+   "request": "Run the pipeline. After FIX-C was taken back",
+   "result": {
+    "values": {
+     "on_time_pct": 86.9,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "cf77f971d1c0a4d8f4839c307028445e30913b15e13a9d06e8c94309f644e3c3",
+   "retrieved_at": "2026-12-28T22:52:15.443023Z"
+  },
+  {
+   "evidence_id": "EV-0042",
+   "source": "sandbox",
+   "request": "Run the pipeline. Which columns does delivery_promises have?",
+   "result": {
+    "values": {
+     "on_time_pct": 97.0,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "a4a2e83bfa1bc477c3f47bce30437c4b92aa812fedde5f2393cdeeeb32ff661d",
+   "retrieved_at": "2026-12-28T22:52:15.984933Z"
+  },
+  {
+   "evidence_id": "EV-0043",
+   "source": "sandbox",
+   "request": "Run the pipeline. Which columns does parcel_journeys have?",
+   "result": {
+    "values": {
+     "on_time_pct": 97.0,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "a4a2e83bfa1bc477c3f47bce30437c4b92aa812fedde5f2393cdeeeb32ff661d",
+   "retrieved_at": "2026-12-28T22:52:16.491980Z"
+  },
+  {
+   "evidence_id": "EV-0044",
+   "source": "sandbox",
+   "request": "Run the pipeline. Which columns does station_code_map have?",
+   "result": {
+    "values": {
+     "on_time_pct": 97.0,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "a4a2e83bfa1bc477c3f47bce30437c4b92aa812fedde5f2393cdeeeb32ff661d",
+   "retrieved_at": "2026-12-28T22:52:17.061345Z"
+  }
+ ],
+ "decisions": [],
+ "run_key": "5269abe3e7697d26f2d5a07832766e77911967c9bbfa9cabcc96346aa06d86bf",
+ "recovery": null,
+ "ai": {
+  "status": "unavailable",
+  "reason": "the provider's limit was reached, and waiting for it would take too long",
+  "drafts": 0,
+  "asked_again": false,
+  "calls": [
+   {
+    "task": "write_fix",
+    "attempt": 1,
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "model_answered": null,
+    "library": "urllib of Python 3.14.5",
+    "prompt_version": "p4",
+    "prompt_sha256": "913a15134be0655f83732c417b40f9f945cee25907182520b55de7fb6b0349c0",
+    "settings": {
+     "effort": "low",
+     "max_output_tokens": 2000,
+     "timeout_seconds": 30.0,
+     "temperature": 0,
+     "seed": 1
+    },
+    "tokens_in": null,
+    "tokens_out": null,
+    "list_price_usd": null,
+    "duration_ms": 214,
+    "request_id": null,
+    "stop_reason": null,
+    "outcome": "the provider's limit was reached",
+    "at": "2026-12-28T22:52:17.066932Z"
+   }
+  ]
+ }
+}

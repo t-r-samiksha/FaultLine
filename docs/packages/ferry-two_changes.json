@@ -1,0 +1,1728 @@
+{
+ "incident_id": "INC-0001",
+ "platform": "fleet",
+ "version": 1,
+ "created_at": "2026-12-28T22:35:17.695009Z",
+ "status": "awaiting_approval",
+ "summary": "Arrivals in time shows 65.0% for 12 March 2030. Without the causes it is 95.8%",
+ "causes": [
+  "FC-237 (Harbours H3 and H4 are one harbour now, H9)",
+  "FC-682 (Simplified the SQL of the arrivals)"
+ ],
+ "root_cause": "Two changes broke the number together. Take back any one of them, and the number is normal. Neither did any harm alone.",
+ "confidence": "High",
+ "impact": [
+  "74 crossings wrongly marked late",
+  "10 crossings genuinely late in both runs"
+ ],
+ "how_validated": [
+  "The whole pipeline ran again on a copy of the company's data with FIX-A. The real system was not touched",
+  "Every one of the crossings was compared with the same data without the causes",
+  "The number is 95.8% and is normal again",
+  "0 crossings still have a wrong result",
+  "0 crossings that really were late are hidden",
+  "0 other crossings changed",
+  "Without it the number is 65.0% again"
+ ],
+ "validate_after": [
+  "Run the pipeline. Arrivals in time for 12 March 2030 should then be 95.8%",
+  "FAULTLINE sees the new run by itself, compares the crossings again and shows Recovered or Not recovered",
+  "If it says Not recovered, take the fix back"
+ ],
+ "causal_chain": [
+  {
+   "text": "Arrivals in time was 65.0% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+   "evidence_ids": [
+    "EV-0001",
+    "EV-0002",
+    "EV-0005"
+   ]
+  },
+  {
+   "text": "It first shows at arrivals: % of trips in time: 65.0, normally 96.0",
+   "evidence_ids": [
+    "EV-0011"
+   ]
+  },
+  {
+   "text": "80 of the 80 crossings with harbour H9 are late",
+   "evidence_ids": [
+    "EV-0012"
+   ]
+  },
+  {
+   "text": "SUS-04: Harbours H3 and H4 are one harbour now, H9",
+   "evidence_ids": [
+    "EV-0015"
+   ]
+  },
+  {
+   "text": "SUS-05: Simplified the SQL of the arrivals",
+   "evidence_ids": [
+    "EV-0015"
+   ]
+  },
+  {
+   "text": "The number breaks with these changes together, and undoing any one of them fixes it",
+   "evidence_ids": [
+    "EV-0019",
+    "EV-0020",
+    "EV-0021",
+    "EV-0022",
+    "EV-0023"
+   ]
+  }
+ ],
+ "fixes": [
+  {
+   "fix_id": "FIX-A",
+   "title": "Put back the SQL of arrivals from before FC-682",
+   "drafted_by": "faultline",
+   "kind": "sql",
+   "step": "arrivals",
+   "file": "models/arrivals.sql",
+   "patch": "--- a/models/arrivals.sql\n+++ b/models/arrivals.sql\n@@ -2,5 +2,6 @@\n SELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 10) AS allowed,\n        t.arrived_local <= c.planned_local + coalesce(v.minutes, 10) * interval '1 minute' AS in_time\n FROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)\n-LEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = t.harbour\n+LEFT JOIN fleet_ops.new_names n ON n.new_name = t.harbour\n+LEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = coalesce(n.old_name, t.harbour)\n   AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true\n\\ No newline at end of file\n",
+   "patch_sha256": "77fc5c6012cd87e915c2e9d5dcf44aed53bbf191f086a749485df869497c1be2",
+   "before_sha256": "754af1178d3c25e99b361ffb208caa9203360c840b7a7ed8f6438da236e77be2",
+   "after_sha256": "7129287f5db6205bde72a33078f6e2ec18202f5a4f74fdc0fdf594061e5011f4",
+   "changed_lines": 3,
+   "before": "-- a harbour with a new name has the limit of its old one. Without a limit, 10 minutes are allowed\nSELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 10) AS allowed,\n       t.arrived_local <= c.planned_local + coalesce(v.minutes, 10) * interval '1 minute' AS in_time\nFROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)\nLEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = t.harbour\n  AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true",
+   "after": "-- a harbour with a new name has the limit of its old one. Without a limit, 10 minutes are allowed\nSELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 10) AS allowed,\n       t.arrived_local <= c.planned_local + coalesce(v.minutes, 10) * interval '1 minute' AS in_time\nFROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)\nLEFT JOIN fleet_ops.new_names n ON n.new_name = t.harbour\nLEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = coalesce(n.old_name, t.harbour)\n  AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true",
+   "healed": {
+    "shown": "95.8%",
+    "today": "65.0%",
+    "repaired": 74,
+    "stay_bad": 10,
+    "example": {
+     "priority": "medical",
+     "today": "bad",
+     "now": "good",
+     "right": "good",
+     "today_value": null,
+     "now_value": null
+    }
+   },
+   "would": null,
+   "risks": [
+    "What FC-682 (Simplified the SQL of the arrivals) was meant to improve is lost"
+   ],
+   "value": 95.8,
+   "tests": {
+    "recovered": {
+     "passed": true,
+     "text": "The number is 95.8% and is normal again",
+     "records": null
+    },
+    "repaired": {
+     "passed": true,
+     "text": "0 crossings still have a wrong result",
+     "records": 0
+    },
+    "honest": {
+     "passed": true,
+     "text": "0 crossings that really were late are hidden",
+     "records": 0
+    },
+    "contained": {
+     "passed": true,
+     "text": "0 other crossings changed",
+     "records": 0
+    },
+    "reversible": {
+     "passed": true,
+     "text": "Without it the number is 65.0% again",
+     "records": null
+    }
+   },
+   "result": "pass",
+   "evidence_id": "EV-0040"
+  },
+  {
+   "fix_id": "FIX-B",
+   "title": "Use 45 instead of 10 when allowed is not found",
+   "drafted_by": "faultline",
+   "kind": "sql",
+   "step": "arrivals",
+   "file": "models/arrivals.sql",
+   "patch": "--- a/models/arrivals.sql\n+++ b/models/arrivals.sql\n@@ -1,6 +1,6 @@\n--- a harbour with a new name has the limit of its old one. Without a limit, 10 minutes are allowed\n-SELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 10) AS allowed,\n-       t.arrived_local <= c.planned_local + coalesce(v.minutes, 10) * interval '1 minute' AS in_time\n+-- a harbour with a new name has the limit of its old one. Without a limit, 45 minutes are allowed\n+SELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 45) AS allowed,\n+       t.arrived_local <= c.planned_local + coalesce(v.minutes, 45) * interval '1 minute' AS in_time\n FROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)\n LEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = t.harbour\n   AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true\n\\ No newline at end of file\n",
+   "patch_sha256": "a5b0040ed2f573350190394e85830d1291d280c3da222a6400e4f38b62082ad9",
+   "before_sha256": "754af1178d3c25e99b361ffb208caa9203360c840b7a7ed8f6438da236e77be2",
+   "after_sha256": "12a65a7cb242e1e4b7cbe3d3a2b9871460c0da58d766ddb9e390a02e39806a60",
+   "changed_lines": 6,
+   "before": "-- a harbour with a new name has the limit of its old one. Without a limit, 10 minutes are allowed\nSELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 10) AS allowed,\n       t.arrived_local <= c.planned_local + coalesce(v.minutes, 10) * interval '1 minute' AS in_time\nFROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)\nLEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = t.harbour\n  AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true",
+   "after": "-- a harbour with a new name has the limit of its old one. Without a limit, 45 minutes are allowed\nSELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 45) AS allowed,\n       t.arrived_local <= c.planned_local + coalesce(v.minutes, 45) * interval '1 minute' AS in_time\nFROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)\nLEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = t.harbour\n  AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true",
+   "healed": {
+    "shown": "96.7%",
+    "today": "65.0%",
+    "repaired": 74,
+    "stay_bad": 8,
+    "example": {
+     "priority": "medical",
+     "today": "bad",
+     "now": "good",
+     "right": "good",
+     "today_value": null,
+     "now_value": null
+    }
+   },
+   "would": "It would hide 2 crossings that really were late",
+   "risks": [
+    "It treats every record without a value the same, also where the old value was right"
+   ],
+   "value": 96.7,
+   "tests": {
+    "recovered": {
+     "passed": true,
+     "text": "The number is 96.7% and is normal again",
+     "records": null
+    },
+    "repaired": {
+     "passed": true,
+     "text": "0 crossings still have a wrong result",
+     "records": 0
+    },
+    "honest": {
+     "passed": false,
+     "text": "2 crossings that really were late are hidden",
+     "records": 2
+    },
+    "contained": {
+     "passed": false,
+     "text": "2 other crossings changed, and the number of 8 past days",
+     "records": 2
+    },
+    "reversible": {
+     "passed": true,
+     "text": "Without it the number is 65.0% again",
+     "records": null
+    }
+   },
+   "result": "reject",
+   "evidence_id": "EV-0042"
+  },
+  {
+   "fix_id": "FIX-C",
+   "title": "Use 20 instead of 10 when allowed is not found",
+   "drafted_by": "faultline",
+   "kind": "sql",
+   "step": "arrivals",
+   "file": "models/arrivals.sql",
+   "patch": "--- a/models/arrivals.sql\n+++ b/models/arrivals.sql\n@@ -1,6 +1,6 @@\n--- a harbour with a new name has the limit of its old one. Without a limit, 10 minutes are allowed\n-SELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 10) AS allowed,\n-       t.arrived_local <= c.planned_local + coalesce(v.minutes, 10) * interval '1 minute' AS in_time\n+-- a harbour with a new name has the limit of its old one. Without a limit, 20 minutes are allowed\n+SELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 20) AS allowed,\n+       t.arrived_local <= c.planned_local + coalesce(v.minutes, 20) * interval '1 minute' AS in_time\n FROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)\n LEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = t.harbour\n   AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true\n\\ No newline at end of file\n",
+   "patch_sha256": "e78e267a0f5b1624c14c0750e1b388a9ea3b7d02de06125dcbc751dec4b87917",
+   "before_sha256": "754af1178d3c25e99b361ffb208caa9203360c840b7a7ed8f6438da236e77be2",
+   "after_sha256": "dc9a883ec03c7c7c70e631aac20a3fec57542fe4da5e3f84b8548fec19ab4669",
+   "changed_lines": 6,
+   "before": "-- a harbour with a new name has the limit of its old one. Without a limit, 10 minutes are allowed\nSELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 10) AS allowed,\n       t.arrived_local <= c.planned_local + coalesce(v.minutes, 10) * interval '1 minute' AS in_time\nFROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)\nLEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = t.harbour\n  AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true",
+   "after": "-- a harbour with a new name has the limit of its old one. Without a limit, 20 minutes are allowed\nSELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 20) AS allowed,\n       t.arrived_local <= c.planned_local + coalesce(v.minutes, 20) * interval '1 minute' AS in_time\nFROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)\nLEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = t.harbour\n  AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true",
+   "healed": {
+    "shown": "80.4%",
+    "today": "65.0%",
+    "repaired": 36,
+    "stay_bad": 9,
+    "example": {
+     "priority": "medical",
+     "today": "bad",
+     "now": "bad",
+     "right": "good",
+     "today_value": null,
+     "now_value": null
+    }
+   },
+   "would": "It would hide 1 crossings that really were late",
+   "risks": [
+    "It treats every record without a value the same, also where the old value was right"
+   ],
+   "value": 80.4,
+   "tests": {
+    "recovered": {
+     "passed": false,
+     "text": "The number is 80.4% and is still wrong",
+     "records": null
+    },
+    "repaired": {
+     "passed": false,
+     "text": "38 crossings still have a wrong result",
+     "records": 38
+    },
+    "honest": {
+     "passed": false,
+     "text": "1 crossings that really were late are hidden",
+     "records": 1
+    },
+    "contained": {
+     "passed": false,
+     "text": "1 other crossings changed, and the number of 3 past days",
+     "records": 1
+    },
+    "reversible": {
+     "passed": true,
+     "text": "Without it the number is 65.0% again",
+     "records": null
+    }
+   },
+   "result": "reject",
+   "evidence_id": "EV-0044"
+  },
+  {
+   "fix_id": "FIX-D",
+   "title": "Re‑add new_names join to restore old harbour mapping",
+   "drafted_by": "ai",
+   "kind": "sql",
+   "step": "arrivals",
+   "file": "models/arrivals.sql",
+   "patch": "--- a/models/arrivals.sql\n+++ b/models/arrivals.sql\n@@ -1,6 +1,6 @@\n--- a harbour with a new name has the limit of its old one. Without a limit, 10 minutes are allowed\n SELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 10) AS allowed,\n        t.arrived_local <= c.planned_local + coalesce(v.minutes, 10) * interval '1 minute' AS in_time\n FROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)\n-LEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = t.harbour\n-  AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true\n\\ No newline at end of file\n+LEFT JOIN fleet_ops.new_names n ON n.new_name = t.harbour\n+LEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = coalesce(n.old_name, t.harbour)\n+  AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true\n",
+   "patch_sha256": "66c909ce9549e6510d425b84d1d3fdb65ab2e2e1d2360bed6bc164d35c2639c6",
+   "before_sha256": "754af1178d3c25e99b361ffb208caa9203360c840b7a7ed8f6438da236e77be2",
+   "after_sha256": "6b3410a7dfb2e6343114634b7a4440e7663c63b2cd20a5b6264a91e394cdb966",
+   "changed_lines": 6,
+   "before": "-- a harbour with a new name has the limit of its old one. Without a limit, 10 minutes are allowed\nSELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 10) AS allowed,\n       t.arrived_local <= c.planned_local + coalesce(v.minutes, 10) * interval '1 minute' AS in_time\nFROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)\nLEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = t.harbour\n  AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true",
+   "after": "SELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 10) AS allowed,\n       t.arrived_local <= c.planned_local + coalesce(v.minutes, 10) * interval '1 minute' AS in_time\nFROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)\nLEFT JOIN fleet_ops.new_names n ON n.new_name = t.harbour\nLEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = coalesce(n.old_name, t.harbour)\n  AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true\n",
+   "healed": {
+    "shown": "95.8%",
+    "today": "65.0%",
+    "repaired": 74,
+    "stay_bad": 10,
+    "example": {
+     "priority": "medical",
+     "today": "bad",
+     "now": "good",
+     "right": "good",
+     "today_value": null,
+     "now_value": null
+    }
+   },
+   "would": null,
+   "risks": [
+    "Written by the AI. Read every line, because only the five tests were done"
+   ],
+   "value": 95.8,
+   "tests": {
+    "recovered": {
+     "passed": true,
+     "text": "The number is 95.8% and is normal again",
+     "records": null
+    },
+    "repaired": {
+     "passed": true,
+     "text": "0 crossings still have a wrong result",
+     "records": 0
+    },
+    "honest": {
+     "passed": true,
+     "text": "0 crossings that really were late are hidden",
+     "records": 0
+    },
+    "contained": {
+     "passed": true,
+     "text": "0 other crossings changed",
+     "records": 0
+    },
+    "reversible": {
+     "passed": true,
+     "text": "Without it the number is 65.0% again",
+     "records": null
+    }
+   },
+   "result": "pass",
+   "evidence_id": "EV-0050"
+  },
+  {
+   "fix_id": "FIX-E",
+   "title": "Use old_name fallback without new_names join",
+   "drafted_by": "ai",
+   "kind": "sql",
+   "step": "arrivals",
+   "file": "models/arrivals.sql",
+   "patch": "--- a/models/arrivals.sql\n+++ b/models/arrivals.sql\n@@ -1,6 +1,5 @@\n--- a harbour with a new name has the limit of its old one. Without a limit, 10 minutes are allowed\n SELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 10) AS allowed,\n        t.arrived_local <= c.planned_local + coalesce(v.minutes, 10) * interval '1 minute' AS in_time\n FROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)\n-LEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = t.harbour\n-  AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true\n\\ No newline at end of file\n+LEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = coalesce((SELECT old_name FROM fleet_ops.new_names n WHERE n.new_name = t.harbour), t.harbour)\n+  AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true\n",
+   "patch_sha256": "0643578209d26e00a65b11dfb9c985014cf32083c7a97c556ea224c4879d034b",
+   "before_sha256": "754af1178d3c25e99b361ffb208caa9203360c840b7a7ed8f6438da236e77be2",
+   "after_sha256": "6bd663567fdad90fff10175186f8cdce927ffd3c23df7a38743536c7120b1970",
+   "changed_lines": 5,
+   "before": "-- a harbour with a new name has the limit of its old one. Without a limit, 10 minutes are allowed\nSELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 10) AS allowed,\n       t.arrived_local <= c.planned_local + coalesce(v.minutes, 10) * interval '1 minute' AS in_time\nFROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)\nLEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = t.harbour\n  AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true",
+   "after": "SELECT t.crossing, t.harbour, t.due_on, coalesce(v.minutes, 10) AS allowed,\n       t.arrived_local <= c.planned_local + coalesce(v.minutes, 10) * interval '1 minute' AS in_time\nFROM fleet_dwh.trips t JOIN fleet_ops.crossings c USING (crossing)\nLEFT JOIN LATERAL (SELECT value::int AS minutes FROM fleet_ops.settings s WHERE s.name = 'allowed' AND s.harbour = coalesce((SELECT old_name FROM fleet_ops.new_names n WHERE n.new_name = t.harbour), t.harbour)\n  AND s.valid_from <= t.arrived_at ORDER BY s.valid_from DESC LIMIT 1) v ON true\n",
+   "healed": {
+    "shown": "95.8%",
+    "today": "65.0%",
+    "repaired": 74,
+    "stay_bad": 10,
+    "example": {
+     "priority": "medical",
+     "today": "bad",
+     "now": "good",
+     "right": "good",
+     "today_value": null,
+     "now_value": null
+    }
+   },
+   "would": null,
+   "risks": [
+    "Written by the AI. Read every line, because only the five tests were done"
+   ],
+   "value": 95.8,
+   "tests": {
+    "recovered": {
+     "passed": true,
+     "text": "The number is 95.8% and is normal again",
+     "records": null
+    },
+    "repaired": {
+     "passed": true,
+     "text": "0 crossings still have a wrong result",
+     "records": 0
+    },
+    "honest": {
+     "passed": true,
+     "text": "0 crossings that really were late are hidden",
+     "records": 0
+    },
+    "contained": {
+     "passed": true,
+     "text": "0 other crossings changed",
+     "records": 0
+    },
+    "reversible": {
+     "passed": true,
+     "text": "Without it the number is 65.0% again",
+     "records": null
+    }
+   },
+   "result": "pass",
+   "evidence_id": "EV-0052"
+  }
+ ],
+ "recommended": "FIX-A",
+ "not_drafted": [
+  "FC-237 (Harbours H3 and H4 are one harbour now, H9): not a change of SQL or of a setting. Whether to take it back is the company's decision"
+ ],
+ "rollback": [
+  "Take the patch back: git apply -R, or deploy the SQL of arrivals that runs now again",
+  "Run the pipeline again"
+ ],
+ "past_data": "Run the pipeline again for every day since 12 March 2030. The fix corrects only the days that are built again",
+ "unknowns": [
+  "The sandbox used copies of the days that the check needs, not the whole history",
+  "Nobody has checked whether another team depends on what is changed"
+ ],
+ "evidence": [
+  {
+   "evidence_id": "EV-0027",
+   "source": "Example Ferries database",
+   "request": "SELECT due.day, found.value FROM (SELECT DISTINCT day FROM (\nSELECT c.due_on AS day, c.crossing AS record, CASE WHEN a.crossing IS NULL THEN 'missing' WHEN a.in_time THEN 'good' ELSE 'bad' END AS result,\n       c.planned_left AS happened_at, c.class, coalesce(a.harbour, c.harbour) AS harbour, c.pier\nFROM fleet_ops.crossings c LEFT JOIN fleet_dwh.arrivals a ON a.crossing = c.crossing) every_record) due\nLEFT JOIN (SELECT due_on AS day, in_time_pct AS value FROM fleet_dwh.daily) found ON found.day = due.day\nWHERE due.day <= (SELECT max(day) FROM (SELECT run_no AS run, step, version, status, started_at, finished_at, day, message, 'fleet_job' AS account FROM fleet_ops.runs) every_run) AND due.day > (SELECT max(day) FROM (SELECT run_no AS run, step, version, status, started_at, finished_at, day, message, 'fleet_job' AS account FROM fleet_ops.runs) every_run) - %s ORDER BY 1\n-- parameters: [57]",
+   "result": [
+    {
+     "day": "2030-01-15",
+     "value": 97.9
+    },
+    {
+     "day": "2030-01-16",
+     "value": 95.4
+    },
+    {
+     "day": "2030-01-17",
+     "value": 95.8
+    },
+    {
+     "day": "2030-01-18",
+     "value": 97.5
+    },
+    {
+     "day": "2030-01-19",
+     "value": 95.0
+    },
+    {
+     "day": "2030-01-20",
+     "value": 96.3
+    },
+    {
+     "day": "2030-01-21",
+     "value": 94.6
+    },
+    {
+     "day": "2030-01-22",
+     "value": 95.0
+    },
+    {
+     "day": "2030-01-23",
+     "value": 96.7
+    },
+    {
+     "day": "2030-01-24",
+     "value": 97.9
+    },
+    {
+     "day": "2030-01-25",
+     "value": 95.4
+    },
+    {
+     "day": "2030-01-26",
+     "value": 95.0
+    },
+    {
+     "day": "2030-01-27",
+     "value": 96.7
+    },
+    {
+     "day": "2030-01-28",
+     "value": 94.6
+    },
+    {
+     "day": "2030-01-29",
+     "value": 98.3
+    },
+    {
+     "day": "2030-01-30",
+     "value": 97.1
+    },
+    {
+     "day": "2030-01-31",
+     "value": 96.3
+    },
+    {
+     "day": "2030-02-01",
+     "value": 94.6
+    },
+    {
+     "day": "2030-02-02",
+     "value": 95.4
+    },
+    {
+     "day": "2030-02-03",
+     "value": 95.0
+    },
+    {
+     "day": "2030-02-04",
+     "value": 96.7
+    },
+    {
+     "day": "2030-02-05",
+     "value": 97.1
+    },
+    {
+     "day": "2030-02-06",
+     "value": 95.0
+    },
+    {
+     "day": "2030-02-07",
+     "value": 97.9
+    },
+    {
+     "day": "2030-02-08",
+     "value": 97.5
+    },
+    {
+     "day": "2030-02-09",
+     "value": 95.8
+    },
+    {
+     "day": "2030-02-10",
+     "value": 96.7
+    },
+    {
+     "day": "2030-02-11",
+     "value": 98.3
+    },
+    {
+     "day": "2030-02-12",
+     "value": 95.8
+    },
+    {
+     "day": "2030-02-13",
+     "value": 96.7
+    },
+    {
+     "day": "2030-02-14",
+     "value": 96.3
+    },
+    {
+     "day": "2030-02-15",
+     "value": 94.6
+    },
+    {
+     "day": "2030-02-16",
+     "value": 97.1
+    },
+    {
+     "day": "2030-02-17",
+     "value": 93.8
+    },
+    {
+     "day": "2030-02-18",
+     "value": 96.3
+    },
+    {
+     "day": "2030-02-19",
+     "value": 96.3
+    },
+    {
+     "day": "2030-02-20",
+     "value": 95.8
+    },
+    {
+     "day": "2030-02-21",
+     "value": 96.3
+    },
+    {
+     "day": "2030-02-22",
+     "value": 95.4
+    },
+    {
+     "day": "2030-02-23",
+     "value": 94.2
+    },
+    {
+     "day": "2030-02-24",
+     "value": 94.6
+    },
+    {
+     "day": "2030-02-25",
+     "value": 95.4
+    },
+    {
+     "day": "2030-02-26",
+     "value": 95.4
+    },
+    {
+     "day": "2030-02-27",
+     "value": 94.2
+    },
+    {
+     "day": "2030-02-28",
+     "value": 99.6
+    },
+    {
+     "day": "2030-03-01",
+     "value": 96.7
+    },
+    {
+     "day": "2030-03-02",
+     "value": 96.3
+    },
+    {
+     "day": "2030-03-03",
+     "value": 95.4
+    },
+    {
+     "day": "2030-03-04",
+     "value": 95.4
+    },
+    {
+     "day": "2030-03-05",
+     "value": 95.8
+    },
+    {
+     "day": "2030-03-06",
+     "value": 94.2
+    },
+    {
+     "day": "2030-03-07",
+     "value": 97.1
+    },
+    {
+     "day": "2030-03-08",
+     "value": 97.9
+    },
+    {
+     "day": "2030-03-09",
+     "value": 95.4
+    },
+    {
+     "day": "2030-03-10",
+     "value": 96.3
+    },
+    {
+     "day": "2030-03-11",
+     "value": 96.3
+    },
+    {
+     "day": "2030-03-12",
+     "value": 65.0
+    }
+   ],
+   "result_sha256": "aa8f2e74b57e368614ea62b3c9a87460bf69f6cf6fc25854acd1c5e03d4080dd",
+   "retrieved_at": "2026-12-28T22:35:09.503013Z"
+  },
+  {
+   "evidence_id": "EV-0028",
+   "source": "Example Ferries database",
+   "request": "SELECT day, (array_agg(value ORDER BY run))[1] AS first, (array_agg(value ORDER BY run DESC))[1] AS now, count(*) AS runs\nFROM (SELECT day, run_no AS run, in_time_pct AS value FROM fleet_dwh.published) every_number WHERE day > (SELECT max(day) FROM (SELECT run_no AS run, step, version, status, started_at, finished_at, day, message, 'fleet_job' AS account FROM fleet_ops.runs) every_run) - %s GROUP BY 1 ORDER BY 1\n-- parameters: [57]",
+   "result": [
+    {
+     "day": "2030-01-15",
+     "first": 97.9,
+     "now": 97.9,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-16",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-17",
+     "first": 95.8,
+     "now": 95.8,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-18",
+     "first": 97.5,
+     "now": 97.5,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-19",
+     "first": 95.0,
+     "now": 95.0,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-20",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-21",
+     "first": 94.6,
+     "now": 94.6,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-22",
+     "first": 95.0,
+     "now": 95.0,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-23",
+     "first": 96.7,
+     "now": 96.7,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-24",
+     "first": 97.9,
+     "now": 97.9,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-25",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-26",
+     "first": 95.0,
+     "now": 95.0,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-27",
+     "first": 96.7,
+     "now": 96.7,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-28",
+     "first": 94.6,
+     "now": 94.6,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-29",
+     "first": 98.3,
+     "now": 98.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-30",
+     "first": 97.1,
+     "now": 97.1,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-31",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-01",
+     "first": 94.6,
+     "now": 94.6,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-02",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-03",
+     "first": 95.0,
+     "now": 95.0,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-04",
+     "first": 96.7,
+     "now": 96.7,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-05",
+     "first": 97.1,
+     "now": 97.1,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-06",
+     "first": 95.0,
+     "now": 95.0,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-07",
+     "first": 97.9,
+     "now": 97.9,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-08",
+     "first": 97.5,
+     "now": 97.5,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-09",
+     "first": 95.8,
+     "now": 95.8,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-10",
+     "first": 96.7,
+     "now": 96.7,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-11",
+     "first": 98.3,
+     "now": 98.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-12",
+     "first": 95.8,
+     "now": 95.8,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-13",
+     "first": 96.7,
+     "now": 96.7,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-14",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-15",
+     "first": 94.6,
+     "now": 94.6,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-16",
+     "first": 97.1,
+     "now": 97.1,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-17",
+     "first": 93.8,
+     "now": 93.8,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-18",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-19",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-20",
+     "first": 95.8,
+     "now": 95.8,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-21",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-22",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-23",
+     "first": 94.2,
+     "now": 94.2,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-24",
+     "first": 94.6,
+     "now": 94.6,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-25",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-26",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-27",
+     "first": 94.2,
+     "now": 94.2,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-28",
+     "first": 99.6,
+     "now": 99.6,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-01",
+     "first": 96.7,
+     "now": 96.7,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-02",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-03",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-04",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-05",
+     "first": 95.8,
+     "now": 95.8,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-06",
+     "first": 94.2,
+     "now": 94.2,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-07",
+     "first": 97.1,
+     "now": 97.1,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-08",
+     "first": 97.9,
+     "now": 97.9,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-09",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-10",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-11",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-12",
+     "first": 65.0,
+     "now": 65.0,
+     "runs": 1
+    }
+   ],
+   "result_sha256": "f84f1704b92204e8557096322566b2ce7e3acf62ac7f47ab45c5c92f263b5761",
+   "retrieved_at": "2026-12-28T22:35:09.515310Z"
+  },
+  {
+   "evidence_id": "EV-0029",
+   "source": "Example Ferries database",
+   "request": "SELECT due.day, found.value FROM (SELECT DISTINCT day FROM (\nSELECT c.due_on AS day, c.crossing AS record, CASE WHEN a.crossing IS NULL THEN 'missing' WHEN a.in_time THEN 'good' ELSE 'bad' END AS result,\n       c.planned_left AS happened_at, c.class, coalesce(a.harbour, c.harbour) AS harbour, c.pier\nFROM fleet_ops.crossings c LEFT JOIN fleet_dwh.arrivals a ON a.crossing = c.crossing) every_record) due\nLEFT JOIN (SELECT day, 100.0 * nullif(sum(CASE WHEN result <> 'missing' THEN 1 ELSE 0 END), 0) / count(*) AS value FROM (\nSELECT c.due_on AS day, c.crossing AS record, CASE WHEN a.crossing IS NULL THEN 'missing' WHEN a.in_time THEN 'good' ELSE 'bad' END AS result,\n       c.planned_left AS happened_at, c.class, coalesce(a.harbour, c.harbour) AS harbour, c.pier\nFROM fleet_ops.crossings c LEFT JOIN fleet_dwh.arrivals a ON a.crossing = c.crossing) every_record GROUP BY day) found ON found.day = due.day\nWHERE due.day <= (SELECT max(day) FROM (SELECT run_no AS run, step, version, status, started_at, finished_at, day, message, 'fleet_job' AS account FROM fleet_ops.runs) every_run) AND due.day > (SELECT max(day) FROM (SELECT run_no AS run, step, version, status, started_at, finished_at, day, message, 'fleet_job' AS account FROM fleet_ops.runs) every_run) - %s ORDER BY 1\n-- parameters: [57]",
+   "result": [
+    {
+     "day": "2030-01-15",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-16",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-17",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-18",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-19",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-20",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-21",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-22",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-23",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-24",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-25",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-26",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-27",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-28",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-29",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-30",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-31",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-01",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-02",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-03",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-04",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-05",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-06",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-07",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-08",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-09",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-10",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-11",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-12",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-13",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-14",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-15",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-16",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-17",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-18",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-19",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-20",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-21",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-22",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-23",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-24",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-25",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-26",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-27",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-28",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-01",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-02",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-03",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-04",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-05",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-06",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-07",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-08",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-09",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-10",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-11",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-12",
+     "value": 100.0
+    }
+   ],
+   "result_sha256": "8b630ff3d33dfb87baaf2bca5f611d82e9c69588ab907ee03c49a90f72d3e1db",
+   "retrieved_at": "2026-12-28T22:35:09.549657Z"
+  },
+  {
+   "evidence_id": "EV-0030",
+   "source": "Example Ferries",
+   "request": "This number is not published",
+   "result": [],
+   "result_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+   "retrieved_at": "2026-12-28T22:35:09.551211Z"
+  },
+  {
+   "evidence_id": "EV-0031",
+   "source": "Example Ferries deployed SQL",
+   "request": "SELECT step, sql FROM (SELECT step, version, sql, max(version) OVER (PARTITION BY step) AS newest FROM (SELECT step, version, body AS sql FROM fleet_ops.sql_versions) kept) every_version ORDER BY step, version DESC\n-- then: table names after FROM and JOIN",
+   "result": [
+    [
+     "arrivals",
+     "daily"
+    ],
+    [
+     "calls",
+     "clean_calls"
+    ],
+    [
+     "clean_calls",
+     "trips"
+    ],
+    [
+     "crossings",
+     "arrivals"
+    ],
+    [
+     "crossings",
+     "trips"
+    ],
+    [
+     "new_names",
+     "arrivals"
+    ],
+    [
+     "settings",
+     "arrivals"
+    ],
+    [
+     "settings",
+     "trips"
+    ],
+    [
+     "trips",
+     "arrivals"
+    ]
+   ],
+   "result_sha256": "8b6912dad1bb197e80fbeca7476a5e718af0cd61c4365857bdee2cd90c3270a5",
+   "retrieved_at": "2026-12-28T22:35:09.561586Z"
+  },
+  {
+   "evidence_id": "EV-0032",
+   "source": "Example Ferries",
+   "request": "What the company says cannot alter the data of the pipeline",
+   "result": [
+    {
+     "name": "crew app",
+     "can_alter": []
+    },
+    {
+     "name": "ticket office",
+     "can_alter": []
+    },
+    {
+     "name": "backup job",
+     "can_alter": []
+    },
+    {
+     "name": "timetable screen",
+     "can_alter": []
+    }
+   ],
+   "result_sha256": "51b7c4dacf402fced3797a892cff0356ad5e5b61d238099c08ba597a59bea4d1",
+   "retrieved_at": "2026-12-28T22:35:09.563946Z"
+  },
+  {
+   "evidence_id": "EV-0033",
+   "source": "Example Ferries database",
+   "request": "SELECT * FROM (\nSELECT ref, layer, target, summary, before_ref, after_ref, effective_at, true AS logged, layer = 'network' AS rewrites, split_part(target, '.', 2) AS harbour, split_part(target, '.', 3) AS name FROM fleet_ops.change_log\nUNION ALL\nSELECT 'unlogged ' || step || ' v' || version, 'code', step, 'Version ' || version || ' was deployed but is not in the change log', 'v' || version - 1, 'v' || version, deployed_at, false, false, NULL, NULL\nFROM fleet_ops.sql_versions v WHERE version > 1 AND NOT EXISTS (SELECT 1 FROM fleet_ops.change_log c WHERE c.layer = 'code' AND c.target = v.step AND c.after_ref = 'v' || v.version)\nUNION ALL\nSELECT 'unlogged settings.' || harbour || '.' || name, 'config', 'settings.' || harbour || '.' || name, name || ' of ' || harbour || ' was changed but is not in the change log', before, value, valid_from, false, false, harbour, name\nFROM (SELECT *, lag(value) OVER (PARTITION BY harbour, name ORDER BY valid_from) AS before FROM fleet_ops.settings) h WHERE valid_from > '2029-12-12 00:00:00+00:00'\n  AND NOT EXISTS (SELECT 1 FROM fleet_ops.change_log c WHERE c.layer = 'config' AND c.target = 'settings.' || h.harbour || '.' || h.name AND c.after_ref = h.value)\nUNION ALL\nSELECT 'batch ' || batch, 'source', 'fleet_ops.calls', count(*) || ' calls of batch ' || batch || ' had already arrived earlier', NULL, batch, min(received_at), false, true, NULL, NULL FROM (SELECT batch, received_at, row_number() OVER (PARTITION BY crossing, kind ORDER BY received_at, call_no) AS copy FROM (SELECT j->>'batch' AS batch, j->>'kind' AS kind, j->>'crossing' AS crossing, (j->>'call_no')::bigint AS call_no, (j->>'received_at')::timestamptz AS received_at, (j->>'called_at')::timestamptz AS called_at FROM (SELECT to_jsonb(k) AS j FROM fleet_ops.calls k) rows_as_json) sent WHERE kind IS NOT NULL) c WHERE copy > 1 AND received_at IS NOT NULL GROUP BY batch\nUNION ALL\nSELECT 'calls.kind = ' || kind, 'source', 'fleet_ops.calls', count(*) || ' calls have the unknown kind ' || kind, NULL, kind, min(called_at), false, true, NULL, 'kind' FROM (SELECT j->>'batch' AS batch, j->>'kind' AS kind, j->>'crossing' AS crossing, (j->>'call_no')::bigint AS call_no, (j->>'received_at')::timestamptz AS received_at, (j->>'called_at')::timestamptz AS called_at FROM (SELECT to_jsonb(k) AS j FROM fleet_ops.calls k) rows_as_json) sent WHERE kind NOT IN ('left', 'near', 'arrived') GROUP BY kind) every_change WHERE effective_at >= %s AND effective_at < %s ORDER BY effective_at, ref\n-- parameters: ['2030-03-05T00:00:00+00:00', '2030-03-14T00:00:00+00:00']",
+   "result": [
+    {
+     "ref": "FC-921",
+     "layer": "infra",
+     "target": "crew app",
+     "summary": "More memory for the crew app",
+     "before_ref": null,
+     "after_ref": null,
+     "effective_at": "2030-03-11T16:00:00+00:00",
+     "logged": true,
+     "rewrites": false,
+     "harbour": "",
+     "name": "",
+     "newest": true,
+     "ran": null
+    },
+    {
+     "ref": "FC-967",
+     "layer": "permission",
+     "target": "backup job",
+     "summary": "Key of the backup job rotated",
+     "before_ref": null,
+     "after_ref": null,
+     "effective_at": "2030-03-11T18:21:00+00:00",
+     "logged": true,
+     "rewrites": false,
+     "harbour": "",
+     "name": "",
+     "newest": true,
+     "ran": null
+    },
+    {
+     "ref": "FC-882",
+     "layer": "config",
+     "target": "timetable screen",
+     "summary": "The screen shows bigger letters",
+     "before_ref": null,
+     "after_ref": null,
+     "effective_at": "2030-03-11T22:27:00+00:00",
+     "logged": true,
+     "rewrites": false,
+     "harbour": "",
+     "name": "",
+     "newest": true,
+     "ran": null
+    },
+    {
+     "ref": "FC-237",
+     "layer": "network",
+     "target": "fleet_ops.calls.harbour",
+     "summary": "Harbours H3 and H4 are one harbour now, H9",
+     "before_ref": "H3,H4",
+     "after_ref": "H9",
+     "effective_at": "2030-03-12T00:00:00+00:00",
+     "logged": true,
+     "rewrites": true,
+     "harbour": "calls",
+     "name": "harbour",
+     "newest": true,
+     "ran": null
+    },
+    {
+     "ref": "FC-682",
+     "layer": "code",
+     "target": "arrivals",
+     "summary": "Simplified the SQL of the arrivals",
+     "before_ref": "v1",
+     "after_ref": "v2",
+     "effective_at": "2030-03-12T01:00:00+00:00",
+     "logged": true,
+     "rewrites": false,
+     "harbour": "",
+     "name": "",
+     "newest": true,
+     "ran": true
+    },
+    {
+     "ref": "FC-164",
+     "layer": "infra",
+     "target": "ticket office",
+     "summary": "New printer in the ticket office",
+     "before_ref": null,
+     "after_ref": null,
+     "effective_at": "2030-03-12T02:59:00+00:00",
+     "logged": true,
+     "rewrites": false,
+     "harbour": "",
+     "name": "",
+     "newest": true,
+     "ran": null
+    }
+   ],
+   "result_sha256": "37d952c5cc0dc3aa488b51d0ab612817d90f5538425180b2ad37e0645749f2a5",
+   "retrieved_at": "2026-12-28T22:35:11.277363Z"
+  },
+  {
+   "evidence_id": "EV-0034",
+   "source": "Example Ferries database",
+   "request": "SELECT min(happened_at) AS first_bad_at FROM (\nSELECT c.due_on AS day, c.crossing AS record, CASE WHEN a.crossing IS NULL THEN 'missing' WHEN a.in_time THEN 'good' ELSE 'bad' END AS result,\n       c.planned_left AS happened_at, c.class, coalesce(a.harbour, c.harbour) AS harbour, c.pier\nFROM fleet_ops.crossings c LEFT JOIN fleet_dwh.arrivals a ON a.crossing = c.crossing) every_record WHERE day = %s AND result = 'bad' AND CAST(harbour AS text) = %s\n-- parameters: ['2030-03-12', 'H9']",
+   "result": [
+    {
+     "first_bad_at": "2030-03-12T06:13:00+00:00"
+    }
+   ],
+   "result_sha256": "c1075728f62593ca011c63e7c4663e022744b8abf61d019d2a2aee11e4b1895e",
+   "retrieved_at": "2026-12-28T22:35:13.106319Z"
+  },
+  {
+   "evidence_id": "EV-0035",
+   "source": "Example Ferries database",
+   "request": "SELECT * FROM (\nSELECT ref, layer, target, summary, before_ref, after_ref, effective_at, true AS logged, layer = 'network' AS rewrites, split_part(target, '.', 2) AS harbour, split_part(target, '.', 3) AS name FROM fleet_ops.change_log\nUNION ALL\nSELECT 'unlogged ' || step || ' v' || version, 'code', step, 'Version ' || version || ' was deployed but is not in the change log', 'v' || version - 1, 'v' || version, deployed_at, false, false, NULL, NULL\nFROM fleet_ops.sql_versions v WHERE version > 1 AND NOT EXISTS (SELECT 1 FROM fleet_ops.change_log c WHERE c.layer = 'code' AND c.target = v.step AND c.after_ref = 'v' || v.version)\nUNION ALL\nSELECT 'unlogged settings.' || harbour || '.' || name, 'config', 'settings.' || harbour || '.' || name, name || ' of ' || harbour || ' was changed but is not in the change log', before, value, valid_from, false, false, harbour, name\nFROM (SELECT *, lag(value) OVER (PARTITION BY harbour, name ORDER BY valid_from) AS before FROM fleet_ops.settings) h WHERE valid_from > '2029-12-12 00:00:00+00:00'\n  AND NOT EXISTS (SELECT 1 FROM fleet_ops.change_log c WHERE c.layer = 'config' AND c.target = 'settings.' || h.harbour || '.' || h.name AND c.after_ref = h.value)\nUNION ALL\nSELECT 'batch ' || batch, 'source', 'fleet_ops.calls', count(*) || ' calls of batch ' || batch || ' had already arrived earlier', NULL, batch, min(received_at), false, true, NULL, NULL FROM (SELECT batch, received_at, row_number() OVER (PARTITION BY crossing, kind ORDER BY received_at, call_no) AS copy FROM (SELECT j->>'batch' AS batch, j->>'kind' AS kind, j->>'crossing' AS crossing, (j->>'call_no')::bigint AS call_no, (j->>'received_at')::timestamptz AS received_at, (j->>'called_at')::timestamptz AS called_at FROM (SELECT to_jsonb(k) AS j FROM fleet_ops.calls k) rows_as_json) sent WHERE kind IS NOT NULL) c WHERE copy > 1 AND received_at IS NOT NULL GROUP BY batch\nUNION ALL\nSELECT 'calls.kind = ' || kind, 'source', 'fleet_ops.calls', count(*) || ' calls have the unknown kind ' || kind, NULL, kind, min(called_at), false, true, NULL, 'kind' FROM (SELECT j->>'batch' AS batch, j->>'kind' AS kind, j->>'crossing' AS crossing, (j->>'call_no')::bigint AS call_no, (j->>'received_at')::timestamptz AS received_at, (j->>'called_at')::timestamptz AS called_at FROM (SELECT to_jsonb(k) AS j FROM fleet_ops.calls k) rows_as_json) sent WHERE kind NOT IN ('left', 'near', 'arrived') GROUP BY kind) every_change WHERE effective_at >= %s AND effective_at < %s ORDER BY effective_at, ref\n-- parameters: ['2030-02-10T00:00:00+00:00', '2030-03-05T00:00:00+00:00']",
+   "result": [
+    {
+     "ref": "unlogged settings.H6.allowed",
+     "layer": "config",
+     "target": "settings.H6.allowed",
+     "summary": "allowed of H6 was changed but is not in the change log",
+     "before_ref": "20",
+     "after_ref": "21",
+     "effective_at": "2030-02-26T00:00:00+00:00",
+     "logged": false,
+     "rewrites": false,
+     "harbour": "H6",
+     "name": "allowed",
+     "newest": true,
+     "ran": null
+    }
+   ],
+   "result_sha256": "e6506b7a662588de2a2fcd7beb17b20a8383f73b664dab0a79b2b7b15ecba4d6",
+   "retrieved_at": "2026-12-28T22:35:14.751658Z"
+  },
+  {
+   "evidence_id": "EV-0036",
+   "source": "Example Ferries database",
+   "request": "Copy raw tables to the sandbox for ['2030-01-15', '2030-01-22', '2030-01-29', '2030-02-05', '2030-02-12', '2030-02-19', '2030-02-26', '2030-03-05', '2030-03-12'], record IDs replaced",
+   "result": [
+    {
+     "table": "calls",
+     "rows": 6480
+    },
+    {
+     "table": "crossings",
+     "rows": 2160
+    },
+    {
+     "table": "new_names",
+     "rows": 1
+    },
+    {
+     "table": "settings",
+     "rows": 13
+    }
+   ],
+   "result_sha256": "ef71be60b36b13e239628eb6c91eac7d57d9f19249fa0e2895fd612b83e4f957",
+   "retrieved_at": "2026-12-28T22:35:14.987102Z"
+  },
+  {
+   "evidence_id": "EV-0037",
+   "source": "sandbox",
+   "request": "Run the pipeline. Every cause undone: the comparison for every fix",
+   "result": {
+    "values": {
+     "in_time_pct": 95.8,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "922061e8ac11bd12a999fa497c2792bc637e8b1dbb51916e4b7ac75b3b27c03a",
+   "retrieved_at": "2026-12-28T22:35:15.102920Z"
+  },
+  {
+   "evidence_id": "EV-0038",
+   "source": "sandbox",
+   "request": "Run the pipeline. As it is now, without a fix",
+   "result": {
+    "values": {
+     "in_time_pct": 65.0,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "62aefa4ac94ad4ff9e7faa8dba7f3eeeacc4214be9889b7f2ebc58816965af00",
+   "retrieved_at": "2026-12-28T22:35:15.200152Z"
+  },
+  {
+   "evidence_id": "EV-0039",
+   "source": "sandbox",
+   "request": "Run the pipeline. Which values does arrivals.allowed have?",
+   "result": {
+    "values": {
+     "in_time_pct": 95.8,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "922061e8ac11bd12a999fa497c2792bc637e8b1dbb51916e4b7ac75b3b27c03a",
+   "retrieved_at": "2026-12-28T22:35:15.305403Z"
+  },
+  {
+   "evidence_id": "EV-0040",
+   "source": "sandbox",
+   "request": "Run the pipeline. With FIX-A: Put back the SQL of arrivals from before FC-682",
+   "result": {
+    "values": {
+     "in_time_pct": 95.8,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "922061e8ac11bd12a999fa497c2792bc637e8b1dbb51916e4b7ac75b3b27c03a",
+   "retrieved_at": "2026-12-28T22:35:15.405164Z"
+  },
+  {
+   "evidence_id": "EV-0041",
+   "source": "sandbox",
+   "request": "Run the pipeline. After FIX-A was taken back",
+   "result": {
+    "values": {
+     "in_time_pct": 65.0,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "62aefa4ac94ad4ff9e7faa8dba7f3eeeacc4214be9889b7f2ebc58816965af00",
+   "retrieved_at": "2026-12-28T22:35:15.512719Z"
+  },
+  {
+   "evidence_id": "EV-0042",
+   "source": "sandbox",
+   "request": "Run the pipeline. With FIX-B: Use 45 instead of 10 when allowed is not found",
+   "result": {
+    "values": {
+     "in_time_pct": 96.7,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "dee5fe993455c5d0ea5f5535301fdb89c729b5b1687c4286f3ab3c2f56b1c47c",
+   "retrieved_at": "2026-12-28T22:35:15.616992Z"
+  },
+  {
+   "evidence_id": "EV-0043",
+   "source": "sandbox",
+   "request": "Run the pipeline. After FIX-B was taken back",
+   "result": {
+    "values": {
+     "in_time_pct": 65.0,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "62aefa4ac94ad4ff9e7faa8dba7f3eeeacc4214be9889b7f2ebc58816965af00",
+   "retrieved_at": "2026-12-28T22:35:15.714104Z"
+  },
+  {
+   "evidence_id": "EV-0044",
+   "source": "sandbox",
+   "request": "Run the pipeline. With FIX-C: Use 20 instead of 10 when allowed is not found",
+   "result": {
+    "values": {
+     "in_time_pct": 80.4,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "2ffbc84e4f53a660ad622c3690cf8b2f8d8148a23d748f184d84cf1d6daddd1e",
+   "retrieved_at": "2026-12-28T22:35:15.815933Z"
+  },
+  {
+   "evidence_id": "EV-0045",
+   "source": "sandbox",
+   "request": "Run the pipeline. After FIX-C was taken back",
+   "result": {
+    "values": {
+     "in_time_pct": 65.0,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "62aefa4ac94ad4ff9e7faa8dba7f3eeeacc4214be9889b7f2ebc58816965af00",
+   "retrieved_at": "2026-12-28T22:35:15.911968Z"
+  },
+  {
+   "evidence_id": "EV-0046",
+   "source": "sandbox",
+   "request": "Run the pipeline. Which columns does crossings have?",
+   "result": {
+    "values": {
+     "in_time_pct": 95.8,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "922061e8ac11bd12a999fa497c2792bc637e8b1dbb51916e4b7ac75b3b27c03a",
+   "retrieved_at": "2026-12-28T22:35:16.043262Z"
+  },
+  {
+   "evidence_id": "EV-0047",
+   "source": "sandbox",
+   "request": "Run the pipeline. Which columns does new_names have?",
+   "result": {
+    "values": {
+     "in_time_pct": 95.8,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "922061e8ac11bd12a999fa497c2792bc637e8b1dbb51916e4b7ac75b3b27c03a",
+   "retrieved_at": "2026-12-28T22:35:16.166840Z"
+  },
+  {
+   "evidence_id": "EV-0048",
+   "source": "sandbox",
+   "request": "Run the pipeline. Which columns does settings have?",
+   "result": {
+    "values": {
+     "in_time_pct": 95.8,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "922061e8ac11bd12a999fa497c2792bc637e8b1dbb51916e4b7ac75b3b27c03a",
+   "retrieved_at": "2026-12-28T22:35:16.272925Z"
+  },
+  {
+   "evidence_id": "EV-0049",
+   "source": "sandbox",
+   "request": "Run the pipeline. Which columns does trips have?",
+   "result": {
+    "values": {
+     "in_time_pct": 95.8,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "922061e8ac11bd12a999fa497c2792bc637e8b1dbb51916e4b7ac75b3b27c03a",
+   "retrieved_at": "2026-12-28T22:35:16.398252Z"
+  },
+  {
+   "evidence_id": "EV-0050",
+   "source": "sandbox",
+   "request": "Run the pipeline. With FIX-D: Re‑add new_names join to restore old harbour mapping",
+   "result": {
+    "values": {
+     "in_time_pct": 95.8,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "922061e8ac11bd12a999fa497c2792bc637e8b1dbb51916e4b7ac75b3b27c03a",
+   "retrieved_at": "2026-12-28T22:35:17.368192Z"
+  },
+  {
+   "evidence_id": "EV-0051",
+   "source": "sandbox",
+   "request": "Run the pipeline. After FIX-D was taken back",
+   "result": {
+    "values": {
+     "in_time_pct": 65.0,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "62aefa4ac94ad4ff9e7faa8dba7f3eeeacc4214be9889b7f2ebc58816965af00",
+   "retrieved_at": "2026-12-28T22:35:17.468474Z"
+  },
+  {
+   "evidence_id": "EV-0052",
+   "source": "sandbox",
+   "request": "Run the pipeline. With FIX-E: Use old_name fallback without new_names join",
+   "result": {
+    "values": {
+     "in_time_pct": 95.8,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "922061e8ac11bd12a999fa497c2792bc637e8b1dbb51916e4b7ac75b3b27c03a",
+   "retrieved_at": "2026-12-28T22:35:17.569693Z"
+  },
+  {
+   "evidence_id": "EV-0053",
+   "source": "sandbox",
+   "request": "Run the pipeline. After FIX-E was taken back",
+   "result": {
+    "values": {
+     "in_time_pct": 65.0,
+     "counted_pct": 100.0
+    }
+   },
+   "result_sha256": "62aefa4ac94ad4ff9e7faa8dba7f3eeeacc4214be9889b7f2ebc58816965af00",
+   "retrieved_at": "2026-12-28T22:35:17.691586Z"
+  }
+ ],
+ "decisions": [],
+ "run_key": "57294fcccd2b2e210a7f5df94cc0e195bebb63e1e6ea996f8815974f1279c0ed",
+ "recovery": null,
+ "ai": {
+  "status": "ok",
+  "reason": null,
+  "drafts": 2,
+  "asked_again": false,
+  "calls": [
+   {
+    "task": "write_fix",
+    "attempt": 1,
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "model_answered": "openai/gpt-oss-20b",
+    "library": "urllib of Python 3.14.5",
+    "prompt_version": "p4",
+    "prompt_sha256": "f45f6f96093d7da83309c2adc0573a78b3269fa36380fefb4b537f9a53279e79",
+    "settings": {
+     "effort": "low",
+     "max_output_tokens": 2000,
+     "timeout_seconds": 30.0,
+     "temperature": 0,
+     "seed": 1
+    },
+    "tokens_in": 1064,
+    "tokens_out": 415,
+    "list_price_usd": 0.00033,
+    "duration_ms": 847,
+    "request_id": "chatcmpl-ebb365a3-4c3c-49c2-b45c-c45410014115",
+    "stop_reason": "end_turn",
+    "outcome": "ok",
+    "at": "2026-12-28T22:35:16.407433Z"
+   }
+  ]
+ }
+}

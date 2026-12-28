@@ -1,8 +1,6 @@
-"""Write the tables in docs/RESULTS.md and USAGE.md from the saved results, so that no number is typed by hand.
+"""Write the tables in README.md, docs/RESULTS.md and USAGE.md from the saved results, so that no number is typed by hand.
 
-    python -m bench.report results-mini_fedex-seed-1.json results-demo_courier-seed-1.json
-
-The incidents that were added later have their own table, from results-extensions.json.
+    python -m bench.report results-ferry-seed-1.json results-tadam-seed-1.json
 """
 import json
 import re
@@ -10,7 +8,7 @@ import sys
 from pathlib import Path
 
 from faultline.llm.client import LIST_PRICES
-from bench.run import HERE, METHODS, table
+from bench.run import HERE, METHODS, share, table
 
 PAGE = HERE.parent / "docs" / "RESULTS.md"
 NAMES = {"llm_alone": "LLM alone", "without_replay": "FAULTLINE without replay", "faultline": "FAULTLINE"}
@@ -20,7 +18,7 @@ GRADES = ("right", "wrong", "cannot tell", "no answer")
 def summary(rows: list[dict]) -> str:
     lines = ["| | Right | Wrong | Said it cannot tell | No answer |", "| --- | --- | --- | --- | --- |"]
     for m in METHODS:
-        lines.append(f"| {NAMES[m]} | " + " | ".join(f"{sum(r[m]['grade'] == g for r in rows)} of {len(rows)}" for g in GRADES) + " |")
+        lines.append(f"| {NAMES[m]} | " + " | ".join(share(rows, m, g) for g in GRADES) + " |")
     return "\n".join(lines)
 
 
@@ -28,7 +26,7 @@ def windows(rows: list[dict]) -> str:
     """The LLM alone, with the changes of 7 days and of 30 days."""
     lines = ["| The LLM alone sees the changes of | Right |", "| --- | --- |"]
     for name, days in (("llm_alone", "7 days (used in every other table)"), ("llm_alone_30_days", "30 days, as far back as FAULTLINE looks")):
-        lines.append(f"| {days} | {sum(r[name]['grade'] == 'right' for r in rows)} of {len(rows)} |")
+        lines.append(f"| {days} | {share(rows, name)} |")
     return "\n".join(lines)
 
 
@@ -36,10 +34,10 @@ def misses(rows: list[dict]) -> str:
     lines = []
     for m in METHODS:
         for r in rows:
-            if r[m]["grade"] == "right":
+            if r[m]["grade"] in ("right", "not asked"):
                 continue
             truth = r["truth"]
-            real = " + ".join(f"`{c}`" for c in truth["causes"]) or truth["finding"] or "nothing was wrong"
+            real = " + ".join(f"`{c}`" for c in truth["causes"]) or truth["finding"] or ("nobody can tell, because nobody recorded what happened" if truth["incident"] else "nothing was wrong")
             given = " + ".join(f"`{c}`" for c in r[m].get("causes", [])) or r[m].get("said", r[m].get("why", "")).replace("_", " ")
             lines.append(f"- **{NAMES[m]}, `{r['fault']}`:** said {given}. True answer: {real}.")
     return "\n".join(lines) or "None."
@@ -106,22 +104,31 @@ def usage(rows: list[dict]) -> str:
         f"| Paid | $0. On Groq's paid plan, the tokens inside FAULTLINE would cost about ${(tokens_in * price_in + tokens_out * price_out) / 1e6:.4f} |"])
 
 
+def short(rows: list[dict]) -> str:
+    """The table in README.md."""
+    names = {"ferry": "Example Ferries, the invented company of our tests", "tadam": "Tadam, written by another team"}
+    groups = {name: [r for r in rows if r["platform"] == name] for name in names}
+    lines = [f"| Right | {' | '.join(names.values())} |", "| --- | --- | --- |"]
+    return "\n".join(lines + [f"| {NAMES[m]} | " + " | ".join(share(own, m) for own in groups.values()) + " |" for m in METHODS])
+
+
 def fill(page: Path, parts: dict[str, str]) -> None:
     text = page.read_text(encoding="utf-8")
     for name, made in parts.items():
         text, found = re.subn(rf"(<!-- {name} -->\n).*?(<!-- end -->)", lambda m: f"{m[1]}{made}\n{m[2]}", text, flags=re.S)
         assert found == 1, name
-    page.write_text(text, encoding="utf-8")
+    page.write_text(text, encoding="utf-8", newline="\n")
 
 
 def main() -> None:
     rows = [row for name in sys.argv[1:] for row in json.loads((HERE / name).read_text(encoding="utf-8"))]
-    ours, second = [[r for r in rows if r["platform"] == name] for name in ("mini_fedex", "demo_courier")]
-    fill(PAGE, {"summary": summary(ours), "table": table(ours), "misses": misses(ours),
-                "courier summary": summary(second), "courier table": table(second), "courier misses": misses(second), "rounds": rounds(rows), "windows": windows(rows), "live": live(rows)})
-    added = json.loads((HERE / "results-extensions.json").read_text(encoding="utf-8"))
-    fill(PAGE, {"new incidents": table(added)})
+    parts = {"rounds": rounds(rows), "windows": windows(rows), "live": live(rows)}
+    for name in ("ferry", "tadam"):
+        own = [r for r in rows if r["platform"] == name]
+        parts |= {f"{name} summary": summary(own), f"{name} table": table(own), f"{name} misses": misses(own)}
+    fill(PAGE, parts)
     fill(HERE.parent / "USAGE.md", {"usage": usage(rows)})
+    fill(HERE.parent / "README.md", {"readme": short(rows)})
 
 
 if __name__ == "__main__":

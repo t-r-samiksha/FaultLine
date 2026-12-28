@@ -1,637 +1,1241 @@
 {
-  "incident_id": "INC-0029",
-  "complete": true,
-  "detection": {
-    "status": "normal",
-    "metric": "on_time_pct",
-    "day": "2027-01-12",
-    "actual": 96.4,
-    "expected": 96.8,
-    "change": -0.4,
-    "score": 0.8,
-    "severity": null,
-    "jobs": null,
-    "failed_step": null,
-    "failed_error": null,
-    "evidence_ids": [
-      "EV-0001"
-    ]
+ "incident_id": "INC-0029",
+ "platform": "fleet",
+ "platform_title": "Example Ferries",
+ "complete": true,
+ "run_key": "7765357907722bb0eede84572445231cb000c340df2728fe74710abcefbb07fb",
+ "run_at": "2030-03-12T23:00:00.209153Z",
+ "earlier": [],
+ "sent_back": null,
+ "next_steps": [],
+ "detection": {
+  "status": "normal",
+  "metric": "in_time_pct",
+  "day": "2030-03-12",
+  "actual": 95.8,
+  "expected": 96.05,
+  "change": -0.25,
+  "score": 0.2,
+  "severity": null,
+  "measure": {
+   "kind": "percent",
+   "unit": null,
+   "bad_when": "lower",
+   "min_change": 2.0,
+   "min_spread": 0.5,
+   "past_change": 0.1,
+   "gap": 0.5,
+   "digits": 2
   },
-  "watched": [
-    {
-      "status": "normal",
-      "metric": "parcels_counted_pct",
-      "day": "2027-01-12",
-      "actual": 100.0,
-      "expected": 100.0,
-      "change": 0.0,
-      "score": 0.0,
-      "severity": null,
-      "jobs": null,
-      "failed_step": null,
-      "failed_error": null,
-      "evidence_ids": [
-        "EV-0002"
-      ]
-    }
-  ],
-  "location": null,
-  "suspects": [],
-  "replay": null,
-  "checks": [],
-  "verdict": null,
-  "impact": null,
-  "trace": {
-    "items": [
-      {
-        "step_id": 1,
-        "kind": "state",
-        "name": "detecting",
-        "detail": {},
-        "saved_as": [],
-        "tokens_in": 0,
-        "tokens_out": 0,
-        "duration_ms": null,
-        "at": "2026-12-24T17:02:57.343104Z"
-      },
-      {
-        "step_id": 2,
-        "kind": "tool_call",
-        "name": "metric_history",
-        "detail": {
-          "arguments": [
-            "on_time_pct",
-            57
-          ],
-          "rows": 57
-        },
-        "saved_as": [
-          "EV-0001"
-        ],
-        "tokens_in": 0,
-        "tokens_out": 0,
-        "duration_ms": 91,
-        "at": "2026-12-24T17:02:57.434411Z"
-      },
-      {
-        "step_id": 3,
-        "kind": "rule",
-        "name": "compare_with_past",
-        "detail": {
-          "metric": "on_time_pct",
-          "day": "2027-01-12",
-          "actual": 96.4,
-          "expected": 96.8,
-          "change": -0.4,
-          "score": 0.8,
-          "limits": {
-            "score": 4,
-            "change": 2.0
-          },
-          "result": "normal"
-        },
-        "saved_as": [],
-        "tokens_in": 0,
-        "tokens_out": 0,
-        "duration_ms": null,
-        "at": "2026-12-24T17:02:57.447830Z"
-      },
-      {
-        "step_id": 4,
-        "kind": "tool_call",
-        "name": "metric_history",
-        "detail": {
-          "arguments": [
-            "parcels_counted_pct",
-            57
-          ],
-          "rows": 57
-        },
-        "saved_as": [
-          "EV-0002"
-        ],
-        "tokens_in": 0,
-        "tokens_out": 0,
-        "duration_ms": 84,
-        "at": "2026-12-24T17:02:57.532087Z"
-      },
-      {
-        "step_id": 5,
-        "kind": "rule",
-        "name": "compare_with_past",
-        "detail": {
-          "metric": "parcels_counted_pct",
-          "day": "2027-01-12",
-          "actual": 100.0,
-          "expected": 100.0,
-          "change": 0.0,
-          "score": 0.0,
-          "limits": {
-            "score": 4,
-            "change": 2.0
-          },
-          "result": "normal"
-        },
-        "saved_as": [],
-        "tokens_in": 0,
-        "tokens_out": 0,
-        "duration_ms": null,
-        "at": "2026-12-24T17:02:57.535099Z"
-      },
-      {
-        "step_id": 6,
-        "kind": "state",
-        "name": "closed_false_alarm",
-        "detail": {},
-        "saved_as": [],
-        "tokens_in": 0,
-        "tokens_out": 0,
-        "duration_ms": null,
-        "at": "2026-12-24T17:02:57.535261Z"
-      }
+  "looks_better": false,
+  "why": null,
+  "warning": null,
+  "shown": null,
+  "may_miss": null,
+  "since": null,
+  "compare_days": [],
+  "wrong_days": [],
+  "jobs": null,
+  "failed_step": null,
+  "failed_error": null,
+  "stopped_step": null,
+  "job_error": null,
+  "past": {
+   "2030-01-15": 97.9,
+   "2030-01-16": 95.4,
+   "2030-01-17": 95.8,
+   "2030-01-18": 97.5,
+   "2030-01-19": 95.0,
+   "2030-01-20": 96.3,
+   "2030-01-21": 94.6,
+   "2030-01-22": 95.0,
+   "2030-01-23": 96.7,
+   "2030-01-24": 97.9,
+   "2030-01-25": 95.4,
+   "2030-01-26": 95.0,
+   "2030-01-27": 96.7,
+   "2030-01-28": 94.6,
+   "2030-01-29": 98.3,
+   "2030-01-30": 97.1,
+   "2030-01-31": 96.3,
+   "2030-02-01": 94.6,
+   "2030-02-02": 95.4,
+   "2030-02-03": 95.0,
+   "2030-02-04": 96.7,
+   "2030-02-05": 97.1,
+   "2030-02-06": 95.0,
+   "2030-02-07": 97.9,
+   "2030-02-08": 97.5,
+   "2030-02-09": 95.8,
+   "2030-02-10": 96.7,
+   "2030-02-11": 98.3,
+   "2030-02-12": 95.8,
+   "2030-02-13": 96.7,
+   "2030-02-14": 96.3,
+   "2030-02-15": 94.6,
+   "2030-02-16": 97.1,
+   "2030-02-17": 93.8,
+   "2030-02-18": 96.3,
+   "2030-02-19": 96.3,
+   "2030-02-20": 95.8,
+   "2030-02-21": 96.3,
+   "2030-02-22": 95.4,
+   "2030-02-23": 94.2,
+   "2030-02-24": 94.6,
+   "2030-02-25": 95.4,
+   "2030-02-26": 95.4,
+   "2030-02-27": 94.2,
+   "2030-02-28": 99.6,
+   "2030-03-01": 96.7,
+   "2030-03-02": 96.3,
+   "2030-03-03": 95.4,
+   "2030-03-04": 95.4,
+   "2030-03-05": 95.8,
+   "2030-03-06": 94.2,
+   "2030-03-07": 97.1,
+   "2030-03-08": 97.9,
+   "2030-03-09": 95.4,
+   "2030-03-10": 96.3,
+   "2030-03-11": 96.3
+  },
+  "seen": {},
+  "changed_days": [],
+  "past_check": "0 of 56 past days have another number than when they were first published",
+  "jobs_evidence": null,
+  "evidence_ids": [
+   "EV-0001",
+   "EV-0002"
+  ]
+ },
+ "watched": [
+  {
+   "status": "normal",
+   "metric": "counted_pct",
+   "day": "2030-03-12",
+   "actual": 100.0,
+   "expected": 100.0,
+   "change": 0.0,
+   "score": 0.0,
+   "severity": null,
+   "measure": {
+    "kind": "percent",
+    "unit": null,
+    "bad_when": "lower",
+    "min_change": 2.0,
+    "min_spread": 0.5,
+    "past_change": 0.1,
+    "gap": 0.5,
+    "digits": 2
+   },
+   "looks_better": null,
+   "why": null,
+   "warning": null,
+   "shown": null,
+   "may_miss": null,
+   "since": null,
+   "compare_days": [],
+   "wrong_days": [],
+   "jobs": null,
+   "failed_step": null,
+   "failed_error": null,
+   "stopped_step": null,
+   "job_error": null,
+   "past": {},
+   "seen": {
+    "2030-01-15": 100.0,
+    "2030-01-22": 100.0,
+    "2030-01-29": 100.0,
+    "2030-02-05": 100.0,
+    "2030-02-12": 100.0,
+    "2030-02-19": 100.0,
+    "2030-02-26": 100.0,
+    "2030-03-05": 100.0
+   },
+   "changed_days": [],
+   "past_check": "Not possible: the platform keeps no record of the numbers it published earlier",
+   "jobs_evidence": null,
+   "evidence_ids": [
+    "EV-0003",
+    "EV-0004"
+   ]
+  }
+ ],
+ "location": null,
+ "suspects": [],
+ "replay": null,
+ "checks": [],
+ "rounds": [],
+ "rounds_stopped": null,
+ "verdict": null,
+ "healed": null,
+ "no_copy": null,
+ "not_looked_at": [],
+ "impact": null,
+ "domains": [],
+ "timeline": [],
+ "names": {
+  "records": "crossings",
+  "good": "in time",
+  "bad": "late",
+  "titles": {
+   "in_time_pct": "Arrivals in time",
+   "counted_pct": "Crossings with a result",
+   "clean_calls": "Calls, cleaned",
+   "trips": "Each trip",
+   "arrivals": "In time or late",
+   "daily": "The daily number",
+   "harbour": "Harbour",
+   "pier": "Pier"
+  }
+ },
+ "story": {
+  "headline": "Arrivals in time is normal",
+  "causes": null,
+  "counts": null
+ },
+ "report": null,
+ "assistant": null,
+ "seen_before": null,
+ "first_suspicion": null,
+ "trace": {
+  "items": [
+   {
+    "step_id": 1,
+    "kind": "state",
+    "name": "detecting",
+    "detail": {},
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-28T21:15:13.933170Z"
+   },
+   {
+    "step_id": 2,
+    "kind": "tool_call",
+    "name": "metric_history",
+    "detail": {
+     "arguments": [
+      "in_time_pct",
+      57
+     ],
+     "rows": 57
+    },
+    "saved_as": [
+     "EV-0001"
     ],
-    "totals": {
-      "tool_calls": 2,
-      "replay_runs": 0,
-      "llm_calls": 0,
-      "tokens_in": 0,
-      "tokens_out": 0
-    }
-  },
-  "evidence": [
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 107,
+    "at": "2026-12-28T21:15:14.046081Z"
+   },
+   {
+    "step_id": 3,
+    "kind": "tool_call",
+    "name": "job_runs",
+    "detail": {
+     "arguments": [
+      "2030-03-04T00:00:00+00:00",
+      "2030-05-11T00:00:00+00:00"
+     ],
+     "rows": 8
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 30,
+    "at": "2026-12-28T21:15:14.081805Z"
+   },
+   {
+    "step_id": 4,
+    "kind": "tool_call",
+    "name": "published_history",
+    "detail": {
+     "arguments": [
+      "in_time_pct",
+      57
+     ],
+     "rows": 57
+    },
+    "saved_as": [
+     "EV-0002"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 48,
+    "at": "2026-12-28T21:15:14.130006Z"
+   },
+   {
+    "step_id": 5,
+    "kind": "rule",
+    "name": "compare_past_days",
+    "detail": {
+     "metric": "in_time_pct",
+     "limit": 0.1,
+     "days": 56,
+     "result": "0 of 56 past days have another number than when they were first published"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-28T21:15:14.135078Z"
+   },
+   {
+    "step_id": 6,
+    "kind": "rule",
+    "name": "compare_with_past",
+    "detail": {
+     "metric": "in_time_pct",
+     "day": "2030-03-12",
+     "actual": 95.8,
+     "expected": 96.05,
+     "change": -0.25,
+     "score": 0.2,
+     "limits": {
+      "score": 4,
+      "change": 2.0
+     },
+     "result": "normal",
+     "past": "as first published"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-28T21:15:14.135522Z"
+   },
+   {
+    "step_id": 7,
+    "kind": "tool_call",
+    "name": "metric_history",
+    "detail": {
+     "arguments": [
+      "counted_pct",
+      57
+     ],
+     "rows": 57
+    },
+    "saved_as": [
+     "EV-0003"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 112,
+    "at": "2026-12-28T21:15:14.247657Z"
+   },
+   {
+    "step_id": 8,
+    "kind": "tool_call",
+    "name": "published_history",
+    "detail": {
+     "arguments": [
+      "counted_pct",
+      57
+     ],
+     "rows": 0
+    },
+    "saved_as": [
+     "EV-0004"
+    ],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": 0,
+    "at": "2026-12-28T21:15:14.254387Z"
+   },
+   {
+    "step_id": 9,
+    "kind": "rule",
+    "name": "compare_past_days",
+    "detail": {
+     "metric": "counted_pct",
+     "limit": 0.1,
+     "days": 0,
+     "result": "Not possible: the platform keeps no record of the numbers it published earlier"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-28T21:15:14.256422Z"
+   },
+   {
+    "step_id": 10,
+    "kind": "rule",
+    "name": "compare_with_past",
+    "detail": {
+     "metric": "counted_pct",
+     "day": "2030-03-12",
+     "actual": 100.0,
+     "expected": 100.0,
+     "change": 0.0,
+     "score": 0.0,
+     "limits": {
+      "score": 4,
+      "change": 2.0
+     },
+     "result": "normal",
+     "past": "as it is now"
+    },
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-28T21:15:14.256979Z"
+   },
+   {
+    "step_id": 11,
+    "kind": "state",
+    "name": "closed_false_alarm",
+    "detail": {},
+    "saved_as": [],
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "duration_ms": null,
+    "at": "2026-12-28T21:15:14.257313Z"
+   }
+  ],
+  "totals": {
+   "tool_calls": 5,
+   "replay_runs": 0,
+   "llm_calls": 0,
+   "tokens_in": 0,
+   "tokens_out": 0
+  }
+ },
+ "evidence": [
+  {
+   "evidence_id": "EV-0001",
+   "source": "Example Ferries database",
+   "request": "SELECT due.day, found.value FROM (SELECT DISTINCT day FROM (\nSELECT c.due_on AS day, c.crossing AS record, CASE WHEN a.crossing IS NULL THEN 'missing' WHEN a.in_time THEN 'good' ELSE 'bad' END AS result,\n       c.planned_left AS happened_at, c.class, coalesce(a.harbour, c.harbour) AS harbour, c.pier\nFROM fleet_ops.crossings c LEFT JOIN fleet_dwh.arrivals a ON a.crossing = c.crossing) every_record) due\nLEFT JOIN (SELECT due_on AS day, in_time_pct AS value FROM fleet_dwh.daily) found ON found.day = due.day\nWHERE due.day <= (SELECT max(day) FROM (SELECT run_no AS run, step, version, status, started_at, finished_at, day, message, 'fleet_job' AS account FROM fleet_ops.runs) every_run) AND due.day > (SELECT max(day) FROM (SELECT run_no AS run, step, version, status, started_at, finished_at, day, message, 'fleet_job' AS account FROM fleet_ops.runs) every_run) - %s ORDER BY 1\n-- parameters: [57]",
+   "result": [
     {
-      "evidence_id": "EV-0001",
-      "source": "mini_fedex database",
-      "request": "WITH clock AS (\n    SELECT (greatest((SELECT max(received_at) FROM raw_scans), (SELECT max(started_at) FROM job_runs)) AT TIME ZONE 'UTC')::date AS today\n), due AS (SELECT max(promise_date) AS day FROM shipments, clock WHERE promise_date <= today\n), numbers AS (SELECT promise_date AS day, on_time_pct AS value FROM on_time_daily\n), last_run AS (SELECT status FROM job_runs WHERE job = 'on_time_daily' ORDER BY run_id DESC LIMIT 1\n), all_days AS (\n    SELECT coalesce(n.day, d.day) AS day,\n           CASE WHEN d.day IS NULL OR (SELECT status FROM last_run) = 'success' THEN n.value END AS value\n    FROM numbers n FULL JOIN due d ON d.day = n.day\n)\nSELECT day, value FROM all_days\nWHERE day > (SELECT max(day) FROM all_days) - %s ORDER BY 1\n-- parameters: [57]",
-      "result": [
-        {
-          "day": "2026-11-17",
-          "value": 96.9
-        },
-        {
-          "day": "2026-11-18",
-          "value": 96.0
-        },
-        {
-          "day": "2026-11-19",
-          "value": 97.7
-        },
-        {
-          "day": "2026-11-20",
-          "value": 96.9
-        },
-        {
-          "day": "2026-11-21",
-          "value": 97.6
-        },
-        {
-          "day": "2026-11-22",
-          "value": 97.0
-        },
-        {
-          "day": "2026-11-23",
-          "value": 97.3
-        },
-        {
-          "day": "2026-11-24",
-          "value": 96.2
-        },
-        {
-          "day": "2026-11-25",
-          "value": 97.2
-        },
-        {
-          "day": "2026-11-26",
-          "value": 97.2
-        },
-        {
-          "day": "2026-11-27",
-          "value": 97.0
-        },
-        {
-          "day": "2026-11-28",
-          "value": 96.7
-        },
-        {
-          "day": "2026-11-29",
-          "value": 96.9
-        },
-        {
-          "day": "2026-11-30",
-          "value": 96.6
-        },
-        {
-          "day": "2026-12-01",
-          "value": 96.8
-        },
-        {
-          "day": "2026-12-02",
-          "value": 97.7
-        },
-        {
-          "day": "2026-12-03",
-          "value": 96.2
-        },
-        {
-          "day": "2026-12-04",
-          "value": 96.5
-        },
-        {
-          "day": "2026-12-05",
-          "value": 97.0
-        },
-        {
-          "day": "2026-12-06",
-          "value": 98.1
-        },
-        {
-          "day": "2026-12-07",
-          "value": 97.3
-        },
-        {
-          "day": "2026-12-08",
-          "value": 97.6
-        },
-        {
-          "day": "2026-12-09",
-          "value": 97.0
-        },
-        {
-          "day": "2026-12-10",
-          "value": 96.7
-        },
-        {
-          "day": "2026-12-11",
-          "value": 96.6
-        },
-        {
-          "day": "2026-12-12",
-          "value": 96.5
-        },
-        {
-          "day": "2026-12-13",
-          "value": 96.9
-        },
-        {
-          "day": "2026-12-14",
-          "value": 96.9
-        },
-        {
-          "day": "2026-12-15",
-          "value": 96.7
-        },
-        {
-          "day": "2026-12-16",
-          "value": 97.0
-        },
-        {
-          "day": "2026-12-17",
-          "value": 97.4
-        },
-        {
-          "day": "2026-12-18",
-          "value": 97.5
-        },
-        {
-          "day": "2026-12-19",
-          "value": 96.6
-        },
-        {
-          "day": "2026-12-20",
-          "value": 97.4
-        },
-        {
-          "day": "2026-12-21",
-          "value": 97.2
-        },
-        {
-          "day": "2026-12-22",
-          "value": 96.8
-        },
-        {
-          "day": "2026-12-23",
-          "value": 96.8
-        },
-        {
-          "day": "2026-12-24",
-          "value": 97.1
-        },
-        {
-          "day": "2026-12-25",
-          "value": 97.5
-        },
-        {
-          "day": "2026-12-26",
-          "value": 97.0
-        },
-        {
-          "day": "2026-12-27",
-          "value": 96.8
-        },
-        {
-          "day": "2026-12-28",
-          "value": 96.8
-        },
-        {
-          "day": "2026-12-29",
-          "value": 96.3
-        },
-        {
-          "day": "2026-12-30",
-          "value": 97.1
-        },
-        {
-          "day": "2026-12-31",
-          "value": 96.3
-        },
-        {
-          "day": "2027-01-01",
-          "value": 97.2
-        },
-        {
-          "day": "2027-01-02",
-          "value": 96.8
-        },
-        {
-          "day": "2027-01-03",
-          "value": 96.8
-        },
-        {
-          "day": "2027-01-04",
-          "value": 97.5
-        },
-        {
-          "day": "2027-01-05",
-          "value": 97.4
-        },
-        {
-          "day": "2027-01-06",
-          "value": 97.0
-        },
-        {
-          "day": "2027-01-07",
-          "value": 97.1
-        },
-        {
-          "day": "2027-01-08",
-          "value": 96.7
-        },
-        {
-          "day": "2027-01-09",
-          "value": 96.7
-        },
-        {
-          "day": "2027-01-10",
-          "value": 96.5
-        },
-        {
-          "day": "2027-01-11",
-          "value": 96.1
-        },
-        {
-          "day": "2027-01-12",
-          "value": 96.4
-        }
-      ],
-      "result_sha256": "8d6be031e6d6e7a10528830e3e0e6a1de85da626788bec589e7a6c9ba9d77e59",
-      "retrieved_at": "2026-12-24T17:02:57.435593Z"
+     "day": "2030-01-15",
+     "value": 97.9
     },
     {
-      "evidence_id": "EV-0002",
-      "source": "mini_fedex database",
-      "request": "WITH clock AS (\n    SELECT (greatest((SELECT max(received_at) FROM raw_scans), (SELECT max(started_at) FROM job_runs)) AT TIME ZONE 'UTC')::date AS today\n), due AS (SELECT max(promise_date) AS day FROM shipments, clock WHERE promise_date <= today\n), numbers AS (SELECT d.promise_date AS day, 100.0 * d.parcels / s.due AS value\nFROM on_time_daily d JOIN (SELECT promise_date, count(*) AS due FROM shipments GROUP BY 1) s\n  ON s.promise_date = d.promise_date\n), last_run AS (SELECT status FROM job_runs WHERE job = 'on_time_daily' ORDER BY run_id DESC LIMIT 1\n), all_days AS (\n    SELECT coalesce(n.day, d.day) AS day,\n           CASE WHEN d.day IS NULL OR (SELECT status FROM last_run) = 'success' THEN n.value END AS value\n    FROM numbers n FULL JOIN due d ON d.day = n.day\n)\nSELECT day, value FROM all_days\nWHERE day > (SELECT max(day) FROM all_days) - %s ORDER BY 1\n-- parameters: [57]",
-      "result": [
-        {
-          "day": "2026-11-17",
-          "value": 100.0
-        },
-        {
-          "day": "2026-11-18",
-          "value": 100.0
-        },
-        {
-          "day": "2026-11-19",
-          "value": 100.0
-        },
-        {
-          "day": "2026-11-20",
-          "value": 100.0
-        },
-        {
-          "day": "2026-11-21",
-          "value": 100.0
-        },
-        {
-          "day": "2026-11-22",
-          "value": 100.0
-        },
-        {
-          "day": "2026-11-23",
-          "value": 100.0
-        },
-        {
-          "day": "2026-11-24",
-          "value": 100.0
-        },
-        {
-          "day": "2026-11-25",
-          "value": 100.0
-        },
-        {
-          "day": "2026-11-26",
-          "value": 100.0
-        },
-        {
-          "day": "2026-11-27",
-          "value": 100.0
-        },
-        {
-          "day": "2026-11-28",
-          "value": 100.0
-        },
-        {
-          "day": "2026-11-29",
-          "value": 100.0
-        },
-        {
-          "day": "2026-11-30",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-01",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-02",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-03",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-04",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-05",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-06",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-07",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-08",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-09",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-10",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-11",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-12",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-13",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-14",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-15",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-16",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-17",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-18",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-19",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-20",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-21",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-22",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-23",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-24",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-25",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-26",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-27",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-28",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-29",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-30",
-          "value": 100.0
-        },
-        {
-          "day": "2026-12-31",
-          "value": 100.0
-        },
-        {
-          "day": "2027-01-01",
-          "value": 100.0
-        },
-        {
-          "day": "2027-01-02",
-          "value": 100.0
-        },
-        {
-          "day": "2027-01-03",
-          "value": 100.0
-        },
-        {
-          "day": "2027-01-04",
-          "value": 100.0
-        },
-        {
-          "day": "2027-01-05",
-          "value": 100.0
-        },
-        {
-          "day": "2027-01-06",
-          "value": 100.0
-        },
-        {
-          "day": "2027-01-07",
-          "value": 100.0
-        },
-        {
-          "day": "2027-01-08",
-          "value": 100.0
-        },
-        {
-          "day": "2027-01-09",
-          "value": 100.0
-        },
-        {
-          "day": "2027-01-10",
-          "value": 100.0
-        },
-        {
-          "day": "2027-01-11",
-          "value": 100.0
-        },
-        {
-          "day": "2027-01-12",
-          "value": 100.0
-        }
-      ],
-      "result_sha256": "703e01cbef83c2de9e60a35c18620fc8345c65be6e45e117b3af99ad85155185",
-      "retrieved_at": "2026-12-24T17:02:57.533450Z"
+     "day": "2030-01-16",
+     "value": 95.4
+    },
+    {
+     "day": "2030-01-17",
+     "value": 95.8
+    },
+    {
+     "day": "2030-01-18",
+     "value": 97.5
+    },
+    {
+     "day": "2030-01-19",
+     "value": 95.0
+    },
+    {
+     "day": "2030-01-20",
+     "value": 96.3
+    },
+    {
+     "day": "2030-01-21",
+     "value": 94.6
+    },
+    {
+     "day": "2030-01-22",
+     "value": 95.0
+    },
+    {
+     "day": "2030-01-23",
+     "value": 96.7
+    },
+    {
+     "day": "2030-01-24",
+     "value": 97.9
+    },
+    {
+     "day": "2030-01-25",
+     "value": 95.4
+    },
+    {
+     "day": "2030-01-26",
+     "value": 95.0
+    },
+    {
+     "day": "2030-01-27",
+     "value": 96.7
+    },
+    {
+     "day": "2030-01-28",
+     "value": 94.6
+    },
+    {
+     "day": "2030-01-29",
+     "value": 98.3
+    },
+    {
+     "day": "2030-01-30",
+     "value": 97.1
+    },
+    {
+     "day": "2030-01-31",
+     "value": 96.3
+    },
+    {
+     "day": "2030-02-01",
+     "value": 94.6
+    },
+    {
+     "day": "2030-02-02",
+     "value": 95.4
+    },
+    {
+     "day": "2030-02-03",
+     "value": 95.0
+    },
+    {
+     "day": "2030-02-04",
+     "value": 96.7
+    },
+    {
+     "day": "2030-02-05",
+     "value": 97.1
+    },
+    {
+     "day": "2030-02-06",
+     "value": 95.0
+    },
+    {
+     "day": "2030-02-07",
+     "value": 97.9
+    },
+    {
+     "day": "2030-02-08",
+     "value": 97.5
+    },
+    {
+     "day": "2030-02-09",
+     "value": 95.8
+    },
+    {
+     "day": "2030-02-10",
+     "value": 96.7
+    },
+    {
+     "day": "2030-02-11",
+     "value": 98.3
+    },
+    {
+     "day": "2030-02-12",
+     "value": 95.8
+    },
+    {
+     "day": "2030-02-13",
+     "value": 96.7
+    },
+    {
+     "day": "2030-02-14",
+     "value": 96.3
+    },
+    {
+     "day": "2030-02-15",
+     "value": 94.6
+    },
+    {
+     "day": "2030-02-16",
+     "value": 97.1
+    },
+    {
+     "day": "2030-02-17",
+     "value": 93.8
+    },
+    {
+     "day": "2030-02-18",
+     "value": 96.3
+    },
+    {
+     "day": "2030-02-19",
+     "value": 96.3
+    },
+    {
+     "day": "2030-02-20",
+     "value": 95.8
+    },
+    {
+     "day": "2030-02-21",
+     "value": 96.3
+    },
+    {
+     "day": "2030-02-22",
+     "value": 95.4
+    },
+    {
+     "day": "2030-02-23",
+     "value": 94.2
+    },
+    {
+     "day": "2030-02-24",
+     "value": 94.6
+    },
+    {
+     "day": "2030-02-25",
+     "value": 95.4
+    },
+    {
+     "day": "2030-02-26",
+     "value": 95.4
+    },
+    {
+     "day": "2030-02-27",
+     "value": 94.2
+    },
+    {
+     "day": "2030-02-28",
+     "value": 99.6
+    },
+    {
+     "day": "2030-03-01",
+     "value": 96.7
+    },
+    {
+     "day": "2030-03-02",
+     "value": 96.3
+    },
+    {
+     "day": "2030-03-03",
+     "value": 95.4
+    },
+    {
+     "day": "2030-03-04",
+     "value": 95.4
+    },
+    {
+     "day": "2030-03-05",
+     "value": 95.8
+    },
+    {
+     "day": "2030-03-06",
+     "value": 94.2
+    },
+    {
+     "day": "2030-03-07",
+     "value": 97.1
+    },
+    {
+     "day": "2030-03-08",
+     "value": 97.9
+    },
+    {
+     "day": "2030-03-09",
+     "value": 95.4
+    },
+    {
+     "day": "2030-03-10",
+     "value": 96.3
+    },
+    {
+     "day": "2030-03-11",
+     "value": 96.3
+    },
+    {
+     "day": "2030-03-12",
+     "value": 95.8
     }
-  ]
+   ],
+   "result_sha256": "16dc1c912ce6aaaee8bc9ec0a6444e31c24cfb2844f58d042c5f6befe9ef8fec",
+   "retrieved_at": "2026-12-28T21:15:14.049237Z"
+  },
+  {
+   "evidence_id": "EV-0002",
+   "source": "Example Ferries database",
+   "request": "SELECT day, (array_agg(value ORDER BY run))[1] AS first, (array_agg(value ORDER BY run DESC))[1] AS now, count(*) AS runs\nFROM (SELECT day, run_no AS run, in_time_pct AS value FROM fleet_dwh.published) every_number WHERE day > (SELECT max(day) FROM (SELECT run_no AS run, step, version, status, started_at, finished_at, day, message, 'fleet_job' AS account FROM fleet_ops.runs) every_run) - %s GROUP BY 1 ORDER BY 1\n-- parameters: [57]",
+   "result": [
+    {
+     "day": "2030-01-15",
+     "first": 97.9,
+     "now": 97.9,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-16",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-17",
+     "first": 95.8,
+     "now": 95.8,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-18",
+     "first": 97.5,
+     "now": 97.5,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-19",
+     "first": 95.0,
+     "now": 95.0,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-20",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-21",
+     "first": 94.6,
+     "now": 94.6,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-22",
+     "first": 95.0,
+     "now": 95.0,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-23",
+     "first": 96.7,
+     "now": 96.7,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-24",
+     "first": 97.9,
+     "now": 97.9,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-25",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-26",
+     "first": 95.0,
+     "now": 95.0,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-27",
+     "first": 96.7,
+     "now": 96.7,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-28",
+     "first": 94.6,
+     "now": 94.6,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-29",
+     "first": 98.3,
+     "now": 98.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-30",
+     "first": 97.1,
+     "now": 97.1,
+     "runs": 2
+    },
+    {
+     "day": "2030-01-31",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-01",
+     "first": 94.6,
+     "now": 94.6,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-02",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-03",
+     "first": 95.0,
+     "now": 95.0,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-04",
+     "first": 96.7,
+     "now": 96.7,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-05",
+     "first": 97.1,
+     "now": 97.1,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-06",
+     "first": 95.0,
+     "now": 95.0,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-07",
+     "first": 97.9,
+     "now": 97.9,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-08",
+     "first": 97.5,
+     "now": 97.5,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-09",
+     "first": 95.8,
+     "now": 95.8,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-10",
+     "first": 96.7,
+     "now": 96.7,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-11",
+     "first": 98.3,
+     "now": 98.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-12",
+     "first": 95.8,
+     "now": 95.8,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-13",
+     "first": 96.7,
+     "now": 96.7,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-14",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-15",
+     "first": 94.6,
+     "now": 94.6,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-16",
+     "first": 97.1,
+     "now": 97.1,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-17",
+     "first": 93.8,
+     "now": 93.8,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-18",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-19",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-20",
+     "first": 95.8,
+     "now": 95.8,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-21",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-22",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-23",
+     "first": 94.2,
+     "now": 94.2,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-24",
+     "first": 94.6,
+     "now": 94.6,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-25",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-26",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-27",
+     "first": 94.2,
+     "now": 94.2,
+     "runs": 2
+    },
+    {
+     "day": "2030-02-28",
+     "first": 99.6,
+     "now": 99.6,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-01",
+     "first": 96.7,
+     "now": 96.7,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-02",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-03",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-04",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-05",
+     "first": 95.8,
+     "now": 95.8,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-06",
+     "first": 94.2,
+     "now": 94.2,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-07",
+     "first": 97.1,
+     "now": 97.1,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-08",
+     "first": 97.9,
+     "now": 97.9,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-09",
+     "first": 95.4,
+     "now": 95.4,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-10",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-11",
+     "first": 96.3,
+     "now": 96.3,
+     "runs": 2
+    },
+    {
+     "day": "2030-03-12",
+     "first": 95.8,
+     "now": 95.8,
+     "runs": 1
+    }
+   ],
+   "result_sha256": "308fe2b347e881a19a3004eeeee3183321f5a32478480a45b27ce549ead76020",
+   "retrieved_at": "2026-12-28T21:15:14.132716Z"
+  },
+  {
+   "evidence_id": "EV-0003",
+   "source": "Example Ferries database",
+   "request": "SELECT due.day, found.value FROM (SELECT DISTINCT day FROM (\nSELECT c.due_on AS day, c.crossing AS record, CASE WHEN a.crossing IS NULL THEN 'missing' WHEN a.in_time THEN 'good' ELSE 'bad' END AS result,\n       c.planned_left AS happened_at, c.class, coalesce(a.harbour, c.harbour) AS harbour, c.pier\nFROM fleet_ops.crossings c LEFT JOIN fleet_dwh.arrivals a ON a.crossing = c.crossing) every_record) due\nLEFT JOIN (SELECT day, 100.0 * nullif(sum(CASE WHEN result <> 'missing' THEN 1 ELSE 0 END), 0) / count(*) AS value FROM (\nSELECT c.due_on AS day, c.crossing AS record, CASE WHEN a.crossing IS NULL THEN 'missing' WHEN a.in_time THEN 'good' ELSE 'bad' END AS result,\n       c.planned_left AS happened_at, c.class, coalesce(a.harbour, c.harbour) AS harbour, c.pier\nFROM fleet_ops.crossings c LEFT JOIN fleet_dwh.arrivals a ON a.crossing = c.crossing) every_record GROUP BY day) found ON found.day = due.day\nWHERE due.day <= (SELECT max(day) FROM (SELECT run_no AS run, step, version, status, started_at, finished_at, day, message, 'fleet_job' AS account FROM fleet_ops.runs) every_run) AND due.day > (SELECT max(day) FROM (SELECT run_no AS run, step, version, status, started_at, finished_at, day, message, 'fleet_job' AS account FROM fleet_ops.runs) every_run) - %s ORDER BY 1\n-- parameters: [57]",
+   "result": [
+    {
+     "day": "2030-01-15",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-16",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-17",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-18",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-19",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-20",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-21",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-22",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-23",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-24",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-25",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-26",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-27",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-28",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-29",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-30",
+     "value": 100.0
+    },
+    {
+     "day": "2030-01-31",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-01",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-02",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-03",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-04",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-05",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-06",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-07",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-08",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-09",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-10",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-11",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-12",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-13",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-14",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-15",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-16",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-17",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-18",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-19",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-20",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-21",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-22",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-23",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-24",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-25",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-26",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-27",
+     "value": 100.0
+    },
+    {
+     "day": "2030-02-28",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-01",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-02",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-03",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-04",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-05",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-06",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-07",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-08",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-09",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-10",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-11",
+     "value": 100.0
+    },
+    {
+     "day": "2030-03-12",
+     "value": 100.0
+    }
+   ],
+   "result_sha256": "8b630ff3d33dfb87baaf2bca5f611d82e9c69588ab907ee03c49a90f72d3e1db",
+   "retrieved_at": "2026-12-28T21:15:14.251850Z"
+  },
+  {
+   "evidence_id": "EV-0004",
+   "source": "Example Ferries",
+   "request": "This number is not published",
+   "result": [],
+   "result_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+   "retrieved_at": "2026-12-28T21:15:14.254639Z"
+  }
+ ]
 }

@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+import ferry
+import fleet
 from faultline.connectors.base import Fact
 from faultline.engine.evidence import EvidenceLog
 from faultline.llm import safety
@@ -53,12 +55,11 @@ def test_ordinary_values_stay_unchanged(text):
     assert mask(text) == text
 
 
-def test_every_pipeline_sql_file_stays_unchanged():
-    files = [*(ROOT / "mini_fedex/models").glob("*.sql"), *(ROOT / "demo_courier/steps").glob("*.sql")]
-    assert len(files) == 8
-    for file in files:
-        text = file.read_text(encoding="utf-8")
-        assert mask(text) == text, file
+def test_the_sql_of_every_pipeline_stays_unchanged():
+    texts = [*fleet.STEPS.values(), *ferry.STEPS.values(), *(file.read_text(encoding="utf-8") for file in (ROOT / "incident_files").rglob("*.sql"))]
+    assert len(texts) >= 10
+    for text in texts:
+        assert mask(text) == text
 
 
 @pytest.mark.parametrize("piece", ["a", "1", "1 ", "1- ", "a.", "a@", "a@b.", "a://b:", "password", 'password "', "token.",

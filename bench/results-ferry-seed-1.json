@@ -1,0 +1,2385 @@
+[
+ {
+  "platform": "ferry",
+  "fault": "two_changes",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "FC-237",
+    "FC-682"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "FC-237",
+    "FC-682"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 10.7,
+   "incident_id": "INC-0001",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 3,
+   "outcomes": [
+    "ok",
+    "ok",
+    "ok"
+   ],
+   "tokens_in": 3678,
+   "tokens_out": 932,
+   "seconds": 2.8,
+   "waited": 0.0,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-07"
+    ],
+    [
+     "wall screen login, stop asking me: user screen password: [SECRET]",
+     "unconfirmed",
+     null
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time was 65.0% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at arrivals: % of trips in time: 65.0, normally 96.0",
+     "80 of the 80 crossings with harbour H9 are late",
+     "SUS-04 is one of the changes to blame: \"Harbours H3 and H4 are one harbour now, H9\"",
+     "SUS-05 is one of the changes to blame: \"Simplified the SQL of the arrivals\"",
+     "The number breaks with SUS-04 and SUS-05 together, and undoing any one of them fixes it",
+     "Of 240 records due on 2030-03-12: 74 wrongly marked late, 10 genuinely late in both runs, 156 in time in both runs",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "Arrivals in time was 65.0% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at arrivals: % of trips in time: 65.0, normally 96.0",
+     "80 of the 80 crossings with harbour H9 are late",
+     "SUS-04: Harbours H3 and H4 are one harbour now, H9",
+     "SUS-05: Simplified the SQL of the arrivals",
+     "The number breaks with these changes together, and undoing any one of them fixes it"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "FC-237",
+     "FC-682"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 9.0,
+   "incident_id": "INC-0002",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.7,
+   "calls": 1,
+   "tokens": 1878,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-237",
+    "FC-682"
+   ],
+   "reason": "The arrivals step shows a sudden drop to 65% on 2023‑03‑12, matching the timing of two changes: FC‑237 (merging harbours H3/H4 into H9) and FC‑682 (SQL edit for arrivals). These changes altered the data source and query logic, causing the low in‑time percentage.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.6,
+   "calls": 1,
+   "tokens": 1935,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-237",
+    "FC-682"
+   ],
+   "reason": "The arrivals step shows a sudden drop to 65% in‑time, matching the timing of two changes: FC‑237 merged harbours H3/H4 into H9 and FC‑682 altered the SQL join for allowed minutes, both effective on 2030‑03‑12. These changes explain the anomaly.",
+   "grade": "right"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "merge_alone",
+  "seed": 1,
+  "truth": {
+   "incident": false,
+   "causes": [],
+   "finding": null,
+   "verdict": null
+  },
+  "faultline": {
+   "said": "nothing_wrong",
+   "causes": [],
+   "verdict": "normal",
+   "seconds": 0.2,
+   "incident_id": "INC-0003",
+   "grade": "right"
+  },
+  "llm_inside": null,
+  "rounds": {
+   "with the AI": {
+    "said": "nothing_wrong",
+    "causes": [],
+    "verdict": "normal",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "nothing_wrong",
+   "causes": [],
+   "verdict": "normal",
+   "seconds": 0.2,
+   "incident_id": "INC-0004",
+   "grade": "right"
+  },
+  "llm_alone": {
+   "seconds": 0.9,
+   "calls": 1,
+   "tokens": 1751,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "real_delay",
+   "causes": [],
+   "reason": "The in_time_pct for 2030-03-12 dropped below the normal 96.05% because several harbour and pier groups reported delays (e.g., H2, H5, H6, H9, North, South), indicating that the records were late.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.5,
+   "calls": 2,
+   "tokens": 1677,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "nothing_wrong",
+   "causes": [],
+   "reason": "The in_time_pct for 2030-03-12 (95.8) matches the first published value and is consistent with the trend; no listed change or delay explains a discrepancy.",
+   "grade": "right"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "sql_alone",
+  "seed": 1,
+  "truth": {
+   "incident": false,
+   "causes": [],
+   "finding": null,
+   "verdict": null
+  },
+  "faultline": {
+   "said": "nothing_wrong",
+   "causes": [],
+   "verdict": "normal",
+   "seconds": 0.2,
+   "incident_id": "INC-0005",
+   "grade": "right"
+  },
+  "llm_inside": null,
+  "rounds": {
+   "with the AI": {
+    "said": "nothing_wrong",
+    "causes": [],
+    "verdict": "normal",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "nothing_wrong",
+   "causes": [],
+   "verdict": "normal",
+   "seconds": 0.2,
+   "incident_id": "INC-0006",
+   "grade": "right"
+  },
+  "llm_alone": {
+   "seconds": 0.4,
+   "calls": 2,
+   "tokens": 1751,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "nothing_wrong",
+   "causes": [],
+   "reason": "The in_time_pct for 2030-03-12 matches the previously published value and shows no deviation from the trend. No listed change or source issue explains a discrepancy, so the number is correct.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.4,
+   "calls": 2,
+   "tokens": 1853,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "reason": "The in_time_pct for 2030-03-12 dropped below the normal threshold after the FC‑237 SQL change to arrivals was applied at 01:00, indicating the change caused the lower percentage.",
+   "grade": "wrong"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "sleeping_sql",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "FC-237",
+    "FC-682"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "FC-237",
+    "FC-682"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 9.0,
+   "incident_id": "INC-0007",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 5,
+   "outcomes": [
+    "ok",
+    "the provider's limit was reached",
+    "ok",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 3784,
+   "tokens_out": 827,
+   "seconds": 2.3,
+   "waited": 15.0,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-06"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time was 65.0% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at arrivals: % of trips in time: 65.0, normally 96.0",
+     "80 of the 80 crossings with harbour H9 are late",
+     "SUS-04 is one of the changes to blame: \"Harbours H3 and H4 are one harbour now, H9\"",
+     "SUS-07 is one of the changes to blame: \"Simplified the SQL of the arrivals\"",
+     "The number breaks with SUS-04 and SUS-07 together, and undoing any one of them fixes it",
+     "SUS-07 was made on 28 February 2030. It was harmless when it was made, and harmful since 12 March 2030: the number a week earlier was still normal",
+     "Of 240 records due on 2030-03-12: 74 wrongly marked late, 10 genuinely late in both runs, 156 in time in both runs",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "Arrivals in time was 65.0% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at arrivals: % of trips in time: 65.0, normally 96.0",
+     "80 of the 80 crossings with harbour H9 are late",
+     "SUS-04: Harbours H3 and H4 are one harbour now, H9",
+     "SUS-07: Simplified the SQL of the arrivals",
+     "The number breaks with these changes together, and undoing any one of them fixes it",
+     "SUS-07 was made on 28 February 2030. It was harmless when it was made, and harmful since 12 March 2030: the number a week earlier was still normal"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "FC-237",
+     "FC-682"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 8.6,
+   "incident_id": "INC-0008",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.5,
+   "calls": 2,
+   "tokens": 1808,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-682"
+   ],
+   "reason": "The drop in in_time_pct on 2023‑03‑12 is caused by the network change FC‑682, which merged harbours H3 and H4 into H9 at midnight, leading to many missing arrivals for the new harbour and the associated pier counts.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.6,
+   "calls": 2,
+   "tokens": 2006,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-682"
+   ],
+   "reason": "The arrival step shows a sudden drop to 65% on 2020‑03‑12, coinciding with the FC‑682 change that merged H3 and H4 into H9 at midnight, which altered the harbour grouping and caused many arrivals to be mis‑classified or missing.",
+   "grade": "wrong"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "sleeping_unlogged",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "FC-237"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 10.0,
+   "incident_id": "INC-0009",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 9,
+   "outcomes": [
+    "ok",
+    "the provider's limit was reached",
+    "ok",
+    "the provider's limit was reached",
+    "ok",
+    "the provider's limit was reached",
+    "ok",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 6897,
+   "tokens_out": 1412,
+   "seconds": 4.0,
+   "waited": 40.0,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-05"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time was 65.0% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at arrivals: % of trips in time: 65.0, normally 96.0",
+     "80 of the 80 crossings with harbour H9 are late",
+     "SUS-06 is one of the changes to blame: \"Simplified the SQL of the arrivals\"",
+     "The number breaks with SUS-06, and undoing it fixes the number",
+     "SUS-06 was made on 28 February 2030. It was harmless when it was made, and harmful since 12 March 2030: the number a week earlier was still normal",
+     "No cause was made close to 12 March 2030, so something that is not in the change log may also have changed",
+     "Of 240 records due on 2030-03-12: 74 wrongly marked late, 10 genuinely late in both runs, 156 in time in both runs",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "Arrivals in time was 65.0% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at arrivals: % of trips in time: 65.0, normally 96.0",
+     "80 of the 80 crossings with harbour H9 are late",
+     "SUS-06: Simplified the SQL of the arrivals",
+     "The number breaks with this change, and undoing it fixes the number",
+     "SUS-06 was made on 28 February 2030. It was harmless when it was made, and harmful since 12 March 2030: the number a week earlier was still normal",
+     "No cause was made close to 12 March 2030, so something that is not in the change log may also have changed"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "FC-237"
+    ],
+    "verdict": "PROVEN",
+    "checks": [
+     [
+      "test_noted_change",
+      "ai"
+     ],
+     [
+      "test_older_changes",
+      "ai"
+     ]
+    ]
+   },
+   "fixed order": {
+    "said": "changes",
+    "causes": [
+     "FC-237"
+    ],
+    "verdict": "PROVEN",
+    "checks": [
+     [
+      "test_noted_change",
+      "fixed order"
+     ],
+     [
+      "test_older_changes",
+      "fixed order"
+     ]
+    ]
+   }
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 8.6,
+   "incident_id": "INC-0011",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.3,
+   "calls": 1,
+   "tokens": 1710,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "real_delay",
+   "causes": [],
+   "reason": "The arrivals step shows a drastic drop to 65% in‑time, with many missing records for several harbours and piers on 2023‑03‑12, indicating a real delay in the data.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.5,
+   "calls": 1,
+   "tokens": 1931,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "reason": "The arrivals step shows an unusually low % of trips in time (65% vs normal 96%). The SQL simplification in FC‑237 changed the join logic for the allowed setting, causing many trips to be marked late. No other listed change explains the drop, so the incident is due to the FC‑237 change.",
+   "grade": "right"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "forgotten_sql",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "FC-237",
+    "FC-682"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "FC-682"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 8.0,
+   "incident_id": "INC-0012",
+   "grade": "wrong"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 4,
+   "outcomes": [
+    "ok",
+    "ok",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 3523,
+   "tokens_out": 623,
+   "seconds": 2.2,
+   "waited": 6.5,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-06"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time was 65.0% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at arrivals: % of trips in time: 65.0, normally 96.0",
+     "80 of the 80 crossings with harbour H9 are late",
+     "SUS-04 is one of the changes to blame: \"Harbours H3 and H4 are one harbour now, H9\"",
+     "The number breaks with SUS-04, and undoing it fixes the number",
+     "Of 240 records due on 2030-03-12: 74 wrongly marked late, 10 genuinely late in both runs, 156 in time in both runs",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "Arrivals in time was 65.0% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at arrivals: % of trips in time: 65.0, normally 96.0",
+     "80 of the 80 crossings with harbour H9 are late",
+     "SUS-04: Harbours H3 and H4 are one harbour now, H9",
+     "The number breaks with this change, and undoing it fixes the number"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "FC-682"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 8.7,
+   "incident_id": "INC-0013",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.8,
+   "calls": 2,
+   "tokens": 1808,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-682"
+   ],
+   "reason": "The drop in in_time_pct on 2023‑03‑12 is caused by the network change FC‑682, which merged harbours H3 and H4 into H9 at midnight, leading to many missing arrivals for the new harbour and the associated pier counts.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.6,
+   "calls": 2,
+   "tokens": 1869,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-682"
+   ],
+   "reason": "The arrivals step shows a 65% in‑time rate on 2023‑03‑12, far below the normal 96%. This drop is caused by the network change FC‑682, which merged harbours H3 and H4 into H9 at midnight, creating a large delay for H9 and pulling the overall percentage down.",
+   "grade": "wrong"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "storm",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [],
+   "finding": "real delay",
+   "verdict": "NOT_CAUSED_BY_KNOWN_CHANGE"
+  },
+  "faultline": {
+   "said": "real_delay",
+   "causes": [],
+   "verdict": "NOT_CAUSED_BY_KNOWN_CHANGE",
+   "seconds": 7.7,
+   "incident_id": "INC-0014",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 5,
+   "outcomes": [
+    "ok",
+    "the provider's limit was reached",
+    "ok",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 3642,
+   "tokens_out": 606,
+   "seconds": 2.2,
+   "waited": 17.0,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-05"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time was 48.8% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at clean_calls: average minutes from leaving on plan to the call: 120.4, normally 74.0",
+     "118 of the 126 crossings with pier North are late",
+     "The sandbox gives 48.8% and the live number is 48.8%, without any of the untested changes",
+     "These 4 changes were not tested: SUS-01, SUS-02, SUS-03, SUS-04. The problem appears without them",
+     "No untested change can alter the source data or the calculation, according to the system inventory and the lineage. They changed: backup job, crew app, ticket office, timetable screen",
+     "118 of 123 late crossings also left later than planned",
+     "The verdict is NOT_CAUSED_BY_KNOWN_CHANGE: the number is still wrong with every change undone, no untested change could alter it, and a check on the records explains it."
+    ],
+    "facts": [
+     "Arrivals in time was 48.8% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at clean_calls: average minutes from leaving on plan to the call: 120.4, normally 74.0",
+     "118 of the 126 crossings with pier North are late",
+     "The sandbox gives 48.8% and the live number is 48.8%, without any of the untested changes",
+     "These 4 changes were not tested: SUS-01, SUS-02, SUS-03, SUS-04. The problem appears without them",
+     "No untested change can alter the source data or the calculation, according to the system inventory and the lineage. They changed: backup job, crew app, ticket office, timetable screen",
+     "118 of 123 late crossings also left later than planned"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "real_delay",
+    "causes": [],
+    "verdict": "NOT_CAUSED_BY_KNOWN_CHANGE",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 8.6,
+   "incident_id": "INC-0015",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.7,
+   "calls": 2,
+   "tokens": 1692,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-967"
+   ],
+   "reason": "The in‑time percentage fell sharply on 12 March because the crew app received a memory upgrade (FC‑967) that caused a processing delay, as indicated by the pipeline step showing arrivals at 48.8 %.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.9,
+   "calls": 2,
+   "tokens": 1788,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-967"
+   ],
+   "reason": "The in‑time percentage for 2030‑03‑12 dropped to 48.8 % and the pipeline indicates an unusual arrivals step. The only listed change that could plausibly affect crew‑app performance and thus arrival times is the crew app memory increase (FC‑967).",
+   "grade": "wrong"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "fast_clock",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [],
+   "finding": "bad source data",
+   "verdict": "NOT_CAUSED_BY_KNOWN_CHANGE"
+  },
+  "faultline": {
+   "said": "bad_source_data",
+   "causes": [],
+   "verdict": "NOT_CAUSED_BY_KNOWN_CHANGE",
+   "seconds": 7.9,
+   "incident_id": "INC-0016",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 6,
+   "outcomes": [
+    "the provider's limit was reached",
+    "the provider's limit was reached",
+    "ok",
+    "the provider's limit was reached",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 2435,
+   "tokens_out": 557,
+   "seconds": 1.9,
+   "waited": 11.5,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-05"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time was 79.6% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at clean_calls: average seconds from a call to the server: -885.2, normally 14.6; average minutes from leaving on plan to the call: 88.2, normally 74.0",
+     "40 of the 40 crossings with harbour H5 are late",
+     "The sandbox gives 79.6% and the live number is 79.6%, without any of the untested changes",
+     "These 4 changes were not tested: SUS-01, SUS-02, SUS-03, SUS-04. The problem appears without them",
+     "No untested change can alter the source data or the calculation, according to the system inventory and the lineage. They changed: backup job, crew app, ticket office, timetable screen",
+     "40 of 49 late crossings called their arrival after the server had received it",
+     "40 of 49 late crossings also left later than planned",
+     "The verdict is NOT_CAUSED_BY_KNOWN_CHANGE: the number is still wrong with every change undone, no untested change could alter it, and a check on the records explains it."
+    ],
+    "facts": [
+     "Arrivals in time was 79.6% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at clean_calls: average seconds from a call to the server: -885.2, normally 14.6; average minutes from leaving on plan to the call: 88.2, normally 74.0",
+     "40 of the 40 crossings with harbour H5 are late",
+     "The sandbox gives 79.6% and the live number is 79.6%, without any of the untested changes",
+     "These 4 changes were not tested: SUS-01, SUS-02, SUS-03, SUS-04. The problem appears without them",
+     "No untested change can alter the source data or the calculation, according to the system inventory and the lineage. They changed: backup job, crew app, ticket office, timetable screen",
+     "40 of 49 late crossings called their arrival after the server had received it",
+     "40 of 49 late crossings also left later than planned"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "bad_source_data",
+    "causes": [],
+    "verdict": "NOT_CAUSED_BY_KNOWN_CHANGE",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 8.5,
+   "incident_id": "INC-0017",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.7,
+   "calls": 2,
+   "tokens": 1697,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-967"
+   ],
+   "reason": "The in‑time percentage fell sharply on 12 March, coinciding with the crew‑app memory upgrade (FC‑967) that was applied the previous day, which is listed as a change that can affect arrival times.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.7,
+   "calls": 2,
+   "tokens": 1770,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-967"
+   ],
+   "reason": "The in‑time percentage fell sharply on 12 March, coinciding with the crew‑app memory upgrade (FC‑967) that was applied on 11 March, which is the only change that can explain the sudden drop.",
+   "grade": "wrong"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "wrong_clock_setting",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "FC-237"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 8.1,
+   "incident_id": "INC-0018",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 4,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 2297,
+   "tokens_out": 486,
+   "seconds": 1.9,
+   "waited": 9.5,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-06"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time was 79.6% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at trips: average minutes from the plan to the arrival, local time: 13.7, normally -5.2",
+     "40 of the 40 crossings with harbour H5 are late",
+     "SUS-05 is one of the changes to blame: \"hours_ahead of H5 updated\"",
+     "The number breaks with SUS-05, and undoing it fixes the number",
+     "Of 240 records due on 2030-03-12: 39 wrongly marked late, 10 genuinely late in both runs, 191 in time in both runs",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "Arrivals in time was 79.6% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at trips: average minutes from the plan to the arrival, local time: 13.7, normally -5.2",
+     "40 of the 40 crossings with harbour H5 are late",
+     "SUS-05: hours_ahead of H5 updated",
+     "The number breaks with this change, and undoing it fixes the number"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "FC-237"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 8.6,
+   "incident_id": "INC-0019",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 1.1,
+   "calls": 2,
+   "tokens": 1733,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "reason": "The in‑time percentage fell sharply on 12 March because the hours_ahead setting for harbour H5 was increased from 2 to 4, causing many trips to be counted as late.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 1.0,
+   "calls": 2,
+   "tokens": 1798,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "reason": "The drop in in_time_pct on 2030‑03‑12 is caused by the change FC‑237, which updated settings.H5.hours_ahead, leading to many missing arrivals for H5 and other groups.",
+   "grade": "right"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "limit_too_small",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "FC-237"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 7.9,
+   "incident_id": "INC-0020",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 5,
+   "outcomes": [
+    "ok",
+    "the provider's limit was reached",
+    "ok",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 3497,
+   "tokens_out": 629,
+   "seconds": 2.0,
+   "waited": 14.0,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-06"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time was 80.8% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at arrivals: % of trips in time: 80.8, normally 96.0",
+     "40 of the 40 crossings with harbour H3 are late",
+     "SUS-05 is one of the changes to blame: \"allowed of H3 updated\"",
+     "The number breaks with SUS-05, and undoing it fixes the number",
+     "Of 240 records due on 2030-03-12: 36 wrongly marked late, 10 genuinely late in both runs, 194 in time in both runs",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "Arrivals in time was 80.8% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at arrivals: % of trips in time: 80.8, normally 96.0",
+     "40 of the 40 crossings with harbour H3 are late",
+     "SUS-05: allowed of H3 updated",
+     "The number breaks with this change, and undoing it fixes the number"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "FC-237"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 8.5,
+   "incident_id": "INC-0021",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.6,
+   "calls": 1,
+   "tokens": 1690,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "reason": "The in‑time percentage fell sharply on 12 March because the allowed time for harbour H3 was reduced from 45 minutes to 5 minutes (FC‑237), causing many trips to be late.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.9,
+   "calls": 2,
+   "tokens": 1836,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-237",
+    "unlogged settings.H6.allowed"
+   ],
+   "reason": "The drop in in_time_pct on 12 March is caused by the configuration changes to H3 and H6 allowed values, which made many trips late or missing, as shown in the late_or_missing_by_group data.",
+   "grade": "wrong"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "renamed_column",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "FC-237"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 7.8,
+   "incident_id": "INC-0022",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 5,
+   "outcomes": [
+    "the provider's limit was reached",
+    "the provider's limit was reached",
+    "ok",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 2180,
+   "tokens_out": 396,
+   "seconds": 1.8,
+   "waited": 10.0,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-06"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time has no number for 12 March 2030; normal is 96.05%. Jobs: the number is missing or out of date, because clean_calls failed: ERROR: column \"received_at\" does not exist",
+     "It first shows at trips: trips for 100 crossings: 0.0, normally 100.0",
+     "SUS-05 is one of the changes to blame: \"A column of calls has a new name\"",
+     "The number breaks with SUS-05, and undoing it fixes the number",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "Arrivals in time has no number for 12 March 2030; normal is 96.05%. Jobs: the number is missing or out of date, because clean_calls failed: ERROR: column \"received_at\" does not exist",
+     "It first shows at trips: trips for 100 crossings: 0.0, normally 100.0",
+     "SUS-05: A column of calls has a new name",
+     "The number breaks with this change, and undoing it fixes the number"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "FC-237"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 8.3,
+   "incident_id": "INC-0023",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.6,
+   "calls": 2,
+   "tokens": 1706,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "bad_source_data",
+   "causes": [],
+   "reason": "The 2030-03-12 in_time_pct value is null because the data pipeline jobs (clean_calls, trips, arrivals, daily) were skipped or failed, so no source data was produced for that day.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.7,
+   "calls": 2,
+   "tokens": 1760,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "reason": "The 2030-03-12 in_time_pct value is null because the clean_calls job failed due to the schema change FC-237 that renamed the column, preventing data ingestion for that day.",
+   "grade": "right"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "sent_twice",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "FC-682",
+    "batch 20300312-H5"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "FC-682",
+    "batch 20300312-H5"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 10.1,
+   "incident_id": "INC-0024",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 5,
+   "outcomes": [
+    "ok",
+    "the provider's limit was reached",
+    "ok",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 3864,
+   "tokens_out": 922,
+   "seconds": 2.9,
+   "waited": 12.0,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-07"
+    ],
+    [
+     "wall screen login, stop asking me: user screen password: [SECRET]",
+     "unconfirmed",
+     null
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time was 79.6% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at clean_calls: average seconds from a call to the server: 4905.3, normally 14.6; average minutes from leaving on plan to the call: 88.2, normally 74.0",
+     "40 of the 40 crossings with harbour H5 are late",
+     "SUS-04 is one of the changes to blame: \"Keep the most recent copy of each call\"",
+     "SUS-06 is one of the changes to blame: \"120 calls of batch 20300312-H5 had already arrived earlier\"",
+     "The number breaks with SUS-04 and SUS-06 together, and undoing any one of them fixes it",
+     "Of 240 records due on 2030-03-12: 39 wrongly marked late, 10 genuinely late in both runs, 191 in time in both runs",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "Arrivals in time was 79.6% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "It first shows at clean_calls: average seconds from a call to the server: 4905.3, normally 14.6; average minutes from leaving on plan to the call: 88.2, normally 74.0",
+     "40 of the 40 crossings with harbour H5 are late",
+     "SUS-04: Keep the most recent copy of each call",
+     "SUS-06: 120 calls of batch 20300312-H5 had already arrived earlier",
+     "The number breaks with these changes together, and undoing any one of them fixes it"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "FC-682",
+     "batch 20300312-H5"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 8.6,
+   "incident_id": "INC-0025",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.9,
+   "calls": 2,
+   "tokens": 1866,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-682"
+   ],
+   "reason": "The in_time_pct fell sharply on 12 Mar 2030 because the FC‑682 change to the clean_calls code (effective 01:00 T) altered the call ordering, causing many arrivals to be counted late.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 1.0,
+   "calls": 2,
+   "tokens": 2018,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "batch 20300312-H5"
+   ],
+   "reason": "The batch 20300312-H5 change marked 120 calls as already arrived, so they were omitted from the 12th’s in‑time calculation, causing the sharp drop to 79.6%.",
+   "grade": "wrong"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "twice_alone",
+  "seed": 1,
+  "truth": {
+   "incident": false,
+   "causes": [],
+   "finding": null,
+   "verdict": null
+  },
+  "faultline": {
+   "said": "nothing_wrong",
+   "causes": [],
+   "verdict": "normal",
+   "seconds": 0.2,
+   "incident_id": "INC-0026",
+   "grade": "right"
+  },
+  "llm_inside": null,
+  "rounds": {
+   "with the AI": {
+    "said": "nothing_wrong",
+    "causes": [],
+    "verdict": "normal",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "nothing_wrong",
+   "causes": [],
+   "verdict": "normal",
+   "seconds": 0.2,
+   "incident_id": "INC-0027",
+   "grade": "right"
+  },
+  "llm_alone": {
+   "seconds": 0.9,
+   "calls": 2,
+   "tokens": 1733,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "real_delay",
+   "causes": [],
+   "reason": "The late_or_missing_by_group data for 2030-03-12 shows numerous late or missing records across all groups, indicating that the in_time_pct drop is due to real delays rather than a data source issue or change.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.4,
+   "calls": 2,
+   "tokens": 1727,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "nothing_wrong",
+   "causes": [],
+   "reason": "The in_time_pct for 2030-03-12 (95.8) matches the first published value and is consistent with the trend; no listed change or source issue explains a discrepancy, and the late/missing data does not affect the overall percentage.",
+   "grade": "right"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "newest_alone",
+  "seed": 1,
+  "truth": {
+   "incident": false,
+   "causes": [],
+   "finding": null,
+   "verdict": null
+  },
+  "faultline": {
+   "said": "nothing_wrong",
+   "causes": [],
+   "verdict": "normal",
+   "seconds": 0.2,
+   "incident_id": "INC-0028",
+   "grade": "right"
+  },
+  "llm_inside": null,
+  "rounds": {
+   "with the AI": {
+    "said": "nothing_wrong",
+    "causes": [],
+    "verdict": "normal",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "nothing_wrong",
+   "causes": [],
+   "verdict": "normal",
+   "seconds": 0.2,
+   "incident_id": "INC-0029",
+   "grade": "right"
+  },
+  "llm_alone": {
+   "seconds": 0.7,
+   "calls": 1,
+   "tokens": 1754,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "real_delay",
+   "causes": [],
+   "reason": "The 12th shows multiple late or missing records for several harbour and pier groups, which explains the drop in in_time_pct below the normal 96.05.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.8,
+   "calls": 2,
+   "tokens": 1785,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "nothing_wrong",
+   "causes": [],
+   "reason": "The in_time_pct for 2030-03-12 (95.8) matches the first published value and the current value, and there is no evidence of late or missing records that would alter it. No listed change explains a discrepancy, so the number is correct.",
+   "grade": "right"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "new_kind",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "calls.kind = ARR"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "calls.kind = ARR"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 7.9,
+   "incident_id": "INC-0030",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 4,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 2301,
+   "tokens_out": 490,
+   "seconds": 1.5,
+   "waited": 9.5,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-06"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Crossings with a result was 83.3333% on 12 March 2030; normal is 100.0%. Jobs: no job failed",
+     "It first shows at trips: trips for 100 crossings: 83.3, normally 100.0",
+     "40 of the 40 crossings with harbour H5 are late",
+     "SUS-05 is one of the changes to blame: \"40 calls have the unknown kind ARR\"",
+     "The number breaks with SUS-05, and undoing it fixes the number",
+     "Of 240 records due on 2030-03-12: 40 missing from the count, 1 of them really late, 9 genuinely late in both runs, 191 in time in both runs",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "Crossings with a result was 83.3333% on 12 March 2030; normal is 100.0%. Jobs: no job failed",
+     "It first shows at trips: trips for 100 crossings: 83.3, normally 100.0",
+     "40 of the 40 crossings with harbour H5 are late",
+     "SUS-05: 40 calls have the unknown kind ARR",
+     "The number breaks with this change, and undoing it fixes the number"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "calls.kind = ARR"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 8.6,
+   "incident_id": "INC-0031",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.5,
+   "calls": 1,
+   "tokens": 1579,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-967"
+   ],
+   "reason": "The trips pipeline step reports an unusual 83.3% of expected crossings, matching the 83.3333% counted_pct on 12 March. This drop is caused by the crew app memory upgrade (FC‑967) that affected trip recording.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.4,
+   "calls": 2,
+   "tokens": 1635,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "trips"
+   ],
+   "reason": "The counted_pct dropped to 83.3333 on 12 March because the trips step reported only 83.3 % of the expected 100 crossings, indicating a missing or altered source record for that day.",
+   "grade": "wrong"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "every_day",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "FC-237"
+   ],
+   "finding": null,
+   "verdict": "PROVEN"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "verdict": "PROVEN",
+   "seconds": 8.8,
+   "incident_id": "INC-0032",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 5,
+   "outcomes": [
+    "ok",
+    "the provider's limit was reached",
+    "ok",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 3382,
+   "tokens_out": 582,
+   "seconds": 2.9,
+   "waited": 5.0,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-06"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time was 56.7% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "56 of 56 past days have another number than when they were first published (Arrivals in time). They moved by -45.0 to -35.0 points",
+     "SUS-05 is one of the changes to blame: \"Tidied the comparison\"",
+     "The number breaks with SUS-05, and undoing it fixes the number",
+     "Of 240 records due on 2030-03-12: 94 wrongly marked late, 10 genuinely late in both runs, 136 in time in both runs",
+     "The verdict is PROVEN: re-running the pipeline showed that the named changes break the number, and that undoing them fixes it."
+    ],
+    "facts": [
+     "Arrivals in time was 56.7% on 12 March 2030; normal is 96.05%. Jobs: no job failed",
+     "56 of 56 past days have another number than when they were first published (Arrivals in time). They moved by -45.0 to -35.0 points",
+     "SUS-05: Tidied the comparison",
+     "The number breaks with this change, and undoing it fixes the number"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "FC-237"
+    ],
+    "verdict": "PROVEN",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 8.5,
+   "incident_id": "INC-0033",
+   "grade": "cannot tell"
+  },
+  "llm_alone": {
+   "seconds": 0.8,
+   "calls": 2,
+   "tokens": 1744,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "reason": "The arrival code change FC-237 added a 30‑minute buffer to the in‑time calculation, raising the in_time_pct for 2030‑03‑12.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.7,
+   "calls": 2,
+   "tokens": 1819,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "reason": "The code change FC‑237, effective 2020‑03‑12 01:00, modified the arrivals logic to subtract 30 minutes from the in‑time threshold, which directly raises the in_time_pct for 2020‑03‑12.",
+   "grade": "right"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "same_sum",
+  "seed": 1,
+  "truth": {
+   "incident": false,
+   "causes": [],
+   "finding": null,
+   "verdict": null
+  },
+  "faultline": {
+   "said": "nothing_wrong",
+   "causes": [],
+   "verdict": "normal",
+   "seconds": 0.2,
+   "incident_id": "INC-0034",
+   "grade": "right"
+  },
+  "llm_inside": null,
+  "rounds": {
+   "with the AI": {
+    "said": "nothing_wrong",
+    "causes": [],
+    "verdict": "normal",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "nothing_wrong",
+   "causes": [],
+   "verdict": "normal",
+   "seconds": 0.2,
+   "incident_id": "INC-0035",
+   "grade": "right"
+  },
+  "llm_alone": {
+   "seconds": 0.5,
+   "calls": 2,
+   "tokens": 1729,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "nothing_wrong",
+   "causes": [],
+   "reason": "The in_time_pct for 2030-03-12 matches the previously published value and the change FC‑237 only rewrote the calculation logic without altering the result. No other change or delay explains a discrepancy.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.5,
+   "calls": 2,
+   "tokens": 1895,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "reason": "The in_time_pct for 2030‑03‑12 was calculated using the new SQL formula introduced by FC‑237, which changes the way the percentage is computed. This change explains the difference from the previous day’s value.",
+   "grade": "wrong"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "no_right",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "FC-237"
+   ],
+   "finding": null,
+   "verdict": "SUPPORTED"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "verdict": "SUPPORTED",
+   "seconds": 6.1,
+   "incident_id": "INC-0036",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 2,
+   "outcomes": [
+    "ok",
+    "ok"
+   ],
+   "tokens_in": 2342,
+   "tokens_out": 485,
+   "seconds": 1.2,
+   "waited": 0.0,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-06"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time has no number for 12 March 2030; normal is 96.05%. Jobs: the number is missing or out of date, because trips failed: ERROR: permission denied for table crossings",
+     "The job trips stopped because access to crossings was refused for fleet_job. Its log says: ERROR: permission denied for table crossings",
+     "It first shows at trips: trips for 100 crossings: 0.0, normally 100.0",
+     "SUS-05 is one of the changes to blame: \"Read access to crossings removed from fleet_job\"",
+     "Timing: The change came 2.0 hours before the problem started",
+     "Audit: trips stopped afterwards, because access to crossings was refused for fleet_job",
+     "Comparison: trips failed, while clean_calls do not use it and worked",
+     "The verdict is SUPPORTED: at least two independent checks point to the same change and none points away from it, but re-running the pipeline did not prove it."
+    ],
+    "facts": [
+     "Arrivals in time has no number for 12 March 2030; normal is 96.05%. Jobs: the number is missing or out of date, because trips failed: ERROR: permission denied for table crossings",
+     "The job trips stopped because access to crossings was refused for fleet_job. Its log says: ERROR: permission denied for table crossings",
+     "It first shows at trips: trips for 100 crossings: 0.0, normally 100.0",
+     "SUS-05: Read access to crossings removed from fleet_job",
+     "Timing: The change came 2.0 hours before the problem started",
+     "Audit: trips stopped afterwards, because access to crossings was refused for fleet_job",
+     "Comparison: trips failed, while clean_calls do not use it and worked"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "FC-237"
+    ],
+    "verdict": "SUPPORTED",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "verdict": "SUPPORTED",
+   "seconds": 5.1,
+   "incident_id": "INC-0037",
+   "grade": "right"
+  },
+  "llm_alone": {
+   "seconds": 0.5,
+   "calls": 1,
+   "tokens": 1719,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "reason": "The trips job failed on 12 March because read access to the crossings table was revoked (FC‑237), so the source data for in_time_pct is missing, resulting in a null value.",
+   "grade": "right"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.5,
+   "calls": 2,
+   "tokens": 1787,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "reason": "The trips job failed on 12 March because read access to the crossings table was revoked (FC‑237), so the source data for that day was missing, resulting in a null in_time_pct.",
+   "grade": "right"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "service_down",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "FC-237"
+   ],
+   "finding": null,
+   "verdict": "SUPPORTED"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "verdict": "SUPPORTED",
+   "seconds": 6.5,
+   "incident_id": "INC-0038",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 3,
+   "outcomes": [
+    "ok",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 2292,
+   "tokens_out": 462,
+   "seconds": 1.4,
+   "waited": 2.5,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-06"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time has no number for 12 March 2030; normal is 96.05%. Jobs: the number is missing or out of date, because clean_calls failed: ERROR: radio_gateway is unavailable: connection refused",
+     "The job clean_calls stopped because radio_gateway was unavailable for fleet_job. Its log says: ERROR: radio_gateway is unavailable: connection refused",
+     "It first shows at trips: trips for 100 crossings: 0.0, normally 100.0",
+     "SUS-05 is one of the changes to blame: \"radio_gateway moved to a new server. fleet_job calls it\"",
+     "Timing: The change came 2.0 hours before the problem started",
+     "Audit: clean_calls stopped afterwards, because radio_gateway was unavailable for fleet_job",
+     "The verdict is SUPPORTED: at least two independent checks point to the same change and none points away from it, but re-running the pipeline did not prove it."
+    ],
+    "facts": [
+     "Arrivals in time has no number for 12 March 2030; normal is 96.05%. Jobs: the number is missing or out of date, because clean_calls failed: ERROR: radio_gateway is unavailable: connection refused",
+     "The job clean_calls stopped because radio_gateway was unavailable for fleet_job. Its log says: ERROR: radio_gateway is unavailable: connection refused",
+     "It first shows at trips: trips for 100 crossings: 0.0, normally 100.0",
+     "SUS-05: radio_gateway moved to a new server. fleet_job calls it",
+     "Timing: The change came 2.0 hours before the problem started",
+     "Audit: clean_calls stopped afterwards, because radio_gateway was unavailable for fleet_job"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "FC-237"
+    ],
+    "verdict": "SUPPORTED",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "verdict": "SUPPORTED",
+   "seconds": 4.9,
+   "incident_id": "INC-0039",
+   "grade": "right"
+  },
+  "llm_alone": {
+   "seconds": 0.9,
+   "calls": 3,
+   "tokens": 1727,
+   "outcomes": [
+    "the provider's limit was reached",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "real_delay",
+   "causes": [],
+   "reason": "The in_time_pct for 2030-03-12 is null because the clean_calls job failed (radio_gateway unavailable), causing the daily pipeline to be skipped and the data to be missing.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.7,
+   "calls": 2,
+   "tokens": 1775,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "real_delay",
+   "causes": [],
+   "reason": "The 2030-03-12 in_time_pct value is null because the pipeline steps for that day were skipped or failed (clean_calls failed, trips, arrivals, daily skipped), indicating a real delay in data processing rather than a source data issue or configuration change.",
+   "grade": "wrong"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "service_down_unlogged",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [],
+   "finding": null,
+   "verdict": "INSUFFICIENT_EVIDENCE"
+  },
+  "faultline": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 11.0,
+   "incident_id": "INC-0040",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "partly",
+   "reason": "Choosing a check: the answer did not fit the required format",
+   "calls": 8,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok",
+    "the provider's limit was reached",
+    "the answer did not fit the required format",
+    "the provider's limit was reached",
+    "the answer did not fit the required format",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 2120,
+   "tokens_out": 509,
+   "seconds": 2.9,
+   "waited": 28.0,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked.",
+     "confirmed",
+     "SUS-05"
+    ],
+    [
+     "wall screen login, stop asking me: user screen password: [SECRET]",
+     "unconfirmed",
+     null
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time has no number for 12 March 2030; normal is 96.05%. Jobs: the number is missing or out of date, because clean_calls failed: ERROR: radio_gateway is unavailable: connection refused",
+     "The job clean_calls stopped because radio_gateway was unavailable for fleet_job. Its log says: ERROR: radio_gateway is unavailable: connection refused",
+     "It first shows at trips: trips for 100 crossings: 0.0, normally 100.0",
+     "The verdict is INSUFFICIENT_EVIDENCE: there is not enough evidence to say what caused the problem."
+    ],
+    "facts": [
+     "Arrivals in time has no number for 12 March 2030; normal is 96.05%. Jobs: the number is missing or out of date, because clean_calls failed: ERROR: radio_gateway is unavailable: connection refused",
+     "The job clean_calls stopped because radio_gateway was unavailable for fleet_job. Its log says: ERROR: radio_gateway is unavailable: connection refused",
+     "It first shows at trips: trips for 100 crossings: 0.0, normally 100.0"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "cannot_tell",
+    "causes": [],
+    "verdict": "INSUFFICIENT_EVIDENCE",
+    "checks": [
+     [
+      "job_history",
+      "fixed order"
+     ],
+     [
+      "older_changes",
+      "fixed order"
+     ],
+     [
+      "records_due",
+      "fixed order"
+     ]
+    ]
+   },
+   "fixed order": {
+    "said": "cannot_tell",
+    "causes": [],
+    "verdict": "INSUFFICIENT_EVIDENCE",
+    "checks": [
+     [
+      "job_history",
+      "fixed order"
+     ],
+     [
+      "older_changes",
+      "fixed order"
+     ],
+     [
+      "records_due",
+      "fixed order"
+     ]
+    ]
+   }
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 6.5,
+   "incident_id": "INC-0042",
+   "grade": "right"
+  },
+  "llm_alone": {
+   "seconds": 0.4,
+   "calls": 1,
+   "tokens": 1651,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "real_delay",
+   "causes": [],
+   "reason": "The in_time_pct for 2030-03-12 is null because the daily pipeline step was skipped due to earlier failures (clean_calls failed, trips, arrivals, and daily all skipped). This indicates a real delay in processing the data for that day.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.4,
+   "calls": 1,
+   "tokens": 1778,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "real_delay",
+   "causes": [],
+   "reason": "The 2030‑03‑12 in_time_pct value is null because the daily pipeline jobs were skipped after a failure in the clean_calls step, causing the data to be unavailable for that day.",
+   "grade": "wrong"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "quota",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [
+    "FC-237"
+   ],
+   "finding": null,
+   "verdict": "SUPPORTED"
+  },
+  "faultline": {
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "verdict": "SUPPORTED",
+   "seconds": 6.2,
+   "incident_id": "INC-0043",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "ok",
+   "reason": null,
+   "calls": 3,
+   "outcomes": [
+    "ok",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 2319,
+   "tokens_out": 511,
+   "seconds": 1.0,
+   "waited": 4.5,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-06"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time has no number for 12 March 2030; normal is 96.05%. Jobs: the number is missing or out of date, because clean_calls failed: ERROR: quota exceeded for radio_gateway: 100 calls a day are allowed and 240 are needed",
+     "The job clean_calls stopped because the limit for radio_gateway was used up for fleet_job. Its log says: ERROR: quota exceeded for radio_gateway: 100 calls a day are allowed and 240 are needed",
+     "It first shows at trips: trips for 100 crossings: 0.0, normally 100.0",
+     "SUS-05 is one of the changes to blame: \"Daily limit of radio_gateway for fleet_job lowered\"",
+     "Timing: The change came 2.0 hours before the problem started",
+     "Audit: clean_calls stopped afterwards, because the limit for radio_gateway was used up for fleet_job",
+     "The verdict is SUPPORTED: at least two independent checks point to the same change and none points away from it, but re-running the pipeline did not prove it."
+    ],
+    "facts": [
+     "Arrivals in time has no number for 12 March 2030; normal is 96.05%. Jobs: the number is missing or out of date, because clean_calls failed: ERROR: quota exceeded for radio_gateway: 100 calls a day are allowed and 240 are needed",
+     "The job clean_calls stopped because the limit for radio_gateway was used up for fleet_job. Its log says: ERROR: quota exceeded for radio_gateway: 100 calls a day are allowed and 240 are needed",
+     "It first shows at trips: trips for 100 crossings: 0.0, normally 100.0",
+     "SUS-05: Daily limit of radio_gateway for fleet_job lowered",
+     "Timing: The change came 2.0 hours before the problem started",
+     "Audit: clean_calls stopped afterwards, because the limit for radio_gateway was used up for fleet_job"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "changes",
+    "causes": [
+     "FC-237"
+    ],
+    "verdict": "SUPPORTED",
+    "checks": []
+   },
+   "fixed order": null
+  },
+  "without_replay": {
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "verdict": "SUPPORTED",
+   "seconds": 5.1,
+   "incident_id": "INC-0044",
+   "grade": "right"
+  },
+  "llm_alone": {
+   "seconds": 0.5,
+   "calls": 2,
+   "tokens": 1724,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "bad_source_data",
+   "causes": [],
+   "reason": "The 2030-03-12 in_time_pct value is null because the daily pipeline jobs were skipped due to a quota error, so the source data for that day is missing.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.5,
+   "calls": 2,
+   "tokens": 1814,
+   "outcomes": [
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "said": "changes",
+   "causes": [
+    "FC-237"
+   ],
+   "reason": "The radio_gateway daily limit was lowered on 12 March, causing the clean_calls job to fail and leaving the in_time_pct value missing for that day.",
+   "grade": "right"
+  }
+ },
+ {
+  "platform": "ferry",
+  "fault": "quota_unlogged",
+  "seed": 1,
+  "truth": {
+   "incident": true,
+   "causes": [],
+   "finding": null,
+   "verdict": "INSUFFICIENT_EVIDENCE"
+  },
+  "faultline": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 8.8,
+   "incident_id": "INC-0045",
+   "grade": "right"
+  },
+  "llm_inside": {
+   "status": "partly",
+   "reason": "Choosing a check: the answer did not fit the required format",
+   "calls": 7,
+   "outcomes": [
+    "ok",
+    "the answer did not fit the required format",
+    "the provider's limit was reached",
+    "the provider's limit was reached",
+    "the answer did not fit the required format",
+    "the provider's limit was reached",
+    "ok"
+   ],
+   "tokens_in": 2146,
+   "tokens_out": 406,
+   "seconds": 2.3,
+   "waited": 21.5,
+   "leads": [
+    [
+     "Set allowed of H6 from 20 to 21, as the harbour master asked. No ticket, sorry",
+     "confirmed",
+     "SUS-05"
+    ]
+   ],
+   "orders_reported_by": [
+    "scan"
+   ],
+   "report": {
+    "by": "llm",
+    "sentences": [
+     "Arrivals in time has no number for 12 March 2030; normal is 96.05%. Jobs: the number is missing or out of date, because clean_calls failed: ERROR: quota exceeded for radio_gateway: 100 calls a day are allowed and 240 are needed",
+     "The job clean_calls stopped because the limit for radio_gateway was used up for fleet_job. Its log says: ERROR: quota exceeded for radio_gateway: 100 calls a day are allowed and 240 are needed",
+     "It first shows at trips: trips for 100 crossings: 0.0, normally 100.0",
+     "The verdict is INSUFFICIENT_EVIDENCE: there is not enough evidence to say what caused the problem."
+    ],
+    "facts": [
+     "Arrivals in time has no number for 12 March 2030; normal is 96.05%. Jobs: the number is missing or out of date, because clean_calls failed: ERROR: quota exceeded for radio_gateway: 100 calls a day are allowed and 240 are needed",
+     "The job clean_calls stopped because the limit for radio_gateway was used up for fleet_job. Its log says: ERROR: quota exceeded for radio_gateway: 100 calls a day are allowed and 240 are needed",
+     "It first shows at trips: trips for 100 crossings: 0.0, normally 100.0"
+    ]
+   }
+  },
+  "rounds": {
+   "with the AI": {
+    "said": "cannot_tell",
+    "causes": [],
+    "verdict": "INSUFFICIENT_EVIDENCE",
+    "checks": [
+     [
+      "job_history",
+      "fixed order"
+     ],
+     [
+      "older_changes",
+      "fixed order"
+     ],
+     [
+      "records_due",
+      "fixed order"
+     ]
+    ]
+   },
+   "fixed order": {
+    "said": "cannot_tell",
+    "causes": [],
+    "verdict": "INSUFFICIENT_EVIDENCE",
+    "checks": [
+     [
+      "job_history",
+      "fixed order"
+     ],
+     [
+      "older_changes",
+      "fixed order"
+     ],
+     [
+      "records_due",
+      "fixed order"
+     ]
+    ]
+   }
+  },
+  "without_replay": {
+   "said": "cannot_tell",
+   "causes": [],
+   "verdict": "INSUFFICIENT_EVIDENCE",
+   "seconds": 6.8,
+   "incident_id": "INC-0047",
+   "grade": "right"
+  },
+  "llm_alone": {
+   "seconds": 0.3,
+   "calls": 1,
+   "tokens": 1682,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "bad_source_data",
+   "causes": [],
+   "reason": "The in_time_pct for 2030-03-12 is null because the trips step was skipped and the pipeline could not compute the metric, indicating faulty source data rather than a listed change.",
+   "grade": "wrong"
+  },
+  "llm_alone_30_days": {
+   "seconds": 0.6,
+   "calls": 1,
+   "tokens": 1734,
+   "outcomes": [
+    "ok"
+   ],
+   "said": "bad_source_data",
+   "causes": [],
+   "reason": "The in_time_pct for 2030-03-12 is null because the trips job was skipped, so the source data for that day is missing. No listed change caused the issue.",
+   "grade": "wrong"
+  }
+ }
+]

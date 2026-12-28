@@ -1,6 +1,6 @@
 // The only file that loads data. Live data comes from the API, and only with GET requests: no token is needed or held here.
 // Saved runs are always labelled "Saved run". Only the demo has them: the installed page is built without (see vite.config.ts).
-import { files, withCompanyName } from "./saved";
+import { files } from "./saved";
 import type { IncidentRow, NotebookLine, Report, TraceStep } from "./types";
 
 // In development the page has its own server. Otherwise the API itself serves the page.
@@ -18,7 +18,7 @@ export const HAS_SAVED = Object.keys(files).length > 0;
 export async function loadInvestigation(id: string): Promise<Loaded> {
   const load = files[`../sample/${id}.json`];
   if (!load) throw new NotFound(id);
-  return { report: withCompanyName(await load()), isSaved: true };
+  return { report: await load(), isSaved: true };
 }
 
 /** Newest first. */

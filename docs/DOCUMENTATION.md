@@ -6,7 +6,7 @@
 | --- | --- |
 | Team | CodeX (Samiksha and Sanjith) |
 | Event | IITM FedEx SMART Center Hackathon: Self-Healing Platform |
-| Last updated | 26 December 2026 |
+| Last updated | 28 December 2026 |
 
 > The LLM suggests, our code proves, and a human decides.
 
@@ -24,7 +24,7 @@ This file describes what the code does today. [Section 22](#22-not-built) lists 
 6. [Architecture](#6-architecture)
 7. [Tech stack](#7-tech-stack)
 8. [Repository structure](#8-repository-structure)
-9. [The Mini FedEx platform](#9-the-mini-fedex-platform)
+9. [The two companies](#9-the-two-companies)
 10. [The FAULTLINE engine](#10-the-faultline-engine)
 11. [Fixing, approval and verification](#11-fixing-approval-and-verification)
 12. [The LLM layer](#12-the-llm-layer)
@@ -269,35 +269,30 @@ The name is typed by the person and is not verified. Note and name are masked be
 
 ## 5. Worked example: the station merge
 
-The story and data are invented. We do not know FedEx's internal tables. The numbers are from the benchmark run in `bench/results-mini_fedex-seed-1.json` and from [RESULTS.md](RESULTS.md).
+The company is [Tadam](https://github.com/trsanjith07-ops/tadam), a demo parcel company in Chennai with its own repository. Its data is synthetic. We do not know FedEx's internal tables.
 
-**What happens:** on-time delivery for 12 January 2027 is 87.7%. Healthy data gives 96.4%, and the usual number for that weekday is 96.8%. No job failed.
+**What happens:** on time falls from 97% to 88%. No job failed.
 
-**What changed that day**
+**What changed**
 
-- Stations S07 and S08 merge and start sending a new code, `S70`.
-- A SQL clean-up removes the lookup that links new station codes to old ones.
-- Six unrelated changes also go live.
+- Yesterday the stations Guindy and Velachery became one station, `GVY`. The number stayed the same.
+- Today an engineer deploys simpler SQL for the step `parcel_promises`. It no longer looks up the old code of a new station.
+- Opening hours and other settings change too, as on any day.
 
-**Why it breaks:** `S70` no longer matches its promised time of 12:00, so the pipeline uses the default of 10:30. A parcel delivered at 11:15 is marked late although it was on time.
+**Why it breaks:** without the lookup, `GVY` has no promised time of its own, so the pipeline uses the default of 10:30. A parcel that was promised by 14:00 and came at 13:00 is called late although it was on time.
 
 **What replay shows**
 
-| On-time rate | Old SQL | New SQL |
+| On time | Old SQL | New SQL |
 | --- | --- | --- |
-| Before the merge | 96.4% | 96.4% |
-| After the merge | 96.4% | **87.7%** |
+| Before the merge | normal | normal |
+| After the merge | normal | **wrong** |
 
-The verdict is PROVEN, with both changes as the cause. Of 2,000 parcels due, 173 were wrongly marked late and 73 really were late.
+The verdict is PROVEN, with both changes as the cause. The exact numbers of a measured run are in [RESULTS.md](RESULTS.md) and in [traces/](traces/README.md).
 
-**Look-alike incidents**
+**Look-alike incidents** of the test company: a storm (the late ships also left late, so it is a real delay) and a clock that is fast (the ships were stamped as arrived after the server had received the call, so it is bad source data). No change is blamed for either.
 
-| What happened | On-time rate | Clue in the scans | Finding |
-| --- | --- | --- | --- |
-| Storm at the Memphis hub | 82.6% | 297 of 297 late parcels also left the hub late | Real delay |
-| Scanner clock 90 minutes fast | 89.5% | 144 of 144 late parcels were stamped as delivered after the server received the scan | Bad source data |
-
-We wrote the faults and the checks ourselves. So this does not predict accuracy on hidden incidents.
+We wrote the incidents and the checks ourselves. So this does not predict accuracy on hidden incidents.
 
 ---
 
@@ -307,13 +302,11 @@ We wrote the faults and the checks ourselves. So this does not predict accuracy 
 
 ```mermaid
 flowchart LR
-    subgraph P["Demo Parcel Network: the platform we break"]
-        GEN["Data generator"] --> PDB[("Platform DB")]
-        PDB --> JOB["Pipeline runner"]
+    subgraph P["The company, such as Tadam. It does not know FAULTLINE"]
+        SITE["Its website and staff pages"] --> PDB[("Its database")]
+        PDB --> JOB["Its pipeline"]
         JOB --> PDB
-        SITE["Company website"] --> PDB
     end
-    INJ["Fault injector<br/>hidden from FAULTLINE"] --> P
     subgraph F["FAULTLINE: the investigator"]
         CON["Connector<br/>read-only"] --> CORE["Engine: detect, locate,<br/>suspects, replay, verdict"]
         CORE --> FIX["Fix tester and<br/>approval package"]
@@ -335,10 +328,7 @@ flowchart LR
 
 | Component | Job | Can write to |
 | --- | --- | --- |
-| Data generator | Creates synthetic parcels and scans | Platform DB |
-| Pipeline runner | Runs the versioned SQL models | Platform DB |
-| Company website | Books and tracks parcels, runs the pipeline, deploys a patch, and causes problems with buttons | Platform DB |
-| Fault injector | Breaks the platform and stores the true answer privately | Platform DB, `injector/answers/` |
+| The company | Its own website, pipeline, change log and people. Not part of FAULTLINE | Its own database |
 | Connector | Reads data, history and changes from one platform | Nothing |
 | Engine | Detects, locates, lists suspects, replays and gives the verdict | Sandbox DB, `runs/` |
 | Sandbox DB | Holds copies of the inputs, with record IDs replaced, and all replay runs | Itself |
@@ -351,13 +341,15 @@ flowchart LR
 ### 6.3 Design rules
 
 1. **Two separate systems.** FAULTLINE and the platform share no code, database or write access.
-2. **The engine is generic.** Words such as "station" and "parcel" appear only in connectors and demo data.
+2. **The engine is generic.** Words such as "station" and "parcel" appear only in connectors and in examples. `tests/test_generic.py` checks this.
 3. **A new platform means a new connector,** not a new engine.
 4. **The only route back to the platform is a person.**
 
 ### 6.4 Connector interface
 
 Every connector provides the same functions. The exact list, with what each one must return, is in `faultline/connectors/base.py`.
+
+**The short way:** a company says only what it has (its number, its records, its steps, runs and changes, and what may be copied), and `faultline/connectors/company.py` answers every function from that. A kind of change that is not in our list counts as able to alter anything, so it is never dropped wrongly. The full way stays for special cases, and a short connector can replace single functions. `docs/INSIDE.md` shows how the parts fit together.
 
 | Part | Used for |
 | --- | --- |
@@ -386,7 +378,7 @@ Most functions that read the platform return a `Fact`: the source, the exact req
 
 `metric_history` gives an empty value for a day that is due but has no number. `job_runs` keeps only the error from each job log, not the whole log. `lineage` can include old versions of the SQL, because an old version may need a table that the new one no longer uses. If a query cannot run, for example because a column was renamed, the answer is an empty "not available" fact and the investigation continues. `copy_table` refuses to copy a table when it cannot tell which column holds the record IDs.
 
-A company keeps its connector in its own code. `FAULTLINE_CONNECTOR=module:Class` loads it (`faultline/load.py`), and there is no default. If it is missing or a function is not there, the message names exactly what is wrong. `faultline new-connector` writes a starter. FAULTLINE itself holds only bases without any company's tables: `postgres.py`, `dbt.py`, `duck.py`, `mongo.py` and `mysql.py`, and one for files (section 6.5). Our demo companies are in `demo_connectors/`, outside the package, and are loaded by the same setting. Section 6.6 has the company's other systems. [INTEGRATION.md](INTEGRATION.md) explains how to add a platform.
+A company keeps its connector in its own code. `FAULTLINE_CONNECTOR=module:Class` loads it (`faultline/load.py`), and there is no default. If it is missing or a function is not there, the message names exactly what is wrong. `faultline new-connector` writes a starter. FAULTLINE itself holds only bases without any company's tables: `postgres.py`, `dbt.py`, `duck.py`, `mongo.py` and `mysql.py`, and one for files (section 6.5). Tadam's connector is in Tadam's own repository, and is loaded by the same setting. Section 6.6 has the company's other systems. [INTEGRATION.md](INTEGRATION.md) explains how to add a platform.
 
 `faultline check` asks the platform and the sandbox real questions. It prints what is ready, missing or not possible, and the best verdict that is possible. It also runs the pipeline's current SQL once in the sandbox, and says that PROVEN is possible only if every watched number is the same as on the platform. On the platform it only reads.
 
@@ -403,7 +395,7 @@ Sometimes there is no system to connect to, only a folder or a ZIP with exports 
 
 Replay needs the SQL of the steps, copies of the input tables, and `records` in `incident.json`, which says where the result of each record is. Without them there is no replay, so the verdict is never `PROVEN`. The report then lists what the files leave open and which file would settle it. Every fact names the file and the lines that it was read from.
 
-The page `/files` does the same: choose a ZIP or an example, check the suggestion, and start. A ZIP that is sent to the API stays in memory and is not saved. Such an incident cannot be sent back with a note, and gets no drafted fixes. `python -m mini_fedex.export_files my_incident.zip` lets the demo company hand over its own incident in this form.
+The page `/files` does the same: choose a ZIP or an example, check the suggestion, and start. A ZIP that is sent to the API stays in memory and is not saved. Such an incident cannot be sent back with a note, and gets no drafted fixes. `python tests/export_fleet.py my_incident.zip` writes the example `complete.zip` from the test company.
 
 ### 6.6 The company's other systems
 
@@ -447,32 +439,15 @@ One investigation can read several systems. `faultline/connectors/others.py` ope
 ```text
 FaultLine/
 ├── README.md, USAGE.md, LICENSES.md
-├── Dockerfile, docker-compose.yml   # one command starts everything
-├── manage.py                   # set up, break, check and patch Mini FedEx
-├── manage_demo_courier.py      # the same for the second company
-├── manage_dbt.py, manage_duckdb.py     # the same pipeline as a dbt project, and in a DuckDB file
-├── connectors.env              # starts the company's other systems too
-├── dbt_project/                # the four steps as a real dbt project
-├── mini_fedex/                 # the platform: no FAULTLINE code here
-│   ├── generate.py, pipeline.py, publish.py, notes.py, settings.py
-│   ├── services.py             # two services that jobs call before they start
-│   ├── devices.py, bookings.py, code_repo.py, storage.py       # the other systems: MongoDB, MySQL, Git and file storage
-│   ├── export_files.py         # hands over an incident as files
-│   ├── apply_patch.py          # what a person does with an approved patch
-│   ├── healthy.py              # the healthy start of the day, and the quick way back to it
-│   ├── models/                 # stg_scans.sql ... on_time_daily.sql
-│   └── db/
-├── mini_fedex_site/            # the company's website, shown as Demo Parcel Network. Not part of FAULTLINE
-├── injector/                   # not in FAULTLINE's container
-│   ├── faults.py, connected_faults.py, demo_courier_faults.py
-│   └── answers/                # true causes, used only for scoring. Not in Git
-├── demo_courier/               # a second invented company, on its own database
-├── demo_connectors/            # the connectors of our demo companies. Not in the installed package
+├── docker-compose.yml          # one command starts FAULTLINE with Tadam
+├── Dockerfile                  # FAULTLINE with its page, and Tadam's connector
+├── tadam.Dockerfile            # builds Tadam from a fixed commit of its own repository
 ├── pyproject.toml              # what `pip install` takes: only faultline/
 ├── faultline/
 │   ├── names.py                # tables in several schemas
 │   ├── cli.py, load.py         # the command `faultline`, and loading the company's connector
-│   ├── new_connector.py, templates/    # the starter files for a company
+│   ├── new_connector.py, guess.py, templates/    # the first files for a company, with guesses from its tables
+│   ├── hints.py                        # what to write for a part that is missing
 │   ├── page/                   # the built web page, so a company needs no Node
 │   ├── investigate.py          # one investigation from start to end
 │   ├── again.py                # another round, after an engineer sent it back with a note
@@ -490,136 +465,72 @@ FaultLine/
 │   └── db/sandbox.sql
 ├── incident_files/             # examples of incidents given as files
 ├── web/                        # the page, its tests and screenshots
-├── bench/                      # the benchmark and its saved results
+├── bench/                      # the benchmark on the test company and on Tadam, and its saved results
 ├── docs/                       # this file, RESULTS.md, INTEGRATION.md, DEMO_SCRIPT.md, traces/, packages/
-├── video/                      # the scripts that made the demo video
-├── tests/
+├── tests/                      # the tests, with their own invented companies: fleet.py (ferries), ferry.py, shop.py
+│   ├── fleet_faults.py         # 22 incidents with their true answers
+│   ├── docker-compose.yml, db/ # the servers for the tests
+│   └── export_fleet.py         # hands over an incident as files
 └── runs/                       # one JSON report per incident. Not in Git
 ```
 
 ---
 
-## 9. The Mini FedEx platform
+## 9. The two companies
 
-`mini_fedex/` is only the folder name. On screen the company is **Demo Parcel Network**. All data is synthetic: 57 days with 2,000 parcels each. The date stands still at 12 January 2027, so every run gives the same result.
+FAULTLINE is a framework and holds no company. Two companies are used here, both invented. The demo companies of the earlier versions are in the version [`with-demo-companies`](https://github.com/t-r-samiksha/FaultLine/tree/with-demo-companies).
 
-### 9.1 Data flow
+### 9.1 Tadam, for the demo
+
+A parcel company with a public website, staff pages, a pipeline of five steps and a change log, written by another team in [its own repository](https://github.com/trsanjith07-ops/tadam). `docker compose up --build` builds it from one fixed commit. Its connector, `monitoring/tadam_connector.py`, is in that repository too. Nothing of Tadam is copied here, and Tadam works without FAULTLINE.
+
+### 9.2 Example Ferries, for the tests and the benchmark
+
+`tests/fleet.py` holds the whole company: 57 days with 240 crossings each, its pipeline and its connector. The date stands still at 12 March 2030.
 
 ```mermaid
 flowchart LR
-    R["raw_scans"] --> S["stg_scans<br/>remove duplicates"]
-    S --> J["int_journey<br/>one row per parcel"]
-    SH["shipments"] --> J
-    ST["stations"] --> J
-    J --> O["fct_on_time<br/>compare with promise"]
-    AL["station_alias"] --> O
-    PR["delivery_promise"] --> O
-    H["settings_history"] --> J
-    H --> O
-    O --> D["on_time_daily<br/>dashboard number"]
+    K["fleet_ops.calls"] --> C["clean_calls<br/>first copy of each call"]
+    C --> T["trips<br/>one row for each crossing"]
+    X["fleet_ops.crossings"] --> T
+    S["fleet_ops.settings"] --> T
+    T --> A["arrivals<br/>compare with the limit"]
+    N["fleet_ops.new_names"] --> A
+    S --> A
+    A --> D["daily<br/>the number"]
 ```
 
-### 9.2 Tables
+Its tables are in two schemas: `fleet_ops` for what ships send and people set, `fleet_dwh` for what the pipeline builds. Settings have a start date. Without dates a new value would also rewrite all past days, they would move together, and no day would look wrong. Each step runs as an account with few rights, so a right that was taken away really stops it.
 
-The full definitions are in `mini_fedex/db/init.sql` and `published.sql`, and in `pipeline.py`, `notes.py` and `services.py`.
+### 9.3 Its incidents
 
-| Table | Holds |
-| --- | --- |
-| `shipments` | One row per parcel: service, priority, hub, station and promise date |
-| `raw_scans` | Every scan, with the scanner's clock, the server's clock and its batch |
-| `stations` | Hubs and stations, with their timezone |
-| `station_alias` | One old code for each new station code |
-| `delivery_promise` | The promised time for each station and service |
-| `settings_history` | Every value a setting has had, and from when |
-| `services` | Two services that jobs call: whether each is running, and its daily limit |
-| `components` | The system inventory: what each component can write to |
-| `deployed_models` | Every deployed version of every SQL model |
-| `change_log` | Who changed what, with a layer, a target, before, after, and from when it applies |
-| `job_runs` | Each job of each run: version, status, times and log |
-| `ops_notes` | Messy notes that the team wrote. Free text, so never trusted |
-| `published_results`, `published_steps`, `published_groups` | What each successful run told the business. Rows can only be added |
+`tests/fleet_faults.py` makes them and knows the true answers. Nothing in `faultline/` may import it, and a test checks that. The seed changes the change IDs, their times, and which harbour, column or service is hit.
 
-### 9.3 Pipeline models
-
-| Model | Does |
-| --- | --- |
-| `stg_scans` | Keeps the first copy of each scan |
-| `int_journey` | One row per parcel, with its three scans side by side and the local delivery time |
-| `fct_on_time` | Compares each delivery with its promise |
-| `on_time_daily` | The dashboard number |
-
-Each model is a single `SELECT` in `mini_fedex/models/`. The runner turns it into a table, so the same file can run in the live database or the sandbox. This is the healthy `fct_on_time.sql`:
-
-```sql
--- Was each parcel delivered by its promised time? The default promise is 10:30.
-SELECT j.tracking_no, j.station_code, j.service, j.priority, j.promise_date,
-       j.delivered_local,
-       COALESCE(p.promised_time, TIME '10:30') AS promised_time,
-       j.delivered_local <= j.promise_date + COALESCE(p.promised_time, TIME '10:30') AS on_time
-FROM int_journey j
-LEFT JOIN station_alias a    ON a.new_code = j.station_code
-LEFT JOIN LATERAL (
-    -- the promise that was valid when the parcel was delivered
-    SELECT COALESCE((SELECT h.value::time FROM settings_history h
-                     WHERE h.table_name = 'delivery_promise' AND h.key = d.station_code || '/' || d.service
-                       AND h.setting = 'promised_time' AND h.valid_from <= j.delivered_at
-                     ORDER BY h.valid_from DESC LIMIT 1), d.promised_time) AS promised_time
-    FROM delivery_promise d
-    WHERE d.station_code = COALESCE(a.old_code, j.station_code) AND d.service = j.service
-) p ON true
-```
-
-**Dated settings:** a new timezone or promised time applies only from its start date. Without dates, a new value would also rewrite all past days, they would move together, and no day would look wrong.
-
-The "clean-up" that helps cause the incident removes the `station_alias` join and matches on `j.station_code` directly.
-
-**How jobs run:** each job uses `pipeline_job`, a limited account, so a revoked permission really stops it. `stg_scans` first calls `scan_gateway`, and `fct_on_time` first calls `promise_api`. The table `services` stands in for these two services, and a job stops with the kind of error a real service would give. A run is dated 23:00 UTC on its day. If a job fails, its old table stays, later jobs are marked `skipped`, the error goes into `log_text`, and nothing is published.
-
-### 9.4 Fault injector
-
-- It is a separate tool, and FAULTLINE never imports it.
-- It stores the true answer in `injector/answers/`, which FAULTLINE's container does not have.
-- `--seed` changes the change IDs, their times and which station, hub, table or service is hit.
-- It writes realistic entries to `change_log`, but leaves some faults unrecorded on purpose.
-
-`python manage.py break <fault> --seed 17` resets the data, adds the fault and runs the pipeline. `break` publishes a healthy run first, so the first numbers are on record.
-
-| Fault | What happens | Expected verdict |
+| Incident | What happens | Expected verdict |
 | --- | --- | --- |
-| `station_merge` | A station merge and a SQL clean-up | PROVEN |
-| `merge_only`, `cleanup_only` | Either half alone: harmless | None |
-| `sleeping_cleanup` | A SQL clean-up from 12 days ago becomes harmful when two stations merge | PROVEN |
-| `sleeping_unlogged` | The same, but the merge is not in the change log | PROVEN, for the old change |
-| `forgotten_cleanup` | The clean-up is 40 days old, and FAULTLINE looks back 30 days by itself | PROVEN with the merge only. Send it back with a note to get both |
-| `hub_storm` | A real delay at one hub | NOT_CAUSED_BY_KNOWN_CHANGE, real delay |
-| `fast_clock` | One station's scanner clock is 90 minutes fast; not logged | NOT_CAUSED_BY_KNOWN_CHANGE, bad source data |
-| `revoked_permission` | A job loses access to a table and fails | SUPPORTED |
-| `wrong_timezone` | One station gets the wrong timezone from today | PROVEN |
+| `two_changes` | Two harbours become one, and new SQL forgets the old names | PROVEN, both |
+| `merge_alone`, `sql_alone` | Either half: harmless | None |
+| `sleeping_sql` | The SQL is 12 days old and becomes harmful with today's merge | PROVEN, both |
+| `sleeping_unlogged` | The same, but nobody logged the merge | PROVEN for the old change. It adds what else changed |
+| `forgotten_sql` | The SQL is 40 days old, and FAULTLINE looks back 30 days by itself | PROVEN with the merge only. Send it back with a note to get both |
+| `storm` | A real delay | NOT_CAUSED_BY_KNOWN_CHANGE, real delay |
+| `fast_clock` | One clock is fast | NOT_CAUSED_BY_KNOWN_CHANGE, bad source data |
+| `wrong_clock_setting`, `limit_too_small` | A wrong setting | PROVEN |
 | `renamed_column` | A source column is renamed, so a job fails | PROVEN |
-| `resent_batch` | A batch is sent again with wrong times, and new SQL keeps the newest copy | PROVEN |
-| `resend_only`, `newest_only` | Either half alone: harmless | None |
-| `new_scan_code` | One station sends a new code instead of DELIVERED; not logged | PROVEN |
-| `earlier_promise` | New SQL lowers every day, including the past | PROVEN |
-| `same_sum` | New SQL that gives the same numbers: harmless | None |
-| `gateway_down` | A service moves to a new server and does not answer, so a job fails | SUPPORTED |
-| `gateway_down_unlogged` | The same, but nobody logged the move | INSUFFICIENT_EVIDENCE |
-| `quota_cut` | The account may make fewer calls a day than it needs, so a job fails | SUPPORTED |
-| `quota_cut_unlogged` | The same, but nobody logged it | INSUFFICIENT_EVIDENCE |
-| `scanners_and_sql` | A scanner setting in MongoDB and new SQL, harmful only together. Needs MongoDB | PROVEN |
-| `scanners_only`, `server_time_only` | Either half alone: harmless | None |
-| `new_service_code` | A new service code in MySQL. Needs MySQL | PROVEN |
-
-Bad source data has no change ID, so it is named after the data itself, such as `batch 20270112-S05`.
-
-`python manage.py missing_run` lets 26 hours pass without a pipeline run, so the page warns (section 14.1).
-
-### 9.5 The company's website
-
-`python -m mini_fedex_site` (port 8010) is the company's own site and uses the company's own login. FAULTLINE does not know it. A visitor can book, scan and track parcels, see the on-time number, run the pipeline and deploy an approved patch. **Demo controls** makes the same real changes as the injector, one problem at a time, and **Surprise me** picks one and hides the answer. After each run the site compares its number with the usual one. If it is clearly lower, or a job failed, it sends FAULTLINE an alert.
+| `sent_twice` | A batch comes twice with wrong times, and new SQL keeps the newest copy | PROVEN, both |
+| `twice_alone`, `newest_alone` | Either half: harmless | None |
+| `new_kind` | A harbour sends a new kind of call; not logged | PROVEN |
+| `every_day` | New SQL lowers every day, including the past | PROVEN |
+| `same_sum` | New SQL with the same result: harmless | None |
+| `no_right` | A job loses access to a table | SUPPORTED |
+| `service_down`, `quota` | A service does not answer, or a limit is used up | SUPPORTED |
+| `service_down_unlogged`, `quota_unlogged` | The same, but nobody logged it | INSUFFICIENT_EVIDENCE, with the name of the service |
 
 ---
 
 ## 10. The FAULTLINE engine
+
+The examples in this section and in sections 11 and 14 are about parcels and stations. They are from measured runs of the version [`with-demo-companies`](https://github.com/t-r-samiksha/FaultLine/tree/with-demo-companies). The rules are the same for every company.
 
 ### 10.1 Detect
 
@@ -804,7 +715,7 @@ An older change that is part of the cause is reported as "harmless when it was m
 - Give every run its own schemas, so runs cannot affect each other.
 - If a run fails, save the step and the database's error, and show both in the report.
 - Save results by change set, so no set is run twice.
-- Stop after 60 runs. The incidents of Demo Parcel Network in the benchmark needed 0 to 7.
+- Stop after 60 runs. Most incidents need fewer than 10.
 - `is_bad` uses the same rule as detection, fixed before the first run.
 - A table with more than 5 million rows for these days is refused before the copy, if the connector can count. Any copy stops at 1,000 MB.
 
@@ -1010,7 +921,7 @@ Reject and send back need a note. Every decision needs a name. **The name is typ
 
 ### 11.6 Applying and verifying
 
-1. A person downloads the patch and applies it: `python manage.py apply INC-0007.patch`, or **Deploy approved patch** on the company's website. Both belong to the company, use its login and run the pipeline again. Both take patches of SQL and of settings. A patch that does not fit what runs now changes nothing.
+1. A person downloads the patch and applies it in the company's own way: with `git apply`, or by copying the SQL into the company's own page for its pipeline. Both belong to the company, use its login and run the pipeline again. Both take patches of SQL and of settings. A patch that does not fit what runs now changes nothing.
 2. FAULTLINE looks at every new pipeline run by itself. The engineer can also click **I have applied this**, which starts the same read-only check.
 3. It looks for a new run that used exactly the approved SQL or setting. Times are not compared, because the demo's date stands still. If something else was put in place, the approval does not count for it. The results alone decide, and the text says that it was repaired in another way.
 4. It then checks recovered, repaired, honest and contained again, and that live and sandbox differ by at most 0.5 percentage points.
@@ -1199,7 +1110,7 @@ One investigation runs at a time and the rest wait in a queue. During an investi
 
 **A missing pipeline run.** A pipeline that never starts writes no error, so nothing else would notice it. A connector can say how often a run should start (`run_every`), how late it may be (`run_grace`) and what time it is on the platform (`time_now`). If the next run has not started by then, `missing_run` in `GET /health` holds a warning, and every live page shows it. It ends when a run arrives. It is a warning only: no incident is opened and nothing is saved. A connector without a schedule gives no warning.
 
-For Demo Parcel Network a run is due every day, with one hour of grace. Its date stands still, so its time is that of the newest thing that was written down, not of this computer's clock. Try it with `python manage.py missing_run`.
+A demo company whose date stands still can give the time of the newest thing that was written down as `time_now`, instead of this computer's clock. The test company does this.
 
 ### 14.2 Endpoint list
 
@@ -1241,7 +1152,7 @@ Examples show the format. They are shortened, and hashes are cut off with `...`.
 
 ```json
 {
-  "status": "ok", "platform": "ok", "platform_name": "mini_fedex", "platform_access": "read_only",
+  "status": "ok", "platform": "ok", "platform_name": "tadam", "platform_access": "read_only",
   "missing_run": null, "sandbox": "ok", "watcher": "ok", "storage": "files", "llm": "off",
   "investigating": "INC-0007", "queued": 0
 }
@@ -1270,7 +1181,7 @@ Asks for an investigation of the newest pipeline run. If that run already has an
   "metric": "on_time_pct",
   "observed_at": "2027-01-12T23:05:00Z",
   "value": 87.7,
-  "source": "mini_fedex"
+  "source": "tadam"
 }
 ```
 
@@ -1318,7 +1229,7 @@ The saved report, unchanged, plus `status`, `created_at`, `progress` and `fix`. 
 
 ```json
 {
-  "incident_id": "INC-0007", "platform": "mini_fedex", "platform_title": "Demo Parcel Network", "complete": false, "run_key": "5b0c...",
+  "incident_id": "INC-0007", "platform": "tadam", "platform_title": "Tadam", "complete": false, "run_key": "5b0c...",
   "earlier": [], "sent_back": null, "next_steps": [],
   "detection": { "metric": "on_time_pct", "status": "incident", "day": "2027-01-12", "actual": 87.7, "expected": 96.8, "severity": "S2", "job_error": null },
   "watched": [], "location": {}, "suspects": [], "replay": null, "checks": [], "rounds": [], "rounds_stopped": null,
@@ -1370,7 +1281,7 @@ Asks the platform and the sandbox now. Nothing is saved, and no login or address
 
 ```json
 {
-  "platform": "mini_fedex", "platform_title": "Demo Parcel Network",
+  "platform": "tadam", "platform_title": "Tadam",
   "items": [
     { "name": "Read-only login", "state": "ready", "text": "It can read. A write was tried and refused, and it has no right to write to any table" }
   ],
@@ -1485,7 +1396,7 @@ Query: `format=json` (default) or `format=md`. `404` when nothing was drafted.
 
 ```json
 {
-  "incident_id": "INC-0007", "platform": "mini_fedex", "version": 1, "status": "awaiting_approval",
+  "incident_id": "INC-0007", "platform": "tadam", "version": 1, "status": "awaiting_approval",
   "summary": "on_time_pct shows 87.7 for 2027-01-12. Without the causes it is 96.4",
   "causes": ["CHG-237 (Stations S07 and S08 merged; scans now use S70)", "CHG-682 (Simplified the on-time model)"],
   "causal_chain": [],
@@ -1708,13 +1619,13 @@ A form with the step and its SQL, which starts with what runs today. Below it th
 
 ### 16.1 Read-only access
 
-The database enforces it, not the prompt. This is in `mini_fedex/db/init.sql`:
+The database enforces it, not the prompt. These are the rights of the test company:
 
 ```sql
 CREATE ROLE faultline_reader LOGIN PASSWORD 'reader';      -- local development password only
-GRANT USAGE ON SCHEMA platform TO faultline_reader;
-GRANT SELECT ON ALL TABLES IN SCHEMA platform TO faultline_reader;
-ALTER DEFAULT PRIVILEGES IN SCHEMA platform GRANT SELECT ON TABLES TO faultline_reader;
+GRANT USAGE ON SCHEMA fleet_ops, fleet_dwh TO faultline_reader;
+GRANT SELECT ON ALL TABLES IN SCHEMA fleet_ops, fleet_dwh TO faultline_reader;
+ALTER DEFAULT PRIVILEGES FOR ROLE fleet_job IN SCHEMA fleet_dwh GRANT SELECT ON TABLES TO faultline_reader;
 ```
 
 Each time it connects for an investigation, FAULTLINE tries a harmless write to the platform and refuses to go on if it is allowed. All reads then happen in a read-only transaction.
@@ -1734,7 +1645,7 @@ The API uses the same read-only login. During an investigation it holds a read l
 | Approving a different patch from the one reviewed | A decision is tied to the package version and patch hash |
 | Somebody approves under another name | Not prevented. The name is typed, and every page and file says that it is not verified |
 | Invented evidence | Every evidence ID is checked |
-| Investigator seeing the answer | Injector files and login are not available to its container |
+| Investigator seeing the answer | The true answers are only in `tests/` and `bench/`, which are not in the package and not in its container |
 | Endless loops | Limits on runs, calls, time and cycles |
 | Someone on the network opens the API | It listens on `127.0.0.1`. In Docker, every published port is bound to `127.0.0.1`. `--host` exists only for the container |
 | A website uses the visitor's browser to reach the API | Only `localhost` and `127.0.0.1` are accepted as the host name, only the local web page may read answers, and decisions must be sent as JSON |
@@ -1750,7 +1661,7 @@ The API uses the same read-only login. During an investigation it holds a read l
 | Phone numbers and emails | `[PHONE]`, `[EMAIL]` |
 | Tracking numbers | Never saved. In the sandbox they are replaced with invented codes, the same one in every table |
 
-**Names and addresses inside free text are not masked,** because patterns cannot recognise them. A password without a label is not caught either. Mini FedEx has no names, phone numbers or addresses of customers. Tests cover each format, a planted password and the speed on long text.
+**Names and addresses inside free text are not masked,** because patterns cannot recognise them. A password without a label is not caught either. Tadam's read-only login cannot see its customers' names, phones and addresses. Tests cover each format, a planted password and the speed on long text.
 
 ---
 
@@ -1764,22 +1675,21 @@ Docker with Docker Compose. A Groq key is optional; without it the LLM is off. F
 
 ```bash
 docker compose up --build
-docker compose run --rm platform break station_merge     # in a second terminal
 ```
 
-The page and the API are on `http://127.0.0.1:8000`: `/live`, `/api/v1` and `/docs`. The company's website is on `http://127.0.0.1:8010`.
+FAULTLINE's page and API are on `http://127.0.0.1:8000`: `/live`, `/api/v1` and `/docs`. Tadam is on `http://127.0.0.1:8030`, and its staff pages on `/staff`. The README says how to break it.
 
 ### 17.3 Services
 
 | Service | Notes |
 | --- | --- |
-| `platform-db` | The company's data. Port 5434 |
-| `platform` | Creates the data once and stops. Also runs the fault commands and `apply` |
-| `company` | The company's website, with the company's own login. Port 8010. It uses the same image as `platform`, the only one with the injector |
-| `sandbox-db` | Replay runs. Its data lives in memory, and its network has no route to the platform. Each investigation removes its own copy. If FAULTLINE is killed halfway, that copy stays until `docker compose restart sandbox-db`. Port 5435 |
+| `tadam-db` | Tadam's data. Port 5440 |
+| `tadam-web` | Tadam's website and staff pages. Port 8030. The first start creates 57 days of data |
+| `tadam-worker` | Runs Tadam's pipeline |
+| `sandbox-db` | Replay runs. Its data lives in memory, and its network has no route to the company. Each investigation removes its own copy. If FAULTLINE is killed halfway, that copy stays until `docker compose restart sandbox-db`. Port 5435 |
 | `faultline` | API, watcher and page, with the read-only login. Port 8000. Reports are kept in the volume `runs` |
 
-With `--env-file connectors.env` three more start, each with a small memory limit: `scanner-db` (MongoDB, port 27018), `booking-db` (MySQL, port 3307) and `file-storage` (SeaweedFS, port 8333).
+`tests/docker-compose.yml` starts the servers for the tests: PostgreSQL on port 5434, and with `--profile more` also MongoDB (27018), MySQL (3307) and SeaweedFS (8333), each with a small memory limit.
 
 Every port is bound to `127.0.0.1`. No container can use the Docker socket.
 
@@ -1797,30 +1707,22 @@ Only `FAULTLINE_CONNECTOR` is needed, and in Docker it is already set. FAULTLINE
 | `LLM_ENABLED` | `false` turns the LLM off although there is a key | On if there is a key |
 | `LLM_EFFORT` | How long the model thinks | `low` for Groq, `medium` for Claude |
 | `LLM_TIMEOUT_SECONDS` | For one call, from 1 to 120 | `30` |
-| `CONNECT_SCANNERS`, `CONNECT_BOOKINGS`, `CONNECT_CODE`, `CONNECT_STORAGE` | Read-only addresses of the other systems (section 6.6) | None: not connected |
+| `CONNECT_CODE`, `CONNECT_STORAGE`, and the names that your connector chooses for its other systems | Read-only addresses (section 6.6) | None: not connected |
 | `CONNECT_DBT`, `CONNECT_DUCKDB` | Where dbt's files and the DuckDB file are. Set these in the terminal | Folders in `runs/` |
-| `FAULTLINE_CONNECTOR` | The company's connector, as `module:Class`. For the demo: `demo_connectors.mini_fedex:MiniFedexConnector` | None. The page then shows the next step |
-| `COURIER_DB_URL` | Read-only login of Demo Courier | The local database |
-| `MONITOR_TOKEN` | Token for `POST /signals`. Without it, alerts are refused and the watcher still works | None. `docker-compose.yml` sets `local-demo-only`, for the demo on this computer only |
+| `FAULTLINE_CONNECTOR` | The company's connector, as `module:Class`. For Tadam: `tadam_connector:Connector` | None. The page then shows the next step |
+| `MONITOR_TOKEN` | Token for `POST /signals`. Without it, alerts are refused and the watcher still works | None |
 
-The company's own programs use `PIPELINE_DB_URL` and, for the website, `FAULTLINE_URL`. FAULTLINE never uses them. Never commit `.env`.
+Never commit `.env`.
 
 ### 17.5 Commands for development
 
 | Command | What it does |
 | --- | --- |
-| `docker compose up -d --wait platform-db sandbox-db` | Start only the databases |
-| `python manage.py setup` | Create healthy data |
-| `python manage.py break <fault> --seed <n>` | Inject a chosen fault |
-| `python manage.py status` | Show the dashboard number |
-| `python manage_dbt.py break <fault>`, `python manage_duckdb.py` | Run the pipeline with dbt, or copy the platform to a DuckDB file (see INTEGRATION.md) |
-| `python -m mini_fedex.storage` | Fill the company's file storage with the example incidents |
-| `python manage.py missing_run` | Let the next evening pass without a pipeline run |
-| `python manage.py apply INC-0007.patch` | Apply an approved patch as the company, and run the pipeline |
-| `python -m mini_fedex_site` | Start the company's website |
+| `docker compose up -d --wait sandbox-db` | Start only the sandbox |
+| `docker compose -f tests/docker-compose.yml --profile more up -d --wait` | Start the servers for the tests |
 | `pip install -e .` | The command `faultline`, from this folder |
-| `faultline new-connector` | Starter connector, test, sandbox and `.env` for a new company |
-| `faultline investigate` | One investigation in the terminal. Add `--connector demo_connectors.demo_courier:DemoCourierConnector` for the second company |
+| `faultline new-connector` | Asks for a read-only login, looks at the tables, and writes a first short connector with marked guesses, its test, a sandbox and `.env`. `--full` writes the long example |
+| `faultline investigate` | One investigation in the terminal. Add `--connector module:Class` for another company |
 | `faultline again INC-0007 --note ... --name ...` | Investigate again with a note |
 | `faultline fix INC-0007` | Draft and test fixes. Add `--try STEP=FILE` for your own SQL |
 | `faultline check-change STEP FILE.sql` | Run new SQL of a step on today's data and on every solved incident, before it goes live |
@@ -1830,7 +1732,7 @@ The company's own programs use `PIPELINE_DB_URL` and, for the website, `FAULTLIN
 | `npm --prefix web run dev` | The page, on port 5173 |
 | `python -m pytest`, `npm --prefix web test` | The tests. Stop the API first, or it investigates the test data |
 | `python -m bench.run --seed <n>`, `python -m bench.report <results>` | Run the benchmark, and write the tables |
-| `python -m bench.packages` | Make the example packages in `docs/packages/` |
+| `python -m bench.packages`, `python -m bench.traces <results>` | Make the example packages and traces in `docs/` |
 
 ---
 
@@ -1858,7 +1760,7 @@ The company's own programs use `PIPELINE_DB_URL` and, for the website, `FAULTLIN
 
 ### 19.1 Tests
 
-`python -m pytest` runs on the real databases and resets the data. It breaks the platform, lets FAULTLINE investigate and compares the result with the saved true answer. Section 9.4 lists the faults and the expected verdicts.
+`python -m pytest` runs on the real databases and resets the data. It breaks the invented ferry company, lets FAULTLINE investigate and compares the result with the true answer. Section 9.3 lists the incidents and the expected verdicts.
 
 The tests also check:
 
@@ -1872,14 +1774,14 @@ The tests also check:
 - A stopped service or a used-up limit is named, and never `PROVEN`
 - A harmful draft of the AI is rejected, and goes back once with the reason
 - A wrong setting is corrected from the draft to the recovery
-- A missing pipeline run is reported, and the demo's fixed date gives no false alarm
+- A missing pipeline run is reported, and a company whose date stands still gives no false alarm
 - MongoDB, MySQL, Git, dbt, DuckDB and storage are read on real servers and files, a login that can write is refused, and one that is down does not stop the others
 
 `npm --prefix web test` checks the page with saved reports.
 
 ### 19.2 Benchmark
 
-`python -m bench.run` runs each incident through an LLM that reads the same evidence alone, FAULTLINE without replay, and full FAULTLINE. When nobody recorded what happened, "cannot tell" is the right answer. The results and every miss are in [RESULTS.md](RESULTS.md), which says which faults were measured. The reasoning traces are in `docs/traces/`.
+`python -m bench.run` runs each incident of the test company, and with `--platform tadam` those of Tadam, through an LLM that reads the same evidence alone, FAULTLINE without replay, and full FAULTLINE. When nobody recorded what happened, "cannot tell" is the right answer. The results and every miss are in [RESULTS.md](RESULTS.md), which says which faults were measured. The reasoning traces are in `docs/traces/`.
 
 We wrote the faults ourselves, so they do not show how FAULTLINE does on incidents it was not built with.
 
@@ -1904,8 +1806,8 @@ We wrote the faults ourselves, so they do not show how FAULTLINE does on inciden
 - **Unrecorded changes** cannot be suspects, except new SQL versions, dated settings and source data that breaks a data rule. Journey checks catch some of the others. A renamed column that nobody logged gives "insufficient evidence".
 - **Changes older than 30 days** are tested only when a person's note points to them, and never beyond 90 days.
 - **A setting changed without a start date** is not detected, because all past days move with it.
-- **A wrong timezone to the west** is not detected, because parcels look early instead of late.
-- **Shipments that never arrive** are not noticed. Only parcels missing from known shipments are.
+- **A clock that makes records look early** is not detected by a number that counts only late ones.
+- **Records that never arrive at all** are not noticed. Only results that are missing for known records are.
 - **The system inventory is trusted.** If it wrongly says a component writes to nothing, a change to that component is ruled out by mistake. The report cites the inventory so a person can check it.
 - **A dropped column** cannot be restored, so it cannot be proven.
 - **Expired history** stops replay.
@@ -1943,7 +1845,7 @@ We wrote the faults ourselves, so they do not show how FAULTLINE does on inciden
 | Reasoning trace for each incident | `docs/traces/` |
 | Approval packages in JSON and readable form | `docs/packages/` has examples, made by `python -m bench.packages`. The approval page and the API give them for any proven incident |
 | Usage declaration | `USAGE.md` |
-| Live demo | `docs/DEMO_SCRIPT.md` and `docs/media/demo.mp4` |
+| Live demo | `docs/DEMO_SCRIPT.md` |
 
 ---
 

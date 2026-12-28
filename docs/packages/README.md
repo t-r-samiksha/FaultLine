@@ -4,7 +4,9 @@ Real packages, made with the final code by `python -m bench.packages`. Each fix 
 
 | Incident | Fixes tested | Recommended | Written by | Files |
 | --- | --- | --- | --- | --- |
-| `earlier_promise` | 2 | Put back the SQL of fct_on_time from before CHG-237 | Fixed rules | [Markdown](earlier_promise.md), [JSON](earlier_promise.json) |
-| `resent_batch` | 3 | Put back the SQL of stg_scans from before CHG-682 | Fixed rules | [Markdown](resent_batch.md), [JSON](resent_batch.json) |
-| `station_merge` | 4 | Put back the SQL of fct_on_time from before CHG-682 | Fixed rules | [Markdown](station_merge.md), [JSON](station_merge.json) |
-| `wrong_timezone` | 4 | Put back America/Chicago, the value from before CHG-237 | Fixed rules | [Markdown](wrong_timezone.md), [JSON](wrong_timezone.json) |
+| `ferry-every_day` | 5 | Put back the SQL of arrivals from before FC-237 | Fixed rules | [Markdown](ferry-every_day.md), [JSON](ferry-every_day.json) |
+| `ferry-sent_twice` | 4 | Put back the SQL of clean_calls from before FC-682 | Fixed rules | [Markdown](ferry-sent_twice.md), [JSON](ferry-sent_twice.json) |
+| `ferry-two_changes` | 5 | Put back the SQL of arrivals from before FC-682 | Fixed rules | [Markdown](ferry-two_changes.md), [JSON](ferry-two_changes.json) |
+| `ferry-wrong_clock_setting` | 3 | Put back 2, the value from before FC-237 | Fixed rules | [Markdown](ferry-wrong_clock_setting.md), [JSON](ferry-wrong_clock_setting.json) |
+| `tadam-merge_and_sql` | 3 | Put back the SQL of parcel_promises from before CH-00037 | Fixed rules | [Markdown](tadam-merge_and_sql.md), [JSON](tadam-merge_and_sql.json) |
+| `tadam-wrong_promised_time` | 1 | Put back 14:00, the value from before CH-00034 | Fixed rules | [Markdown](tadam-wrong_promised_time.md), [JSON](tadam-wrong_promised_time.json) |

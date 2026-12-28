@@ -8,7 +8,7 @@
 | --- | --- |
 | Model | `openai/gpt-oss-20b`. Groq gives it no finer version number |
 | Service | Groq's API, free plan |
-| Prompts | Version `p3`, in `faultline/llm/prompts.py`. The benchmark's own question for "LLM alone" is in `bench/run.py` |
+| Prompts | Version `p4`, in `faultline/llm/prompts.py`. The benchmark's own question for "LLM alone" is in `bench/run.py` |
 | Temperature | 0 |
 | Seed | 1. Groq calls this "best effort", so the same question can still get other words |
 | Reasoning effort | `low` |
@@ -23,16 +23,16 @@ The AI can choose what to check next. It never decides the verdict. Without a ke
 ## Totals
 
 <!-- usage -->
-One run of each of the 21 incidents:
+One run of each of the 30 incidents:
 
 | | |
 | --- | --- |
-| Tool calls (reads of the platform and the sandbox) | 517 |
-| Replay runs | 45 |
-| LLM calls inside FAULTLINE | 28 |
-| Tokens inside FAULTLINE | 37879 in, 8298 out |
-| LLM calls and tokens for "LLM alone" | 21 calls, 53318 tokens in and out |
-| Paid | $0. On Groq's paid plan, the tokens inside FAULTLINE would cost about $0.0094 |
+| Tool calls (reads of the platform and the sandbox) | 860 |
+| Replay runs | 69 |
+| LLM calls inside FAULTLINE | 94 |
+| Tokens inside FAULTLINE | 52699 in, 10835 out |
+| LLM calls and tokens for "LLM alone" | 44 calls, 39973 tokens in and out |
+| Paid | $0. On Groq's paid plan, the tokens inside FAULTLINE would cost about $0.0129 |
 <!-- end -->
 
 FAULTLINE's own page shows the same kind of totals for the saved runs, at `/api/v1/usage`.
@@ -41,9 +41,8 @@ FAULTLINE's own page shows the same kind of totals for the saved runs, at `/api/
 
 | Tool | Used for |
 | --- | --- |
-| Claude Code, with Claude models | Writing and testing much of the code, the connectors, the documents and the video script, under our direction. We did not record its tokens |
-| Piper 1.9.2, voice `en_US-ljspeech-medium` | The spoken text in the demo video. It ran on our computer |
-| Playwright and ffmpeg | Recording and joining the video |
+| Claude Code, with Claude models | Writing and testing much of the code, the connectors and the documents, under our direction. We did not record its tokens |
+| Playwright | Testing the page in a real browser, and the pictures of it |
 
 ## Outside services
 

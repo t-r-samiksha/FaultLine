@@ -1,4 +1,4 @@
-"""The API and the watcher, on a real local server. These reset the Mini FedEx data and never use your runs/ folder."""
+"""The API and the watcher, on a real local server. These reset the ferry company's data and never use your runs/ folder."""
 import json
 import socket
 import subprocess
@@ -19,18 +19,18 @@ from faultline.api.app import create_app
 from faultline.api.store import FINAL, STATE_FILE, Store, plain_text
 from faultline.api.worker import Worker
 from faultline.connectors.base import PlatformBusy
-from demo_connectors.mini_fedex import READER_URL, MiniFedexConnector
 from faultline.engine import evidence, trace
 from faultline.engine.evidence import EvidenceLog
 from faultline.llm.client import LLMClient
 from faultline.llm.formats import CallRecord
-from mini_fedex import settings
-from test_step4 import investigate_and_check, load
+import fleet
+from fleet import READER_URL, TODAY, Fleet
+from kit import contents, load, look
 
 NOWHERE = "postgresql://faultline_reader:reader@127.0.0.1:1/platform"     # nothing listens there
 TOKEN = "a-test-token-5521"
-SIGNAL = {"signal_id": "alert-1", "metric": "on_time_pct", "observed_at": "2027-01-12T18:00:00Z", "value": 87.2,
-          "source": "mini_fedex"}
+SIGNAL = {"signal_id": "alert-1", "metric": "in_time_pct", "observed_at": "2030-03-12T18:00:00Z", "value": 65.0,
+          "source": "fleet"}
 WEB = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -38,7 +38,7 @@ class Api:
     """A running server. The watcher looks five times a second, so the tests do not wait long."""
 
     def __init__(self, folder, platform_url=READER_URL, token=TOKEN, app=None):
-        self.folder, app = folder, app or create_app(folder, token, platform_url, every=0.2, connector=MiniFedexConnector)
+        self.folder, app = folder, app or create_app(folder, token, platform_url, every=0.2, connector=Fleet)
         taken = take_port(0)
         self.port, self.worker = taken.getsockname()[1], app.state.worker
         self.server = uvicorn.Server(uvicorn.Config(app, log_level="warning", timeout_graceful_shutdown=1))
@@ -134,7 +134,7 @@ def quick(monkeypatch):
 @pytest.fixture(scope="module")
 def merged(tmp_path_factory):
     """One real investigation, started by the watcher and followed live. The server is stopped afterwards."""
-    load("station_merge")
+    load("two_changes")
     folder = tmp_path_factory.mktemp("runs")
     with Api(folder) as api:
         wait_for(lambda: api.incidents())
@@ -166,7 +166,7 @@ def test_events_are_the_real_steps_as_they_happen(merged):
 
 def test_api_and_command_line_agree(merged, tmp_path):
     report = merged[4]
-    same = json.loads(investigate_and_check(tmp_path).model_dump_json())
+    same = json.loads(look(tmp_path).model_dump_json())
     for part in ("detection", "watched", "location", "verdict", "impact"):
         assert report[part] == same[part], part
     assert [s["status"] for s in report["suspects"]] == [s["status"] for s in same["suspects"]]
@@ -206,13 +206,6 @@ def test_reading_works_while_the_platform_is_down(merged):
         assert (status, answer["error"]["code"]) == (503, "platform_unavailable")
 
 
-def platform_contents():
-    with settings.connect() as conn:
-        names = [n for n, in conn.execute("SELECT relname FROM pg_class WHERE relkind = 'r' "
-                                          "AND relnamespace = 'platform'::regnamespace ORDER BY 1")]
-        return {n: conn.execute(f'SELECT count(*), sum(hashtextextended(t::text, 0)) FROM "{n}" t').fetchone() for n in names}
-
-
 def test_a_refused_request_always_gets_its_answer(tmp_path):
     """The body arrives after the refusal. Windows cut the connection then, and the caller saw an error instead of 405."""
     with Api(tmp_path, "postgresql://faultline_reader:x@127.0.0.1:1/platform") as api:
@@ -226,7 +219,7 @@ def test_a_refused_request_always_gets_its_answer(tmp_path):
 
 def test_no_endpoint_changes_the_platform(merged, quick):
     folder, incident_id, *_ = merged
-    before = platform_contents()
+    before = contents()
     with Api(folder) as api:
         paths = api.ask("/openapi.json", base="")[1]["paths"]
         assert {(path.removeprefix("/api/v1"), method) for path, item in paths.items() for method in item} == {
@@ -249,23 +242,23 @@ def test_no_endpoint_changes_the_platform(merged, quick):
             api.get(path)
             assert api.ask(path, SIGNAL)[0] == 405 and api.ask(path, method="DELETE")[0] == 405
         assert list(api.events(incident_id))
-    assert platform_contents() == before and len(before) > 10
+    assert contents() == before and len(before) > 10
 
 
 # --- What starts an investigation ---
 
 def run_ids():
-    with settings.connect() as conn:
-        return conn.execute("SELECT run_id, job, version, status FROM job_runs ORDER BY 1").fetchall()
+    with fleet.connect() as conn:
+        return conn.execute("SELECT run_no, step, version, status FROM fleet_ops.runs ORDER BY 1, started_at").fetchall()
 
 
 def test_new_break_after_a_reset_is_investigated(tmp_path, quick):
     """The same fault and seed give the same run IDs, but it is a new run."""
-    load("station_merge")
+    load("two_changes")
     first = run_ids()
     with Api(tmp_path) as api:
         api.finished(1)
-        load("station_merge")
+        load("two_changes")
         assert run_ids() == first
         api.finished(2)
     assert len(set(quick)) == 2
@@ -283,14 +276,14 @@ def test_failed_run_starts_one_investigation(tmp_path, quick):
 
 
 def test_locked_tables_are_waited_for(tmp_path, quick):
-    load("station_merge")
-    with settings.connect() as conn:
-        conn.execute("LOCK TABLE job_runs IN ACCESS EXCLUSIVE MODE")        # what a reset does
+    load("two_changes")
+    with fleet.connect() as conn:
+        conn.execute("LOCK TABLE fleet_ops.runs IN ACCESS EXCLUSIVE MODE")        # what a reset does
         with Api(tmp_path) as api:
             wait_for(lambda: api.get("/health")["platform"] == "busy", 30)
             began = time.monotonic()
             with pytest.raises(PlatformBusy):
-                MiniFedexConnector.newest_run()
+                Fleet.newest_run()
             assert time.monotonic() - began < 2
             assert api.signal()[0] == 503 and api.incidents() == []
             conn.rollback()
@@ -300,14 +293,14 @@ def test_locked_tables_are_waited_for(tmp_path, quick):
 
 def test_unfinished_run_is_not_investigated(tmp_path, quick):
     load(None)
-    with settings.connect() as conn:
-        conn.execute("UPDATE job_runs SET status = 'running' WHERE job = 'on_time_daily'")
+    with fleet.connect() as conn:
+        conn.execute("UPDATE fleet_ops.runs SET status = 'running' WHERE step = 'daily'")
     with Api(tmp_path) as api:
         wait_for(lambda: api.get("/health")["platform"] == "ok")
         time.sleep(1.5)
         assert api.incidents() == [] and api.signal()[0] == 503
-        with settings.connect() as conn:
-            conn.execute("UPDATE job_runs SET status = 'success' WHERE job = 'on_time_daily'")
+        with fleet.connect() as conn:
+            conn.execute("UPDATE fleet_ops.runs SET status = 'success' WHERE step = 'daily'")
         api.finished(1)
 
 
@@ -326,28 +319,28 @@ def test_the_computers_date_makes_no_difference(tmp_path, quick, monkeypatch):
 
 def test_break_waits_from_the_first_moment():
     """The most dangerous moment is the start, before the investigation has read most of the tables."""
-    load("station_merge")
-    with MiniFedexConnector.holding() as connector:
+    load("two_changes")
+    with Fleet.holding() as connector:
         key = connector.last_run().key
-        reset = threading.Thread(target=load, args=("station_merge",))
+        reset = threading.Thread(target=load, args=("two_changes",))
         reset.start()
         time.sleep(3)           # the reset now waits for the tables
         assert reset.is_alive()
         for metric in connector.metrics:
             assert connector.metric_history(metric, 57).result[-1]["value"] is not None
-        assert connector.records_due(settings.TODAY).result and connector.last_run().key == key
+        assert connector.records_due(TODAY).result and connector.last_run().key == key
     reset.join(60)
-    assert MiniFedexConnector.newest_run().key != key
+    assert Fleet.newest_run().key != key
 
 
 def test_break_waits_for_a_running_investigation(merged, tmp_path):
     """TRUNCATE ignores snapshots, so without the wait the report would be about half-empty tables."""
-    load("station_merge")
+    load("two_changes")
     with Api(tmp_path) as api:
         wait_for(lambda: api.incidents())
         wait_for(lambda: api.get("/incidents/INC-0001")["progress"]["replay_runs"] >= 1)
         assert api.get("/incidents/INC-0001")["status"] == "investigating"
-        load("hub_storm")
+        load("storm")
         first = api.get("/incidents/INC-0001")
         assert first["complete"] and first["verdict"] == merged[4]["verdict"] and first["impact"] == merged[4]["impact"]
         api.finished(2)
@@ -370,9 +363,9 @@ def test_one_at_a_time_in_order(tmp_path):
             active.remove(job)
             return True
 
-    worker = Slow(Store(tmp_path), NOWHERE, "", every=5, connector=MiniFedexConnector)
-    ids = [worker.request(f"run-{n}", "on_time_pct") for n in range(4)]
-    assert worker.live(ids[3]).waiting_for == "queued" and worker.request("run-3", "on_time_pct") == ids[3]
+    worker = Slow(Store(tmp_path), NOWHERE, "", every=5, connector=Fleet)
+    ids = [worker.request(f"run-{n}", "in_time_pct") for n in range(4)]
+    assert worker.live(ids[3]).waiting_for == "queued" and worker.request("run-3", "in_time_pct") == ids[3]
     worker.start()
     wait_for(lambda: len(order) == 4)
     worker.stop()
@@ -380,10 +373,10 @@ def test_one_at_a_time_in_order(tmp_path):
 
 
 def test_replaced_run_is_closed_honestly(tmp_path, quick):
-    load("station_merge")
+    load("two_changes")
     with Api(tmp_path) as api:
         api.finished(1)
-        gone = api.worker.request("a run that no longer exists", "on_time_pct")
+        gone = api.worker.request("a run that no longer exists", "in_time_pct")
         api.finished(2)
         report = api.get(f"/incidents/{gone}")
         assert report["status"] == "failed" and "newer pipeline run" in report["trace"]["items"][-1]["detail"]["error"]
@@ -394,7 +387,7 @@ def test_crashed_investigation_is_repeated_only_by_a_new_alert(tmp_path, monkeyp
     def crash(*_, **__):
         raise RuntimeError("password=hunter2")
     monkeypatch.setattr(worker_module, "investigate", crash)
-    load("station_merge")
+    load("two_changes")
     with Api(tmp_path) as api:
         assert api.finished(1)[0]["status"] == "failed"         # the watcher does not try for ever
         assert "hunter2" not in json.dumps(api.get("/incidents/INC-0001"))
@@ -406,12 +399,12 @@ def test_crashed_investigation_is_repeated_only_by_a_new_alert(tmp_path, monkeyp
 
 def test_restart_halfway(tmp_path, quick):
     """Kill a real server during a replay, then start again."""
-    load("station_merge")
+    load("two_changes")
     with socket.socket() as free:
         free.bind(("127.0.0.1", 0))
         port = free.getsockname()[1]
-    code = ("import sys, uvicorn; from pathlib import Path; from faultline.api.app import create_app; from demo_connectors.mini_fedex import MiniFedexConnector; "
-            "uvicorn.run(create_app(Path(sys.argv[1]), every=0.2, connector=MiniFedexConnector), host='127.0.0.1', port=int(sys.argv[2]), log_level='error')")
+    code = ("import sys, uvicorn; sys.path.insert(0, 'tests'); from pathlib import Path; from faultline.api.app import create_app; from fleet import Fleet; "
+            "uvicorn.run(create_app(Path(sys.argv[1]), every=0.2, connector=Fleet), host='127.0.0.1', port=int(sys.argv[2]), log_level='error')")
     process = subprocess.Popen([sys.executable, "-c", code, str(tmp_path), str(port)], cwd=Path(__file__).parent.parent)
 
     def replaying():
@@ -453,7 +446,7 @@ def test_reading_while_saving(tmp_path):
 # --- Safety ---
 
 def test_token(tmp_path, quick):
-    load("station_merge")
+    load("two_changes")
     with Api(tmp_path) as api:
         api.finished(1)
         for headers in ({}, {"Authorization": "Bearer wrong"}, {"Authorization": TOKEN}, {"Authorization": "Bearer "}):
@@ -521,7 +514,7 @@ def test_list_filters_and_pages(tmp_path):
 
 def test_report_without_a_trace_still_opens(tmp_path):
     (tmp_path / "INC-0003.json").write_text(json.dumps({
-        "incident_id": "INC-0003", "complete": True, "detection": {"status": "incident", "metric": "on_time_pct"},
+        "incident_id": "INC-0003", "complete": True, "detection": {"status": "incident", "metric": "in_time_pct"},
         "verdict": {"verdict": "PROVEN"}, "evidence": []}), encoding="utf-8")
     with Api(tmp_path, platform_url=NOWHERE) as api:
         assert api.get("/incidents/INC-0003")["status"] == "verdict_ready"
@@ -542,7 +535,7 @@ def test_the_list_says_when_it_changes_and_has_what_the_page_shows(merged, quick
     folder, incident_id, _, _, report = merged
     with Api(folder, platform_url=NOWHERE) as api:
         row = next(i for i in api.incidents() if i["incident_id"] == incident_id)
-        assert (row["day"], row["result"], row["also_wrong"]) == (str(settings.TODAY), "incident", [])
+        assert (row["day"], row["result"], row["also_wrong"]) == (str(TODAY), "incident", [])
         assert row["causes"] == [s["summary"] for s in report["suspects"] if s["status"] == "cause"] and len(row["causes"]) == 2
         versions, enough = [], threading.Event()
 
@@ -591,7 +584,7 @@ def test_the_built_page_is_served_and_nothing_else(tmp_path):
     (page / "index.html").write_text("<p>the page</p>", encoding="utf-8")
     (page / "assets" / "a.js").write_text("1", encoding="utf-8")
     (tmp_path / "secret.txt").write_text("secret", encoding="utf-8")
-    app = create_app(tmp_path / "runs", None, NOWHERE, page=page, connector=MiniFedexConnector)
+    app = create_app(tmp_path / "runs", None, NOWHERE, page=page, connector=Fleet)
     with Api(tmp_path / "runs", platform_url=NOWHERE, app=app) as api:
         for path in ("/", "/live", "/saved", "/incidents/INC-0001", "/saved/incidents/INC-0042"):
             assert api.ask(path, base="") == (200, "<p>the page</p>")

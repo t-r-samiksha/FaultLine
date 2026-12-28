@@ -1,47 +1,36 @@
-"""The same pipeline in a real DuckDB file, replayed in a second DuckDB file."""
+"""The invented shop in a real DuckDB file, replayed in a second DuckDB file."""
 import hashlib
-import json
 import re
 from datetime import date
 from pathlib import Path
 
 import pytest
 
+import shop
 from faultline.connectors.base import PlatformError, PlatformUnavailable, Undo
-from demo_connectors.mini_fedex_duckdb import MiniFedexDuckDbConnector as DuckDbConnector
 from faultline.connectors.duck import Database, DuckSandbox
 from faultline.fixes import propose
-from faultline.formats import VerdictType
 from faultline.investigate import investigate
 from faultline.sandbox import SandboxError
-from injector import faults
-from mini_fedex import duckdb_copy, healthy, pipeline, settings
-from test_step2 import check_evidence
+from shop import Shop
 
 
-@pytest.mark.parametrize("fault", ["station_merge", "wrong_timezone", "new_scan_code", "resent_batch"])
-def test_faults_get_the_same_verdict_in_duckdb(fault, tmp_path, monkeypatch):
-    monkeypatch.setenv("COMPANY_DUCKDB", str(tmp_path / "platform.duckdb"))
-    with settings.connect() as conn:
-        healthy.restore(conn) if healthy.exists(conn) else healthy.build(conn)
-        conn.execute("DELETE FROM change_log")
-        faults.inject(conn, fault)
-        pipeline.run(conn)
-        conn.commit()
-        duckdb_copy.write(conn)
-    file = tmp_path / "platform.duckdb"
+@pytest.mark.parametrize("case, causes", [("proven", ["REL-33"]), ("separate", ["REL-33", "REL-34"])])
+def test_a_fault_is_proven_in_duckdb_and_the_file_stays_as_it_was(case, causes, tmp_path):
+    file = tmp_path / "shop.duckdb"
+    shop.make(case, file)
     before = hashlib.sha256(file.read_bytes()).hexdigest()
-    with DuckDbConnector(str(file)) as connector:
-        run = investigate(connector, "on_time_pct", folder=tmp_path)
-        answer = json.loads((faults.ANSWERS / "latest.json").read_text(encoding="utf-8"))
-        assert run.verdict.verdict == VerdictType.PROVEN
-        assert sorted(s.change_ref for s in run.suspects if s.suspect_id in run.verdict.cause_ids) == answer["causes"]
+    with Shop(str(file)) as connector:
+        run = investigate(connector, "revenue", folder=tmp_path)
+        assert run.verdict.verdict == "PROVEN" and sorted(s.change_ref for s in run.suspects if s.suspect_id in run.verdict.cause_ids) == causes
         assert not [e.evidence_id for e in run.evidence if "not available: " in e.request]      # every question works in this database too
-        if fault == "station_merge":
-            package = propose(connector, run)
+        package = propose(connector, run)
+        if case == "proven":
             assert package.recommended and package.status == "awaiting_approval"
-    check_evidence(tmp_path / f"{run.incident_id}.json")
-    assert not re.search(r"\bT\d{13}\b", (tmp_path / f"{run.incident_id}.json").read_text(encoding="utf-8"))
+        else:       # one patch changes one step. Each half alone leaves the number wrong, so none is offered as the answer
+            assert package.status == "no_fix" and package.recommended is None and {fix.result for fix in package.fixes} == {"reject"}
+    text = (tmp_path / f"{run.incident_id}.json").read_text(encoding="utf-8")
+    assert '"complete": true' in text and not re.search(r"\bO\d{7}\b", text)
     assert hashlib.sha256(file.read_bytes()).hexdigest() == before
 
 
@@ -53,22 +42,21 @@ def make(path, *commands: str) -> str:
 
 
 def test_the_file_is_never_open_for_writing(tmp_path, monkeypatch):
-    file = make(tmp_path / "a.duckdb", "CREATE SCHEMA platform", "CREATE TABLE platform.shipments (tracking_no text)", "CREATE TABLE platform.change_log (target text, "
-                "before_ref text, after_ref text, layer text, effective_at timestamptz)")
-    with DuckDbConnector(file) as connector:
+    file = make(tmp_path / "a.duckdb", "CREATE SCHEMA shop", "CREATE TABLE shop.orders (order_no text)")
+    with Shop(file) as connector:
         with pytest.raises(Exception, match="read-only"):
-            connector.conn.execute("INSERT INTO shipments VALUES ('x')")
+            connector.conn.execute("INSERT INTO orders VALUES ('x')")
         with pytest.raises(Exception, match="disabled"):
-            connector.conn.execute(f"COPY shipments TO '{(tmp_path / 'out.csv').as_posix()}'")
-    monkeypatch.setattr(DuckDbConnector, "_connect", classmethod(lambda cls, url, *_, **__: Database(url, "platform", read_only=False)))
+            connector.conn.execute(f"COPY orders TO '{(tmp_path / 'out.csv').as_posix()}'")
+    monkeypatch.setattr(Shop, "_connect", classmethod(lambda cls, url, *_, **__: Database(url, "shop", read_only=False)))
     with pytest.raises(PlatformError, match="open for writing"):
-        DuckDbConnector(file)
+        Shop(file)
     monkeypatch.undo()
     with pytest.raises(PlatformUnavailable, match="no DuckDB file"):
-        DuckDbConnector(str(tmp_path / "none.duckdb"))
+        Shop(str(tmp_path / "none.duckdb"))
     (tmp_path / "text.duckdb").write_text("this is no database, only text " * 200)
     with pytest.raises(PlatformUnavailable):
-        DuckDbConnector(str(tmp_path / "text.duckdb"))
+        Shop(str(tmp_path / "text.duckdb"))
 
 
 def sandbox_with_numbers() -> DuckSandbox:
