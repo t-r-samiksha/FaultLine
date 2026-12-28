@@ -426,7 +426,7 @@ def how_validated(fix: Fix, words: dict) -> list[str]:
 def validate_after(fix: Fix, bench: Bench, words: dict) -> list[str]:
     return [f"Run the pipeline. {title_in(bench.connector, bench.metric)} for {day_text(bench.day)} should then be {bench.write(fix.value)}",
             f"FAULTLINE sees the new run by itself, compares the {words['records']} again and shows Recovered or Not recovered",
-            "If it says Not recovered, take the fix back as described below"]
+            "If it says Not recovered, take the fix back"]
 
 
 def draft_with_ai(bench: Bench, report: Investigation, llm: LLMClient, connector, test_all) -> AIDrafts:

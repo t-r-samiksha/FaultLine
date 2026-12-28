@@ -170,3 +170,26 @@ dialog pre, .patch, .look { background: var(--air); padding: 14px; overflow: aut
 .panel.log li { max-width: none; } .log .tag .sr { position: static; clip-path: none; } .log .tag { white-space: nowrap; } .log .tag .sr::before { content: " "; }
 .log:not(.trace) li { grid-template-columns: 11rem 12rem minmax(0, 1fr); }
 @media (max-width: 860px) { .log:not(.trace) li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* Try it: the choice stands under the picture that it changes */
+.yours { color: var(--action); padding: 4px 0 8px; }
+.try { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px 56px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--rule); }
+.try h2 { font-size: 21px; margin-bottom: 4px; } .try > h2, .try > p { grid-column: 1 / -1; } .try ul { margin: 12px 0 6px; }
+.switch { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; width: 100%; min-height: 52px; padding: 10px 4px; border: 0; border-top: 1px solid var(--rule); border-radius: 0; background: none; color: var(--ink); font-weight: 400; text-align: left; }
+.switch:hover { background: #e4ebef; } .switch b { font-size: 15px; color: var(--soft); }
+.switch i { position: relative; width: 46px; height: 26px; border-radius: 13px; background: #fff; border: 2px solid var(--soft); }
+.switch i::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--soft); }
+.switch[aria-checked="true"] i { background: var(--ink); border-color: var(--ink); } .switch[aria-checked="true"] i::before { left: 23px; background: #fff; }
+.switch[aria-disabled="true"] { cursor: default; } .switch[aria-disabled="true"] i { opacity: .45; }
+.try li .quiet { padding: 0 4px 10px 64px; }
+.try .result { min-height: 11rem; display: grid; align-content: start; justify-items: start; gap: 6px; } .try .result button { margin-top: 8px; }
+.try .big { font-size: 30px; line-height: 1.15; font-weight: 640; font-variant-numeric: tabular-nums; }
+.either { display: flex; flex-wrap: wrap; margin-bottom: 12px; } .either button { border-color: var(--ink); color: var(--ink); border-radius: 0; margin-left: -1px; } .either button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+/* Apply it in your own system */
+.copyable { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; background: var(--air); border: 1px solid var(--rule); border-radius: 3px; }
+.copyable pre { margin: 0; padding: 12px 14px; white-space: pre-wrap; } .copyable .copy { margin: 6px; padding: 8px 12px; font-size: 15px; }
+.plain-button { background: #fff; color: var(--action); } .plain-button:hover { background: #eef3fb; }
+.apply ol.steps li { padding-bottom: 10px; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) { .switch i::before { transition: left .15s; } }
+@media (max-width: 860px) { .try { grid-template-columns: minmax(0, 1fr); } .switch { grid-template-columns: 46px minmax(0, 1fr); } .switch b { grid-column: 2; } }

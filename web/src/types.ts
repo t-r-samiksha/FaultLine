@@ -203,6 +203,7 @@ export interface Names { records: string; good: string; bad: string; titles: Rec
 export interface IncidentRow {
   incident_id: string;
   status: string;
+  recovery?: "resolved" | "not_recovered" | null;
   metric: string | null;
   measure?: Measure;
   day: string | null;
@@ -234,6 +235,7 @@ export interface Report {
   platform_title?: string | null;
   status?: string; // only from the API
   fix?: string | null; // the state of its fix, only from the API
+  recovery?: RecoveryState | null; // only from the API
   report?: { written_by: "llm" | "template"; sentences: Claim[] } | null;
   assistant?: Assistant | null;
   complete: boolean;
@@ -276,9 +278,26 @@ export interface Connection {
 
 // Level 2: a tested fix that waits for a person.
 export interface FixTest { passed: boolean; text: string; records: number | null }
+/** Try it: a change that can be switched, and what the sandbox gave for one choice. */
+export interface Switch { suspect_id: string; change_ref: string; summary: string; is_cause: boolean; older: boolean; built_on: string | null; carries: string | null }
+export interface TryOverview { available: boolean; why?: string | null; switches: Switch[]; made?: string }
+export interface Example { priority: string | null; today: string; now: string; right: string; today_value?: string | null; now_value?: string | null }
+export interface Tried {
+  on: string[]; value: number | null; shown: string; is_bad: boolean | null; error: string | null; broken_step: string | null; stopped_step: string | null;
+  wrong: number | null; example: Example | null; seconds: number; at: string; earlier: boolean;
+}
+export interface Handover {
+  title: string; kind: string; check: string[]; take_back: string[]; not_tested: string[];
+  by_hand: { text: string; where: string; steps: string[] } | null;
+  with_git: { path: string; path_from: "repository" | "typed" | "guess"; patch: string; branch: string; message: string; commands: string[] } | null;
+}
+/** What the newest pipeline run showed for an incident. */
+export interface RecoveryState { result: "resolved" | "not_recovered"; text: string; at: string }
+
 export interface Fix {
   fix_id: string; title: string; drafted_by: "faultline" | "ai" | "person"; kind?: "sql" | "setting"; changed_lines?: number; file: string; patch: string; patch_sha256: string;
   risks: string[]; value: number | null; tests: Record<string, FixTest>; result: "pass" | "reject"; evidence_id: string | null;
+  healed?: { shown: string; today: string; repaired: number; stay_bad: number; example: Example | null } | null; would?: string | null; // absent in older packages
 }
 export interface Recovery { result?: string; status?: string; text: string; checks: Record<string, FixTest> }
 export interface Package {

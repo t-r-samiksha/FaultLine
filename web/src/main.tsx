@@ -3,21 +3,24 @@ import { createRoot } from "react-dom/client";
 import { IncidentsPage, SavedIncidentsPage } from "./pages/Incidents";
 import { InvestigationPage, NewestPage, SavedInvestigationPage } from "./pages/Investigation";
 import { ApprovalPage } from "./pages/Approval";
+import { ApplyPage } from "./pages/Apply";
 import { ConnectPage } from "./pages/Connect";
 import { FilesPage } from "./pages/Files";
 import { Setup } from "./pages/Setup";
 import { get, HAS_SAVED } from "./data";
 import "./style.css";
 
-// Live: /  /live  /files  /connect  /incidents/INC-0042  /incidents/INC-0042/approval       Saved runs, without an API: /saved  /saved/incidents/INC-0042
+// Live: /  /live  /files  /connect  /incidents/INC-0042  /incidents/INC-0042/approval  /incidents/INC-0042/apply       Saved runs, without an API: /saved  /saved/incidents/INC-0042
 const path = window.location.pathname.replace(/\/$/, "") || "/";
 const live = path.match(/^\/incidents\/([^/]+)$/);
 const approval = path.match(/^\/incidents\/([^/]+)\/approval$/);
+const apply = path.match(/^\/incidents\/([^/]+)\/apply$/);
 const saved = path.match(/^\/saved\/incidents\/([^/]+)$/);
 
 function Page() {
   if (live) return <InvestigationPage id={live[1]} />;
   if (approval) return <ApprovalPage id={approval[1]} />;
+  if (apply) return <ApplyPage id={apply[1]} />;
   if (saved && HAS_SAVED) return <SavedInvestigationPage id={saved[1]} />;
   if (path === "/live") return <NewestPage />;
   if (path === "/connect") return <ConnectPage />;

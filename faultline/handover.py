@@ -58,7 +58,7 @@ def hand_over(package: Package, report: Investigation, path: str | None = None) 
         by_hand=ByHand(text=value, where=f"The setting {name}" if setting else f"The SQL of the step {name}", steps=[
             f"Open {'the place where your system keeps this setting' if setting else f'the place where your system keeps the SQL of {name}'}",
             f"Check that it is still what it was when the fix was tested: {'the value is ' + fix.before.splitlines()[0] if setting and fix.before else 'compare it with the lines that start with a minus in the patch'}",
-            "Replace all of it with the text above, and save it", "Run your pipeline"]),
+            "Replace all of it with the new text, and save it", "Run your pipeline"]),
         check=package.validate_after, take_back=package.rollback)
 
 

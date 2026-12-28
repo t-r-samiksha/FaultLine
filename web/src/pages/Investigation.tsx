@@ -12,12 +12,14 @@ import { SendBackForm, SentBack } from "../components/SentBack";
 import { Suspects } from "../components/Suspects";
 import { Top } from "../components/Top";
 import { Trace } from "../components/Trace";
+import { TryIt } from "../components/TryIt";
 import { Where } from "../components/Where";
 import { OtherNumbers, Why } from "../components/Why";
 import { loadInvestigation, type Loaded } from "../data";
 import { FIX_WORDS, inWords, metricValue, timeText, titleOf, verdictWords } from "../format";
 import { isOver, useIncidents, useInvestigation } from "../live";
-import type { Report } from "../types";
+import { reportWith } from "../tryIt";
+import type { Report, Tried } from "../types";
 
 const none = (id: string, all: string) => (
   <>
@@ -98,6 +100,7 @@ function Lead({ report, isSaved, running, fromFiles }: { report: Report; isSaved
           <ul className="separate" aria-label="Separate causes">{separate.map((c) => (
             <li key={c.run_id}><b>{causes.filter((s) => c.cause_ids.includes(s.suspect_id)).map((s) => s.summary).join(" + ")}</b><span>{c.records} {report.names?.records ?? "records"} wrong because of it</span></li>))}</ul>)}
         {separate.length > 1 && report.story?.counts && <p>{report.story.counts}</p>}
+        {report.recovery && !isSaved && <p>{inWords(report.recovery.text, report)}. <span className="quiet">{timeText(report.recovery.at)}</span></p>}
         {verdict?.finding && <p>Finding: <b>{verdict.finding}</b></p>}
         {verdict?.finding && (report.checks ?? []).filter((c) => c.finding === verdict.finding && c.result === "supports").map((c) => <p key={c.text}>{c.text}. <Tags ids={c.evidence_ids} /></p>)}
         {verdict?.verdict === "INSUFFICIENT_EVIDENCE" && <p>No cause is named, because the evidence does not settle it.</p>}
@@ -106,6 +109,7 @@ function Lead({ report, isSaved, running, fromFiles }: { report: Report; isSaved
         <p className={`verdict ${look.look}`}>{look.text}</p>
         {verdict?.confidence && <p>{verdict.confidence} confidence</p>}
         {d?.status === "incident" && (d.severity || !running) && <p>Severity {d.severity ?? "not available"}</p>}
+        {!report.fix?.match(/^(approved|verifying|resolved|not_recovered)$/) && report.recovery && <p className={report.recovery.result === "resolved" ? "ok-text" : "bad-text"}><b>{report.recovery.result === "resolved" ? "Recovered" : "Not recovered"}</b></p>}
         {report.fix === "resolved" && <p className="ok-text"><b>{FIX_WORDS.resolved}</b></p>}
         {!isSaved && !running && !fromFiles && proven && <a className="button" href={`/incidents/${report.incident_id}/approval`}>{report.fix ? "Open the fix" : "Draft and test a fix"}</a>}
         {!isSaved && report.fix && report.fix !== "resolved" && <p>{FIX_WORDS[report.fix] ?? report.fix}</p>}
@@ -117,6 +121,7 @@ function Lead({ report, isSaved, running, fromFiles }: { report: Report; isSaved
 /** The page for one loaded report. It answers in this order: what happened, where, the proof, how we know, and then every detail. */
 export function Investigation({ report, isSaved, connected }: Loaded & { connected?: boolean }) {
   const [openIds, setOpenIds] = useState<string[] | null>(null);
+  const [tried, setTried] = useState<Tried | null>(null);
   const d = report.detection;
   const running = report.status !== undefined && !isOver(report.status);
   const fromFiles = report.platform === "files", proven = report.verdict?.verdict === "PROVEN", counted = !!report.impact?.available;
@@ -127,7 +132,11 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
       <main className="incident">
         <Lead {...{ report, isSaved, running, fromFiles }} />
         {running && <Progress report={report} />}
-        {d && <div className="ground"><Layers report={report} /></div>}
+        {d && <div className="ground">
+          {tried && <p className="yours"><b>With your choice, on the copy.</b> The company still shows {metricValue(d.actual, d)}.</p>}
+          <Layers report={tried ? reportWith(report, tried) : report} />
+          {!isSaved && !running && !fromFiles && d.status === "incident" && report.complete && <TryIt report={report} onResult={setTried} />}
+        </div>}
         {running && <Activity steps={report.trace?.items ?? []} />}
         {!report.complete && !running && <p className="panel">This investigation did not finish, so the report is incomplete.</p>}
         {d && (d.status === "normal" ? (

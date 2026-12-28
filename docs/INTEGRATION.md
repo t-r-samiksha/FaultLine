@@ -153,6 +153,7 @@ Helpers that you get from it:
 | `time_now_sql` | Only for test data whose date stands still. A query for one time |
 | `main_metric`, `metrics` | The number to watch, and all numbers |
 | `numbers` | Optional. What kind each number is: `{"revenue": Number("amount", "EUR", "lower")}`. Kinds: percent (the default), rate (0 to 1), count, amount, duration. The last value says in which direction it gets worse |
+| `result_counts(day)` | Optional, and `PostgresConnector` has it. How many records have each result now, as `priority, result, records`. With it, "Recovered" looks at the records and not only at the number |
 | `rows_to_copy(table, days)` | Optional. About how many rows would be copied, so that FAULTLINE can refuse a copy that is too big before it starts |
 | `plain_names` | Optional. Plain words for steps, metrics, and the fields that `affected_groups` lists: `{"fct_orders": "Paid or unpaid", "site_code": "Shop"}`. Without them the page shows the technical names |
 | `record_words` | What to call the records, and a good and a bad one: `{"records", "good", "bad"}` |
