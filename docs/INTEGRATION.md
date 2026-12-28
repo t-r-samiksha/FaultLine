@@ -442,6 +442,16 @@ For the second case a person approved the fix on the page, the company applied t
 
 **What was hard in Demo Courier:** its SQL builds have hashes and no numbers, so the connector numbers them by time. One change stood in two lists, and had to be joined. A visit on the next day belongs to the same parcel, so counting by date alone would have been wrong.
 
+**The short connector was tested in three ways**, on 28 December 2026:
+
+| Company | What we did | Result |
+| --- | --- | --- |
+| Our test shop (DuckDB) | The same company with a full and a short connector, in six cases | The same number, verdict, causes, counts, groups and headline in all six. 30 lines instead of about 80 |
+| Tadam, a delivery company with its own repository and two schemas | Its full connector and a short one on the same database, in six cases. The repository was not changed | The same verdicts, causes, suspects, counts and fixes in all six. 48 lines instead of 167 |
+| A new repair workshop (PostgreSQL, average hours, higher is worse) | The 30-minute guide, in an empty folder with an installed FAULTLINE | The first connector, not edited, gave PROVEN with the right change. On the way we found and corrected five faults in the command, the check and the guide |
+
+We invented all three and know FAULTLINE well. The guesses will be worse for a company whose tables are less tidy.
+
 ## What does not work yet
 
 - **No login on the page or the approval.** Use it only on one computer.

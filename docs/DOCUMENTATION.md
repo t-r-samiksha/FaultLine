@@ -6,7 +6,7 @@
 | --- | --- |
 | Team | CodeX (Samiksha and Sanjith) |
 | Event | IITM FedEx SMART Center Hackathon: Self-Healing Platform |
-| Last updated | 26 December 2026 |
+| Last updated | 28 December 2026 |
 
 > The LLM suggests, our code proves, and a human decides.
 
@@ -359,6 +359,8 @@ flowchart LR
 
 Every connector provides the same functions. The exact list, with what each one must return, is in `faultline/connectors/base.py`.
 
+**The short way:** a company says only what it has (its number, its records, its steps, runs and changes, and what may be copied), and `faultline/connectors/company.py` answers every function from that. A kind of change that is not in our list counts as able to alter anything, so it is never dropped wrongly. The full way stays for special cases, and a short connector can replace single functions. `docs/INSIDE.md` shows how the parts fit together.
+
 | Part | Used for |
 | --- | --- |
 | `name`, `title`, `main_metric`, `metrics`, `record_words`, `priority_limit` | The platform's names and words, and the limit for severity (section 10.1) |
@@ -472,7 +474,8 @@ FaultLine/
 ├── faultline/
 │   ├── names.py                # tables in several schemas
 │   ├── cli.py, load.py         # the command `faultline`, and loading the company's connector
-│   ├── new_connector.py, templates/    # the starter files for a company
+│   ├── new_connector.py, guess.py, templates/    # the first files for a company, with guesses from its tables
+│   ├── hints.py                        # what to write for a part that is missing
 │   ├── page/                   # the built web page, so a company needs no Node
 │   ├── investigate.py          # one investigation from start to end
 │   ├── again.py                # another round, after an engineer sent it back with a note
@@ -1819,7 +1822,7 @@ The company's own programs use `PIPELINE_DB_URL` and, for the website, `FAULTLIN
 | `python manage.py apply INC-0007.patch` | Apply an approved patch as the company, and run the pipeline |
 | `python -m mini_fedex_site` | Start the company's website |
 | `pip install -e .` | The command `faultline`, from this folder |
-| `faultline new-connector` | Starter connector, test, sandbox and `.env` for a new company |
+| `faultline new-connector` | Asks for a read-only login, looks at the tables, and writes a first short connector with marked guesses, its test, a sandbox and `.env`. `--full` writes the long example |
 | `faultline investigate` | One investigation in the terminal. Add `--connector demo_connectors.demo_courier:DemoCourierConnector` for the second company |
 | `faultline again INC-0007 --note ... --name ...` | Investigate again with a note |
 | `faultline fix INC-0007` | Draft and test fixes. Add `--try STEP=FILE` for your own SQL |

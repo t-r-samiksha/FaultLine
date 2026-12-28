@@ -88,7 +88,7 @@ def test_the_check_says_what_to_write_for_each_missing_part(tmp_path):
     state = {item.name: item for item in found.items}
     assert found.can_start and state["Test run in the sandbox"].state == "ready", state["Test run in the sandbox"].text
     assert state["The number"].hint is None and "Published(" in state["The number as first published"].hint.example
-    assert set(state) == set(HINTS) and {f"Earlier versions of {words}" for words in KINDS.values()} <= set(HINTS)      # no part without a hint
+    assert set(state) == set(HINTS) - {"The parts of the connector"} and {f"Earlier versions of {words}" for words in KINDS.values()} <= set(HINTS)      # no part without a hint
 
 
 def test_doing_what_the_hint_for_settings_says_makes_the_part_ready(tmp_path):
@@ -102,3 +102,28 @@ def test_doing_what_the_hint_for_settings_says_makes_the_part_ready(tmp_path):
         earlier_versions(shop, "config")
     with WithSetting(str(tmp_path / "shop.duckdb")) as shop:
         assert earlier_versions(shop, "config").startswith("Kept.") and earlier_versions(shop, "code").startswith("Kept.")
+
+
+def test_the_check_names_the_part_that_cannot_be_read_and_not_another_one(tmp_path):
+    from faultline.connect import check_connection
+
+    class Broken(ShortShop):
+        runs = Runs("SELECT run_no AS run FROM your_table")
+        steps = Steps("SELECT step, version FROM sql_versions")
+    make("normal", tmp_path / "shop.duckdb")
+    first = check_connection(Broken, str(tmp_path / "shop.duckdb"), "postgresql://nobody@127.0.0.1:1/none").items[1]
+    assert first.name == "The parts of the connector" and first.state == "missing"
+    assert "`runs`" in first.text and "your_table" in first.text and "`steps` has no column sql" in first.text and "`number`" not in first.text and first.hint
+
+
+def test_a_kind_of_change_that_we_do_not_know_stops_nothing_and_the_check_says_it(tmp_path):
+    from faultline.connect import change_log
+
+    class OtherWords(ShortShop):
+        changes = Changes("""SELECT ref, layer, target, summary, before_ref, after_ref, went_live AS effective_at FROM releases
+UNION ALL SELECT 'X-1', 'website', 'opening text', 'New words', 'a', 'b', max(went_live) FROM releases""")
+    make("proven", tmp_path / "shop.duckdb")
+    with OtherWords(str(tmp_path / "shop.duckdb")) as shop:
+        assert "website" in change_log(shop, {"day": DAY})
+        run = investigate(shop, "revenue", folder=tmp_path / "runs")
+    assert run.verdict.verdict == "PROVEN" and "X-1" in {s.change_ref for s in run.suspects} and "X-1" not in {s.change_ref for s in run.suspects if s.suspect_id in run.verdict.cause_ids}

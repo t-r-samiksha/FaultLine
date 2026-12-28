@@ -36,8 +36,8 @@ def test_every_function_answers(connector, tmp_path):
 
 
 def test_no_private_number_reaches_the_sandbox(connector):
-    """CHANGE: name a source table and its private column. No real value may be in the copy."""
-    table, private = "orders", "order_no"
+    """The first private column that the connector names. With a full connector, write your own table and column here. No real value may be in the copy."""
+    table, private = next(((t, copy.private[0]) for t, copy in getattr(connector, "copies", {}).items() if copy.private), ("orders", "order_no"))
     with connector() as platform:
         day = max(row["day"] for row in platform.metric_history(platform.main_metric, 7).result)
         real = {str(row[0]).encode() for row in platform.conn.execute(f"SELECT {private} FROM {table} LIMIT 1000").fetchall()}

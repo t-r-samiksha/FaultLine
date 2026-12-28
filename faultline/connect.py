@@ -68,6 +68,7 @@ class NotPossible(Exception):
 def check_connection(connector, url: str | None = None, sandbox_url: str = SANDBOX_URL) -> Connection:
     """connector is a class. Every question gets its own connection, so one that fails cannot spoil the next."""
     found, facts = Connection(platform=connector.name, platform_title=connector.title, systems=all_systems(connector)), {}
+    broken: list[str] = []
 
     def ask(name: str, question) -> bool:
         try:
@@ -79,12 +80,20 @@ def check_connection(connector, url: str | None = None, sandbox_url: str = SANDB
             state, text = "not possible", str(problem)
         except psycopg.Error as error:
             state, text = "missing", f"The platform answered: {error.diag.message_primary or type(error).__name__}"
+        except Exception as error:      # another database has errors of its own. After a part that cannot be read, they only follow from it
+            if not broken:
+                raise
+            state, text = "missing", f"The platform answered: {str(error).splitlines()[0]}"
         found.items.append(Item(name=name, state=state, text=text, hint=None if state == "ready" else HINTS.get(name)))
         return state == "ready"
 
     if not ask("Read-only login", only_reads):
         found.best = ["None. FAULTLINE does not start without a login that can read and cannot write"]
         return found
+    with connector(url) as platform:
+        broken = getattr(platform, "broken_parts", list)()
+    if broken:                      # said first, because every answer below depends on them
+        found.items.append(Item(name="The parts of the connector", state="missing", text=". ".join(broken), hint=HINTS["The parts of the connector"]))
     number = ask("The number", lambda p: the_number(p, facts))
     if number:
         ask("Days without a number", lambda p: no_day_left_out(p, facts))
@@ -229,7 +238,9 @@ def change_log(platform, facts: dict) -> str:
         raise Missing("Not found. Only changes that the platform's own tables show can be named")
     logged = sum(bool(row["logged"]) for row in fact.result)
     more = len(fact.result) - logged
-    return f"{count(logged, 'change')} in the last 30 days" + (f", and {more} that nobody logged" if more else "")
+    unknown = sorted({row["own_layer"] for row in fact.result if row.get("own_layer")})
+    note = f". The guide has no layer {', '.join(unknown[:5])}, so such a change counts as able to alter anything" if unknown else ""
+    return f"{count(logged, 'change')} in the last 30 days" + (f", and {more} that nobody logged" if more else "") + note
 
 
 def team_notes(platform, facts: dict) -> str:

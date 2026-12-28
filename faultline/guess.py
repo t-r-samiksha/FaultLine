@@ -17,6 +17,8 @@ ROWS = 2000                 # how many rows of a table are looked at
 IS_SQL = re.compile(r"^\s*(?:--[^\n]*\n\s*)*(?:with|select)\b", re.IGNORECASE)
 PERSONAL = re.compile(r"(?:^|_)(?:name|email|mail|phone|mobile|address|birth\w*|passport|account|card|iban|user|author|person)(?:_|$)", re.IGNORECASE)
 GOOD_STATES, BAD_STATES = {"success", "succeeded", "ok", "done", "completed", "finished", "passed"}, {"failed", "failure", "error", "errored"}
+VERSION = r"version|(?:^|_)rev(?:ision)?(?:_|$)"
+LENGTH = re.compile(r"(?:^|_)(second|minute|hour)s?(?:_|$)|duration|waiting", re.IGNORECASE)
 OWN = {"pg_catalog", "information_schema", "pg_toast"}
 
 
@@ -107,7 +109,7 @@ def guess(tables: list[Table]) -> dict[str, Part]:
         others = [c for c in steps.of("text") if c != body]
         step = steps.named(r"^(?:step|job|task|model|name)", "text") if others else None
         step = step if step and step != body else next(iter(sorted(others, key=lambda c: len(set(steps.values(c))))), None)
-    version = steps and (steps.named("version", "whole") or next(iter(steps.of("whole")), None))
+    version = steps and (steps.named(VERSION, "whole") or next(iter(steps.of("whole")), None))
     if not (steps and step and version):
         steps = None
         parts["steps"] = Part(['steps = Steps("SELECT step, version, body AS sql FROM your_table")'])
@@ -139,10 +141,10 @@ def runs_in(table: Table, steps: set) -> tuple[Table, Part] | None:
     if not (step and times and state):
         return None
     run = table.named(r"run|build|batch", "whole", "text") or table.named(r"id$|no$", "whole", "text")
-    version = table.named("version", "whole")
+    version = table.named(VERSION, "whole")
     if not (run and version):
         return None
-    start, end = table.named(r"start|began|begin", "time") or times[0], table.named(r"finish|end|complet|done", "time") or times[-1]
+    start, end = table.named(r"start|began|begin|begun", "time") or times[0], table.named(r"finish|(?:^|_)end|complet|done", "time") or times[-1]
     message = table.named(r"message|error", "text")
     chosen = [f"{as_name(run, "run")}", f"{as_name(step, "step")}", f"{as_name(version, "version")}", f"{as_name(state, "status")}", f"{as_name(start, "started_at")}", f"{as_name(end, "finished_at")}"]
     chosen += [f"{as_name(message, "message")}"] if message else []
@@ -153,7 +155,7 @@ def runs_in(table: Table, steps: set) -> tuple[Table, Part] | None:
 
 
 def changes_in(table: Table, steps: set, kept: Part) -> tuple[Table, Part] | None:
-    before, after, when = table.named(r"before|old|previous|from", "text", "whole"), table.named(r"after|new|to_", "text", "whole"), next(iter(table.of("time")), None)
+    before, after, when = table.named(r"before|old|previous|from|^was", "text", "whole"), table.named(r"after|new|to_|^became|^now", "text", "whole"), next(iter(table.of("time")), None)
     target = next((c for c in table.of("text") if steps & set(table.values(c))), None) or table.named(r"target|item|object|what", "text")
     if not (before and after and when and target) or before == after:
         return None
@@ -173,11 +175,13 @@ def number_in(table: Table) -> Part | None:
         return None
     column = numbers[0]
     values = [float(v) for v in table.values(column)]
+    length = LENGTH.search(column)
     percent = re.search(r"pct|percent|perc", column, re.IGNORECASE)
-    kind = "percent" if percent else "rate" if values and max(values) <= 1 and min(values) >= 0 else "count" if table.columns[column] == "whole" else "amount"
+    kind = "percent" if percent else "duration" if length else "rate" if values and max(values) <= 1 and min(values) >= 0 else "count" if table.columns[column] == "whole" else "amount"
+    unit = f', unit="{length[1].lower()}s"' if kind == "duration" and length[1] else ""
     title = column.replace("_", " ").strip().capitalize().replace('"', "'")
     more = f". Other numbers there: {', '.join(numbers[1:])}" if numbers[1:] else ""
-    return Part([f'number = TheNumber({column!r}, "{title}", step={table.name!r}, kind="{kind}", bad="lower",', f'                   sql="SELECT {as_name(day, "day")}, {as_name(column, "value")} FROM {table.called}")'],
+    return Part([f'number = TheNumber({column!r}, "{title}", step={table.name!r}, kind="{kind}"{unit}, bad="{'higher' if kind == 'duration' else 'lower'}",', f'                   sql="SELECT {as_name(day, "day")}, {as_name(column, "value")} FROM {table.called}")'],
                 f"{table.name} has one row for each day{more}. Check the kind, add unit=\"...\" for an amount, and say whether lower or higher is bad")
 
 
@@ -215,14 +219,16 @@ def copies_of(sources: list[Table], texts: list[str], source: Table | None, reco
     if not chosen:
         return Part(["copies = {\"your_source_table\": Copy(private=[\"your_id\"])}"])
     code = ["copies = {"]
+    date_column = source and next(iter(source.of("date")), None)
+    clock = source and next(iter(source.of("time")), None)
+    on_days = f"{safe(date_column)} = ANY(%s)" if date_column else f"CAST({safe(clock)} AS date) = ANY(%s)" if clock else None
     for table in chosen:
         private = [c for c in table.columns if c == record or PERSONAL.search(c) and table.columns[c] in ("text", "whole")]
         said = [f"private={private!r}"] if private else []
-        day = source and next(iter(source.of("date")), None)
-        if day and table is source:
-            said.append(f"day={day!r}")
-        elif day and record in table.columns:
-            said.append(f'where="{safe(record)} IN (SELECT {safe(record)} FROM {source.called} WHERE {safe(day)} = ANY(%s))"')
+        if table is source and on_days:
+            said.append(f"day={date_column!r}" if date_column else f'where="{on_days}"')
+        elif on_days and record in table.columns:
+            said.append(f'where="{safe(record)} IN (SELECT {safe(record)} FROM {source.called} WHERE {on_days})"')
         name = f"{table.schema}.{table.name}" if table.several else table.name
         code.append(f"    {name!r}: Copy({', '.join(said)}),")
     return Part(code + ["}"], "these source tables are read by your steps. PLEASE READ: every private column must be in private=[...]. We looked only at the names of the columns")

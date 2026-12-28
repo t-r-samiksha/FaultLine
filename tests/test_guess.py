@@ -82,3 +82,22 @@ def test_a_login_without_tables_gets_the_words_to_fix_it(tmp_path):
     duckdb.connect(str(tmp_path / "empty.duckdb")).close()
     with pytest.raises(PlatformError, match="GRANT SELECT"):
         look(str(tmp_path / "empty.duckdb"))
+
+
+def workshop() -> list[Table]:
+    """Other words for the same things: rev, begun_at, was and became, a time instead of a day, and a number in hours."""
+    day = lambda n: f"2030-01-{n + 1:02}"       # noqa: E731
+    return [Table("w", "repairs", {"repair_id": "whole", "received_at": "time", "part": "text"}, [{"repair_id": n, "received_at": f"{day(n % 28)}T0{n % 9}:00:00", "part": "ab"[n % 2]} for n in range(60)]),
+            Table("w", "hours", {"day": "date", "avg_hours": "number"}, [{"day": day(n), "avg_hours": 2.5} for n in range(28)]),
+            Table("w", "models", {"model": "text", "rev": "whole", "body": "text"}, [{"model": "hours", "rev": 1, "body": "SELECT * FROM repairs"}]),
+            Table("w", "builds", {"build_id": "whole", "model": "text", "rev": "whole", "state": "text", "begun_at": "time", "ended_at": "time"},
+                  [{"build_id": 1, "model": "hours", "rev": 1, "state": "done", "begun_at": "2030-01-28T20:00:00", "ended_at": "2030-01-28T20:05:00"}]),
+            Table("w", "log", {"no": "text", "what": "text", "was": "text", "became": "text", "at": "time"}, [{"no": "W-1", "what": "hours", "was": "0", "became": "1", "at": "2030-01-20T09:00:00"}])]
+
+
+def test_other_words_for_the_same_things_are_understood():
+    code = {name: "\n".join(part.code) for name, part in guess(workshop()).items()}
+    assert "begun_at AS started_at, ended_at AS finished_at" in code["runs"] and "rev AS version" in code["runs"] and 'success="done"' in code["runs"]
+    assert "was AS before_ref, became AS after_ref" in code["changes"] and "no AS ref" in code["changes"]
+    assert 'kind="duration", unit="hours", bad="higher"' in code["number"]
+    assert 'where="CAST(received_at AS date) = ANY(%s)"' in code["copies"]

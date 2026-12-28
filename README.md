@@ -134,14 +134,14 @@ FAULTLINE is a Python package. This installs the framework and its web page, and
 
 ```
 python -m pip install "git+https://github.com/t-r-samiksha/FaultLine"
-faultline new-connector        a starter connector, its test, a sandbox and a .env in this folder
-faultline check                what is ready, what is missing, and the best verdict that is possible
+faultline new-connector        looks at your tables with a read-only login, and writes a first connector with marked guesses
+faultline check                what is ready, and for each missing part what to write, with an example
 faultline start                the watcher and the page, on this computer only
 ```
 
 Always use the full address: the short name on PyPI may belong to somebody else.
 
-Everything about a platform is in one file that stays in your own code, its connector: how to read its numbers, steps, changes and jobs, and how to undo a change in the sandbox. The setting `FAULTLINE_CONNECTOR=company_connector:Connector` loads it. The engine knows no platform. [docs/INTEGRATION.md](docs/INTEGRATION.md) has every step, and what does not work yet.
+Everything about a platform is in one file that stays in your own code, its connector: how to read its numbers, steps, changes and jobs, and how to undo a change in the sandbox. The setting `FAULTLINE_CONNECTOR=company_connector:Connector` loads it. The engine knows no platform. A short connector is about 30 to 50 lines: you say what you have, and FAULTLINE writes the queries. [Connect your first company in 30 minutes](docs/INTEGRATION.md#connect-your-first-company-in-30-minutes) has every step, and the guide also says what does not work yet.
 
 Our two demo companies are loaded in the same way, from [`demo_connectors/`](demo_connectors). The second one, **Demo Courier**, is only here to prove that the engine is not tied to one company. With the [development setup](#develop):
 
@@ -258,6 +258,7 @@ After a change in `web/`, run `npm --prefix web run build:package`. It builds th
 | [docs/RESULTS.md](docs/RESULTS.md) | The benchmark, with every miss |
 | [docs/traces/](docs/traces/README.md) | The full reasoning trace of every incident |
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | How to connect another system |
+| [docs/INSIDE.md](docs/INSIDE.md) | How FAULTLINE works inside, and how to add a check or a database |
 | [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) | The whole design |
 | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | A five-minute live demo |
 | [USAGE.md](USAGE.md) | Models, prompts, tokens, cost and outside services |

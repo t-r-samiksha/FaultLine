@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Iterator
 
+from ..formats import Layer
 from .base import Check, DomainCheck, Fact, NotAvailable, Number, PlatformError, SettingFix, Undo
 from .duck import DuckDbConnector
 from .postgres import PostgresConnector, describe_error
@@ -149,6 +150,10 @@ class Setting:
 
 
 NEEDED = {"number": TheNumber, "records": Records, "steps": Steps, "runs": Runs, "changes": Changes}
+COLUMNS = {"number": ["day", "value"], "records": ["day", "record", "result", "happened_at"], "steps": ["step", "version", "sql"],
+           "runs": ["run", "step", "version", "status", "started_at", "finished_at"], "changes": ["ref", "layer", "target", "summary", "before_ref", "after_ref", "effective_at"],
+           "published": ["day", "run", "value"], "notes": ["ref", "at", "author", "text"]}
+LAYERS = {layer.value for layer in Layer}
 ALSO_FUNCTIONS = ("schemas", "changes", "undo", "notes")    # a company says these, and base.py has a function of the same name
 
 
@@ -202,6 +207,25 @@ class Described:
     def _safe(self, text: str) -> str:
         """The company's own SQL, for a query that also has parameters."""
         return text.replace("%", "%%")
+
+    def broken_parts(self) -> list[str]:
+        """For the connection check: each part whose query does not run, or that has no column which is needed. Otherwise another part gets the blame."""
+        found = []
+        for name, needed in COLUMNS.items():
+            part = self.said.get(name) or getattr(self, name, None)
+            if not isinstance(getattr(part, "sql", None), str):
+                continue
+            try:
+                with self.conn.transaction():
+                    there = {column.name for column in self.conn.execute(f"SELECT * FROM ({part.sql}) part LIMIT 0").description}
+            except Exception as error:      # each kind of database has its own
+                found.append(f"`{name}` cannot be read: {str(error).splitlines()[0]}")
+                continue
+            if name == "records":
+                needed = [*needed, *self.records.groups, *(more for more in (self.records.priority, self.records.value) if more)]
+            if missing := [column for column in needed if column not in there]:
+                found.append(f"`{name}` has no column {', '.join(missing)}")
+        return found
 
     # --- The number ---
 
@@ -331,6 +355,8 @@ count(*) FILTER (WHERE {self._bad(metric)} AND {self._important()}) AS priority_
         ran = dict(self.conn.execute(self._safe(f"SELECT step, max(version) FROM ({self.runs.sql}) every_run") + " WHERE status = %s GROUP BY 1", (self.runs.success,)).fetchall()) if fact.result else {}
         newest = {change["target"]: change["ref"] for change in fact.result}        # oldest first, so the last one stays
         for change in fact.result:
+            if change["layer"] not in LAYERS:       # careful: it counts as able to change anything, so it is never dropped wrongly
+                change |= {"layer": "infra", "own_layer": str(change["layer"])}
             after = version_in(change.get("after_ref")) if change["layer"] == "code" else None
             change |= {"before_ref": change.get("before_ref"), "after_ref": change.get("after_ref"), "logged": change.get("logged", True),
                        "newest": newest[change["target"]] == change["ref"],
