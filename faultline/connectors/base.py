@@ -96,7 +96,7 @@ class DomainCheck:
 
 
 # What a connector may leave out. An engine that does not find one says that the check was not possible, or leaves the part out.
-OPTIONAL = {"numbers", "history_tables", "published_history", "kept_versions", "notes", "release", "setting_now", "not_read", "other_changes", "code_behind",
+OPTIONAL = {"numbers", "rows_to_copy", "history_tables", "published_history", "kept_versions", "notes", "release", "setting_now", "not_read", "other_changes", "code_behind",
             "open_sandbox", "why_no_replay", "not_given"}
 
 
@@ -212,6 +212,9 @@ class Connector(Protocol):
 
     def metric_sql(self, metric: str) -> str:
         """A query for {day, value} that also works in the sandbox."""
+
+    def rows_to_copy(self, table: str, days: list[date]) -> int | None:
+        """About how many rows copy_table would give. Leave it out if you cannot tell quickly. Then the copy stops at a limit instead."""
 
     def record_results_sql(self) -> str:
         """A query, with the day as its parameter, for {record, priority, result} of every record due that day.

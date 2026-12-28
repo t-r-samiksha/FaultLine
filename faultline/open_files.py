@@ -20,7 +20,7 @@ from pydantic import ValidationError
 from faultline.connectors.base import PlatformError, PlatformUnavailable
 from faultline.connectors.bundle import Bundle
 from faultline.connectors.files import (LAYERS, NAME, NEEDED, OPTIONAL, About, BadFiles, FileRole, FilesConnector, FoundInLog, Plan, guess_layer,
-                                        guess_target, moment)
+                                        guess_target, log_text, moment)
 from faultline.connectors.storage import Storage
 from faultline.env import load_env
 from faultline.investigate import RUNS, investigate, show
@@ -160,7 +160,7 @@ def read_logs(bundle: Bundle, plan: Plan, llm: LLMClient | None) -> tuple[list[F
     for item in plan.files:
         if item.role != "log":
             continue
-        for number, line in enumerate(bundle.text(item.file).splitlines(), 1):
+        for number, line in enumerate(log_text(bundle, item.file).splitlines(), 1):
             at = moment(line, zone)
             if at and A_CHANGE.search(line) and not re.search(r"\b(?:ERROR|FATAL|FAILED|CRITICAL)\b", line):
                 found[item.file, number] = FoundInLog(file=item.file, line=number, quote=line.strip()[:300], layer=guess_layer(line), target=guess_target(line, known), at=at, found_by="rules")
@@ -170,7 +170,7 @@ def read_logs(bundle: Bundle, plan: Plan, llm: LLMClient | None) -> tuple[list[F
         answer = changes_in_logs(llm, {file: "\n".join(lines) for file, lines in rest.items()})
         used = 0
         for change in answer.output.changes if answer.output else []:
-            place = find_line(bundle.text(change.file), change.quote) if change.file in rest else None
+            place = find_line(log_text(bundle, change.file), change.quote) if change.file in rest else None
             at = place and moment(place[1], zone)
             if at and (change.file, place[0]) not in found and change.layer.lower() in LAYERS.values() and change.target and change.target in place[1]:
                 found[change.file, place[0]] = FoundInLog(file=change.file, line=place[0], quote=place[1].strip()[:300], layer=change.layer.lower(), target=change.target[:100], at=at, found_by="ai")
@@ -195,7 +195,7 @@ def confirmed(bundle: Bundle, plan: Plan, name: str) -> Plan:
     lines = {(item.file, item.line) for item in found}
     logs = {item.file for item in plan.files if item.role == "log"}
     for item in plan.found:
-        place = find_line(bundle.text(item.file), item.quote) if item.file in logs else None
+        place = find_line(log_text(bundle, item.file), item.quote) if item.file in logs else None
         at = place and moment(place[1], FilesConnector(bundle, Plan(about=plan.about)).zone)
         if at and (item.file, place[0]) not in lines and item.layer in LAYERS.values() and item.target in place[1]:
             found.append(item.model_copy(update={"line": place[0], "quote": place[1].strip()[:300], "at": at}))

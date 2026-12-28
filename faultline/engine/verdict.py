@@ -8,7 +8,7 @@ from faultline.formats import (ChangedDay, CheckOutcome, CheckResult, Claim, Det
 
 MIN_CHECKS = 2
 # How to say what a job could not use.
-STOPPED_BY = {"outage": "{} was unavailable", "quota": "the limit for {} was used up", "denial": "access to {} was refused"}
+STOPPED_BY = {"outage": "{} was unavailable", "quota": "the limit for {} was used up", "denial": "access to {} was refused", "code": "the program {} had an error"}
 
 
 def decide_verdict(replay: ReplayOutcome, checks: list[CheckResult]) -> tuple[VerdictType, list[str]]:
@@ -279,6 +279,8 @@ def what_happened(run: Investigation) -> list[Claim]:
         if item.changed_days:
             chain.append(Claim(text=f"{item.past_check} ({item.metric}). {how_far(item.changed_days, item.measure)}",
                                evidence_ids=item.evidence_ids[1:2]))
+    if where.few_records:
+        chain.append(Claim(text=where.few_records, evidence_ids=where.few_records_evidence))
     for step in where.steps:
         if step.name == where.first_bad_step:
             chain.append(Claim(text=f"It goes wrong at {step.name}. {step.finding}", evidence_ids=step.evidence_ids))

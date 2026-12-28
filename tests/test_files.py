@@ -252,7 +252,7 @@ def send_zip(api, data, kind="application/zip"):
 def test_files_through_the_api(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "")
     with Api(tmp_path, platform_url=NOWHERE) as api:
-        assert api.get("/files")["items"] == ["complete.zip", "logs_only", "messy"]
+        assert api.get("/files")["items"] == ["cloud_logs", "complete.zip", "logs_only", "messy", "program_error"]
         assert api.ask("/files/open", {"name": "../tests"})[0] == 404
         status, found = api.ask("/files/open", {"name": "logs_only"})
         assert status == 200 and found["standard"]

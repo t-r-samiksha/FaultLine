@@ -12,6 +12,10 @@ from faultline.names import Layout, Places, own_schemas
 SANDBOX_URL = os.getenv("SANDBOX_DB_URL", "postgresql://sandbox:sandbox@127.0.0.1:5435/sandbox")
 
 
+MAX_ROWS = 5_000_000        # of one table. More would fill the disk and take longer than anybody waits
+MAX_BYTES = 1_000_000_000   # of all tables together
+
+
 class SandboxError(Exception):
     """The sandbox could not be used, or one run failed. step and error say where and why a run failed."""
 
@@ -45,7 +49,8 @@ class Sandbox:
 
     def load(self, connector, tables: list[str], days: list[date]) -> Fact:
         """Copy the raw tables. The evidence keeps only the row counts."""
-        counts, self.places = [], places_of(connector)
+        not_too_big(connector, tables, days)
+        counts, copied, self.places = [], 0, places_of(connector)
         for schema in own_schemas(self.places, self.inputs).values():
             self.conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(schema)))
         for table in tables:
@@ -54,6 +59,9 @@ class Sandbox:
             with self.conn.cursor() as cursor:
                 with cursor.copy(sql.SQL("COPY {} FROM STDIN").format(name)) as copy:
                     for block in blocks:
+                        copied += len(block)
+                        if copied > MAX_BYTES:
+                            raise SandboxError(f"The copy was stopped at {table}, because the tables hold more than {MAX_BYTES // 1_000_000} MB for these days. Nothing was replayed")
                         copy.write(block)
                 counts.append({"table": table, "rows": cursor.rowcount})
             self.conn.execute(sql.SQL("ANALYZE {}").format(name))
@@ -118,6 +126,15 @@ class Sandbox:
             raise SandboxError(type(error).__name__, step, f"ERROR: {layout.in_company_words(error.diag.message_primary or str(error))}") from error
         finally:
             self.conn.rollback()
+
+
+def not_too_big(connector, tables: list[str], days: list[date]) -> None:
+    """Say it before the copy starts, if the connector can count. Otherwise the copy itself stops at a limit."""
+    count = getattr(connector, "rows_to_copy", None)
+    for table in tables if count else ():
+        rows = count(table, days)
+        if rows is not None and rows > MAX_ROWS:
+            raise SandboxError(f"{table} has about {rows:,} rows for these days, and at most {MAX_ROWS:,} are copied to the sandbox. Nothing was copied, so nothing was replayed")
 
 
 def places_of(connector) -> Places:

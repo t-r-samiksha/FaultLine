@@ -67,14 +67,15 @@ def count_records(connector, log, results: dict[frozenset, list[tuple] | None], 
     day, reasons, ids = run.detection.day, [], []
     due, replayed = None, [r.evidence_id for r in run.replay.runs] if run.replay else []
     proven = run.replay is not None and run.replay.proven
-    if known or run.detection.actual is None or proven:
+    partly = part_that_moved(run) if not proven else []
+    if known or run.detection.actual is None or proven or partly:
         fact, evidence_id = known or (connector.records_due(day), None)
         ids.append(evidence_id or log.record(fact))
         due = {row["priority"]: row["records"] for row in fact.result} or None
     if run.detection.actual is None:
         reasons.append("Today's number is missing. " + (f"{sum(due.values())} {words['records']} were due" if due else
                                                         f"How many {words['records']} were due is not known"))
-    if not proven:
+    if not proven and not partly:
         reasons.append(f"Impact is not available, because no cause was proven (verdict: {run.verdict.verdict})")
     impact = Impact(day=day, available=False, due=sum(due.values()) if due else None, due_by_priority=due or {},
                     reasons=reasons, evidence_ids=ids or run.detection.evidence_ids + replayed)
@@ -86,7 +87,7 @@ def count_records(connector, log, results: dict[frozenset, list[tuple] | None], 
     runs = {frozenset(r.changes_on + r.older_on): r for r in run.replay.runs}
     bad_run = runs[frozenset(everything)]
     problems = []
-    for undone, label in comparisons(run.replay.cause_sets or [run.replay.cause_ids], names):
+    for undone, label in comparisons([partly] if partly else run.replay.cause_sets or [run.replay.cause_ids], names)[:1 if partly else None]:
         on = frozenset(everything) - set(with_later(run.suspects, undone))
         try:
             if on not in runs:
@@ -105,11 +106,15 @@ def count_records(connector, log, results: dict[frozenset, list[tuple] | None], 
         impact.reasons.append(f"Impact is not available, because {problems[0]}")
         return impact
     impact.available, impact.compared_runs = True, [bad_run.run_id] + [r.run_id for r in impact.results]
-    impact.causes = each_cause(run, results, runs, everything, words)
+    impact.causes = [] if partly else each_cause(run, results, runs, everything, words)
+    impact.partly = bool(partly)
     impact.evidence_ids.append(log.record(Fact(
         "sandbox", f"Compare every record of {day} in {bad_run.run_id} with {', '.join(impact.compared_runs[1:])}",
         [r.model_dump() for r in impact.results] + [c.model_dump() for c in impact.causes])))
     summarise(impact, words)
+    if partly:
+        impact.summary = (f"Undoing {' and '.join(partly)} repairs some {words['records']} and not the others, so it is not the whole cause. "
+                          f"The two are counted separately")
     totals = {total_difference(groups) for groups in ([impact.groups] if impact.groups else [r.groups for r in impact.results])} - {None}
     if len(totals) == 1:
         impact.difference = totals.pop()
@@ -117,6 +122,13 @@ def count_records(connector, log, results: dict[frozenset, list[tuple] | None], 
     elif totals:
         impact.difference_text = " Or: ".join(difference_text(total, run.detection.measure) + "." for total in sorted(totals)).rstrip(".")
     return impact
+
+
+def part_that_moved(run) -> list[str]:
+    """The changes that did damage, although the number stays wrong without them, for example because something real happened too."""
+    if not (run.replay and run.replay.reproduced_live and run.replay.still_bad_with_all_undone) or run.detection.actual is None:
+        return []
+    return max((m.suspect_ids for m in run.replay.moved), key=len, default=[])
 
 
 def each_cause(run, results: dict, runs: dict, everything: list[str], words: dict[str, str]) -> list[CauseImpact]:

@@ -12,6 +12,9 @@ STEPS = {
     "outage": ["Ask the owner of {object} whether it is running, and look at its own log",
                "Check that {account} calls the right address, if {object} was moved",
                "Run {job} again when {object} answers"],
+    "code": ["Show the owner of {object} the error and the change that came before it",
+             "Repair the program, or put its earlier version back, and test it with the input that failed",
+             "Run {job} again, and compare the number with the usual one"],
 }
 
 

@@ -8,6 +8,7 @@ import json
 import re
 import secrets
 from datetime import date, datetime, timedelta, timezone
+from functools import reduce
 from typing import Iterator, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -146,6 +147,29 @@ JOB = re.compile(r"\b(?:job|step|task|model)[\s=:]+[\"']?([A-Za-z]\w*)", re.IGNO
 ACCOUNT = re.compile(r"\b(?:account|user|role)[\s=:]+[\"']?(\w+)", re.IGNORECASE)
 STARTED = re.compile(r"\b(?:start(?:ed|ing)?|running)\b", re.IGNORECASE)
 ENDED = re.compile(r"\b(?:succeeded|finished|completed|done|success)\b", re.IGNORECASE)
+
+
+def readable(line: str) -> str:
+    """One entry of a log in JSON lines, as Google Cloud and others export it, written as an ordinary line. Any other line stays as it is."""
+    if not line.lstrip().startswith("{"):
+        return line
+    try:
+        entry = json.loads(line)
+    except (ValueError, RecursionError):
+        return line
+    inside = lambda *path: reduce(lambda found, name: found.get(name) if isinstance(found, dict) else None, path, entry)      # noqa: E731
+    first = lambda *paths: next((found for path in paths if isinstance(found := inside(*path), (str, int)) and found != ""), None)      # noqa: E731
+    at, text = first(("timestamp",), ("time",), ("receiveTimestamp",)), first(("textPayload",), ("jsonPayload", "message"), ("protoPayload", "status", "message"), ("message",), ("msg",))
+    if at is None or text is None:
+        return line
+    job = first(("resource", "labels", "job_name"), ("resource", "labels", "service_name"), ("resource", "labels", "function_name"), ("labels", "job"), ("job",))
+    account = first(("protoPayload", "authenticationInfo", "principalEmail"), ("account",))
+    return " ".join(str(part) for part in (at, first(("severity",), ("level",)), job and f"job={job}", account and f"account={account}", " ".join(str(text).split())) if part)
+
+
+def log_text(bundle: Bundle, file: str) -> str:
+    """A log with one ordinary line for each line of the file, so that line numbers stay right."""
+    return "\n".join(map(readable, bundle.text(file).splitlines()))
 
 
 def runs_in_log(table: str, text: str, zone) -> list[dict]:
@@ -291,7 +315,7 @@ class FilesConnector:
 
     def _last_day(self) -> date | None:
         times = [datetime.fromisoformat(row["started_at"]) for row in self._runs()] + [
-            when for item in self._files("log") for line in self.bundle.text(item.file).splitlines() if (when := moment(line, self.zone))]
+            when for item in self._files("log") for line in log_text(self.bundle, item.file).splitlines() if (when := moment(line, self.zone))]
         return max(times).astimezone(timezone.utc).date() if times else None
 
     # --- The steps ---
@@ -310,7 +334,7 @@ class FilesConnector:
                          "error": describe_error(message, account) if state == "failed" and message else None})
         named = {row["job"] for row in rows}
         for item in self._files("log"):         # a log only adds what no table of runs says
-            rows += [{**row, "version": None} for row in runs_in_log(item.file, self.bundle.text(item.file), self.zone) if row["job"] not in named]
+            rows += [{**row, "version": None} for row in runs_in_log(item.file, log_text(self.bundle, item.file), self.zone) if row["job"] not in named]
         return sorted(rows, key=lambda row: row["started_at"])
 
     def job_runs(self, since: datetime, until: datetime) -> Fact:

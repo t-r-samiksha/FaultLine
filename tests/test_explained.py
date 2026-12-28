@@ -138,3 +138,13 @@ def test_the_timeline_is_in_order_and_every_line_has_evidence(tmp_path):
     events = timeline(run)
     assert [e.kind for e in events] == ["run", "change", "first_bad", "run", "detected", "verdict"]
     assert "b failed" in events[3].text and all(e.evidence_ids for e in events)
+
+
+# --- A real event and a wrong change at the same time ---
+
+def test_a_real_event_and_a_wrong_change_are_counted_separately(tmp_path):
+    """Undoing the change moves the number, but it stays wrong, because one record really was bad."""
+    impact = impact_of(tmp_path, [], {"A": ("bad", "bad"), "": ("good", "bad")}, moved=["A"])
+    assert impact.available and impact.partly and {g.name: g.records for g in impact.groups if g.records} == {"wrongly_bad": 1, "truly_bad": 1}
+    assert "not the whole cause" in impact.summary
+    assert not impact_of(tmp_path / "x", [], {"A": ("bad", "bad"), "": ("bad", "bad")}).available       # nothing moved, so nothing is split

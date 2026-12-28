@@ -1,5 +1,6 @@
 """Level 2: drafting, testing, approving and checking a fix. These reset the Mini FedEx data and never use your runs/ folder."""
 import urllib.error
+from datetime import timedelta
 
 import pytest
 
@@ -147,6 +148,32 @@ def test_a_number_that_does_not_recover_is_reported():
         with MiniFedexConnector() as connector:
             recovery = check_recovery(connector, report, package)
     assert recovery.result == "not_recovered" and not recovery.checks["recovered"].passed
+
+
+def test_a_repair_in_another_way_is_judged_by_its_results(tmp_path):
+    """The approval belongs to one SQL text. Whatever else runs is judged by what it gives, and "not recovered" is not final."""
+    load("station_merge")
+    report = investigate_and_check(tmp_path)
+    package = draft(report)
+    good = pipeline_text("fct_on_time")
+    everything_on_time = good.replace("j.delivered_local <= j.promise_date + COALESCE(p.promised_time, TIME '10:30') AS on_time", "true AS on_time")
+    assert everything_on_time != good and package.chosen().before_sha256 != sha(good)
+
+    def deployed(text: str):
+        with settings.connect() as conn:
+            pipeline.deploy(conn, "fct_on_time", text, settings.day_start(settings.TODAY) + timedelta(hours=20))
+            pipeline.run(conn)
+        with MiniFedexConnector() as connector:
+            return check_recovery(connector, report, package)
+
+    hidden = deployed(everything_on_time)               # looks better, and is not right
+    assert hidden.result == "not_recovered" and hidden.another_way
+    package.recovery = hidden
+    with MiniFedexConnector() as connector:
+        assert check_recovery(connector, report, package) == hidden         # the same run is not judged twice
+    right = deployed(good + "\n-- by another hand")
+    assert right.result == "resolved" and right.another_way and "approval does not count" in right.text
+    assert set(right.checks) == {"recovered", "repaired", "honest", "contained"} and all(c.passed for c in right.checks.values())
 
 
 @pytest.mark.parametrize("fault, words", [("hub_storm", "Only a proven cause"), ("renamed_column", "failed job")])

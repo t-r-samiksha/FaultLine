@@ -151,7 +151,7 @@ class ChangedDay(BaseModel):
 class JobError(BaseModel):
     """Why a job stopped, read from its log."""
     job: str
-    kind: str                   # denial, quota, outage, schema or other
+    kind: str                   # denial, quota, outage, schema, code or other
     object: str | None          # what it could not use
     account: str | None
     text: str
@@ -209,6 +209,8 @@ class Location(BaseModel):
     first_bad_step: str | None = None
     steps: list[StepResult] = []
     shared_by_affected: list[SharedValue] = []
+    few_records: str | None = None      # when the day has so few records that chance alone could move a share
+    few_records_evidence: list[str] = []
     priority_bad: int | None = None     # in the shared group, or the whole day if there is none, plus any other wrong number
     first_bad_at: datetime | None = None
     first_bad_evidence: str | None = None
@@ -310,6 +312,7 @@ class Impact(BaseModel):
     results: list[ImpactResult] = []    # one for each run it was compared with, when there is more than one
     difference: float | None = None     # the total of every record in the bad run, less the right total
     difference_text: str | None = None
+    partly: bool = False                # the changes explain only a part. The number is still wrong without them
     causes: list[CauseImpact] = []      # one for each separate cause, when the runs show it
     not_compared: list[str] = []        # comparisons that were not possible, and why
     compared_runs: list[str] = []       # the bad run, then the runs it was compared with

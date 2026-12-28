@@ -64,6 +64,7 @@ class Fix(BaseModel):
     file: str
     patch: str
     patch_sha256: str
+    before_sha256: str | None = None    # what ran when the fix was made. None in older packages
     after_sha256: str       # the SQL or the value as it must be after the patch, so the recovery check knows what ran
     changed_lines: int = 0
     risks: list[str] = []
@@ -97,6 +98,8 @@ class Recovery(BaseModel):
     checks: dict[str, Test] = {}
     evidence: list[Evidence] = []
     at: datetime | None = None          # None in older packages
+    another_way: bool = False           # repaired, but not with the approved fix
+    run_key: str | None = None          # the pipeline run that was judged
 
 
 class Package(BaseModel):
@@ -356,7 +359,7 @@ def propose(connector, report: Investigation, sandbox_url: str = SANDBOX_URL, ow
                 seen.add(patch)
                 fix = Fix(fix_id=f"FIX-{chr(65 + len(fixes))}", title=item.title, drafted_by=item.by, kind="setting" if setting else "sql", step=item.step,
                           file=setting.file if setting else f"models/{item.step}.sql", patch=patch, patch_sha256=sha(patch),
-                          after_sha256=sha(setting.earlier if setting else item.after), risks=item.risks,
+                          before_sha256=sha(setting.now if setting else bench.code[item.step]), after_sha256=sha(setting.earlier if setting else item.after), risks=item.risks,
                           changed_lines=sum(line[0] in "+-" for line in patch.splitlines()[2:]))
                 fixes.append(test_fix(bench, fix, item, before, words))
                 if fix.result == "reject":
@@ -451,10 +454,13 @@ def check_recovery(connector, report: Investigation, package: Package, sandbox_u
     newest, fix = connector.last_run(), package.chosen()
     if newest is None or not newest.finished or newest.key == package.run_key:
         return Recovery(result="waiting", text="Waiting for a pipeline run that uses the approved " + ("setting" if fix.kind == "setting" else "SQL"))
+    if package.recovery and package.recovery.run_key == newest.key:
+        return package.recovery             # this run was judged already
     used = connector.setting_now(fix.file) if fix.kind == "setting" else connector.code_that_ran().get(fix.step)
     if sha(used or "") != fix.after_sha256:
         what = f"{fix.step} does not have the approved value" if fix.kind == "setting" else f"the SQL of {fix.step} is not the approved one"
-        return Recovery(result="waiting", text=f"A new pipeline run has ended, but {what}")
+        changed_since = fix.before_sha256 is not None and sha(used or "") != fix.before_sha256
+        return repaired_another_way(connector, report, sandbox_url, newest.key, what, changed_since)
     with Bench(connector, report, sandbox_url) as bench:
         run = bench.run("What runs now")
         checks = compare(run, bench.good, connector.record_words)
@@ -465,8 +471,46 @@ def check_recovery(connector, report: Investigation, package: Package, sandbox_u
         gap = None if live is None or run["value"] is None else round(abs(live - run["value"]), bench.live.measure.digits)
         checks["matches_sandbox"] = Test(passed=gap is not None and gap <= bench.live.measure.gap, text=f"The platform and the sandbox differ by {gap} {unit}".rstrip())
         good = all(check.passed for check in checks.values())
-        return Recovery(at=datetime.now(timezone.utc), result="resolved" if good else "not_recovered", checks=checks, evidence=bench.new_evidence(),
+        return Recovery(at=datetime.now(timezone.utc), run_key=newest.key, result="resolved" if good else "not_recovered", checks=checks, evidence=bench.new_evidence(),
                         text="The number and the records are right again" if good else "Take the patch back and investigate again")
+
+
+def repaired_another_way(connector, report: Investigation, sandbox_url: str, run_key: str, what: str, changed_since: bool) -> Recovery:
+    """The approved fix does not run. Is the number right all the same? The approval says nothing about what runs now, so only the results count."""
+    numbers = [detect(connector, EvidenceInMemory(report), name, report.detection.wrong_days) for name in connector.watched_metrics(report.detection.metric)]
+    main = next(n for n in numbers if n.metric == report.detection.metric)
+    wrong = [n.metric for n in numbers if n.status != DetectionStatus.NORMAL]
+    about = {"at": datetime.now(timezone.utc), "run_key": run_key, "another_way": True}
+    if main.day != report.detection.day or (wrong and not changed_since):
+        return Recovery(result="waiting", text=f"A new pipeline run has ended, but {what}")
+    recovered = Test(passed=not wrong, text=f"The platform shows {main.actual}" + (f". Not normal: {', '.join(wrong)}" if wrong else ", which is normal"))
+    if wrong:
+        return Recovery(result="not_recovered", checks={"recovered": recovered}, **about, text=f"Something else was tried: {what}. The number is still wrong")
+    first = f"It was repaired in another way than the approved one: {what}. The approval does not count for what runs now. "
+    try:
+        with Bench(connector, report, sandbox_url) as bench:
+            checks = compare(bench.run("What runs now"), bench.good, connector.record_words) | {"recovered": recovered}
+            evidence = bench.new_evidence()
+    except (CannotFix, SandboxError) as problem:
+        return Recovery(result="resolved", checks={"recovered": recovered}, **about,
+                        text=f"{first}The number is normal again. The {connector.record_words['records']} could not be compared ({problem}), so only the number was checked")
+    good = all(check.passed for check in checks.values())
+    return Recovery(result="resolved" if good else "not_recovered", checks=checks, evidence=evidence, **about,
+                    text=first + ("The number and the records are right again" if good else "The number looks normal, but the records are not right"))
+
+
+class EvidenceInMemory:
+    """Look at a number again without writing a report."""
+
+    def __init__(self, report: Investigation):
+        self.count, self.trace = len(report.evidence), self
+
+    def record(self, fact) -> str:
+        self.count += 1
+        return f"EV-{self.count:04d}"
+
+    def rule(self, *_, **__) -> None:
+        pass
 
 
 class Packages:
@@ -485,9 +529,9 @@ class Packages:
         return package and package.status
 
     def waiting(self) -> list[str]:
-        """Incidents with an approved fix that is not known to run yet, newest first."""
+        """Incidents with a decision that are not over, newest first. "Not recovered" is not final: the next run can be right."""
         found = sorted((path.stem for path in self.folder.glob("INC-*.json")), reverse=True)
-        return [incident_id for incident_id in found if self.status(incident_id) in ("approved", "verifying")]
+        return [incident_id for incident_id in found if self.status(incident_id) in ("approved", "verifying", "not_recovered")]
 
     def save(self, package: Package) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)

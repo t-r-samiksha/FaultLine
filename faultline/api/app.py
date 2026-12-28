@@ -356,7 +356,7 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
         found = ask_platform(lambda platform, report: check_recovery(platform, report, package, sandbox_url), package.incident_id)
         if found.result != "waiting":
             package.status = found.result
-        elif package.status == "approved":
+        elif package.status != "verifying":     # nothing new to say
             return
         package.recovery = found
         packages.save(package)

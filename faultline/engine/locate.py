@@ -7,6 +7,7 @@ from statistics import median
 from faultline.engine.detect import MIN_PAST_VALUES, compare, same_weekdays
 from faultline.formats import Location, SharedValue, StepResult
 
+FEW = 0.25                  # of the usual number of records
 MIN_EXPLAINED = 0.8     # a shared value must explain most of the extra bad records
 MIN_LIFT = 1.5          # and hold more of them than its size alone would give
 
@@ -33,6 +34,8 @@ def locate(connector, log, metric: str, day: date, past_changed: bool = False, p
     fact = connector.affected_groups(metric, past + [day])
     groups_id = log.record(fact)
     location.evidence_ids.append(groups_id)
+    location.few_records = few_records(fact.result, day)
+    location.few_records_evidence = location.evidence_ids[-1:] if location.few_records else []
     location.shared_by_affected, location.priority_bad = find_shared(fact.result, day, needed)
     for item in location.shared_by_affected:
         item.evidence_ids = [groups_id]
@@ -93,6 +96,22 @@ def all_priority_bad(rows: list[dict], day: date) -> int | None:
     """Every bad priority record of the day. Each field covers all records, so adding up one field is enough."""
     today = [row for row in rows if row["day"] == day.isoformat()]
     return sum(row["priority_bad"] for row in today if row["field"] == today[0]["field"]) if today else None
+
+
+def few_records(rows: list[dict], day: date) -> str | None:
+    """A share of very few records moves by chance. Each field covers every record, so one field is enough to count them."""
+    counts = defaultdict(dict)
+    for row in rows:
+        found = counts[row["field"]]
+        found[row["day"]] = found.get(row["day"], 0) + row["records"]
+    if not counts:
+        return None
+    by_day = max(counts.values(), key=lambda found: sum(found.values()))
+    today, past = by_day.get(day.isoformat(), 0), [n for d, n in by_day.items() if d != day.isoformat()]
+    if len(past) < MIN_PAST_VALUES or today >= FEW * median(past):
+        return None
+    return (f"{f'Only {today} records' if today else 'No record'} on this day, normally {median(past):.0f}. "
+            + ("With so few, a share can move by chance alone" if today else "So there is nothing to calculate the number from"))
 
 
 def find_shared(rows: list[dict], day: date, needed: int = MIN_PAST_VALUES) -> tuple[list[SharedValue], int | None]:

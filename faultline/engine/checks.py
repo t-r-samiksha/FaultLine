@@ -8,7 +8,7 @@ from faultline.engine.suspects import CLOCK_MARGIN, DATA_LAYERS, named_tables
 from faultline.formats import CheckOutcome, CheckResult, Detection, JobError, Layer, Suspect, SuspectStatus
 
 CLOSE = timedelta(hours=24)
-NOT_IN_SANDBOX = {"denial", "quota", "outage"}      # the sandbox has other permissions, limits and services
+NOT_IN_SANDBOX = {"denial", "quota", "outage", "code"}      # the sandbox has other permissions, limits and services, and runs only SQL
 # These can harm a later step while the step that uses them works, so a working job does not clear them.
 FLOWS_ON = DATA_LAYERS | {Layer.CODE, Layer.SCHEMA}
 SUPPORTS, CONTRADICTS, UNKNOWN = CheckOutcome.SUPPORTS, CheckOutcome.CONTRADICTS, CheckOutcome.UNKNOWN
@@ -103,10 +103,13 @@ def audit(suspect: Suspect, jobs: dict[str, dict]) -> tuple[CheckOutcome, str]:
         suspect.target, suspect.summary, suspect.before_ref, suspect.after_ref))).lower()))
     for job, row in jobs.items():
         error = row["error"]
-        if not error or not error["object"] or not error["account"]:
+        program = bool(error) and error["kind"] == "code"       # a program's error names its file. No account belongs to it
+        if not error or not error["object"] or not (error["account"] or program):
             continue
         later = datetime.fromisoformat(row["started_at"]) >= suspect.effective_at
-        if later and {error["object"].lower(), error["account"].lower()} <= words:
+        if later and {error["object"].lower()} | (set() if program else {error["account"].lower()}) <= words:
+            if program:
+                return SUPPORTS, f"{job} stopped afterwards with an error in {error['object']}, which this change touched"
             return SUPPORTS, f"{job} had a {error['kind']} on {error['object']} for {error['account']} afterwards"
     return UNKNOWN, "No job error names the same object and account"
 

@@ -34,8 +34,11 @@ WHERE c.relkind IN ('r', 'p', 'v', 'f') AND n.nspname NOT IN ('pg_catalog', 'inf
 ERRORS = [("schema", r"column \W?(?:\w+\.)?(\w+)\W? does not exist"),
           ("schema", r"relation \W?(?:\w+\.)?(\w+)\W? does not exist"),
           ("denial", r"permission denied for (?:table|view|relation|schema) \W?(\w+)"),
+          ("quota", r"quota exceeded for .*?\bof service \W?(\w+)"),        # as Google Cloud writes it
           ("quota", r"quota exceeded for \W?(\w+)"),
-          ("outage", r"(\w+)\W? is (?:unavailable|unreachable)")]
+          ("outage", r"(\w+)\W? is (?:unavailable|unreachable)"),
+          # A program that is not SQL. The error names its file.
+          ("code", r"(?:\w*(?:Error|Exception)\b.*?\W|\bFile \W(?=.*(?:Error|Exception))(?:[\w.-]*/)*)([\w-]+)\.(?:py|js|ts|java|kt|go|rb|cs|php|scala)\b")]
 
 # The current time would give another answer in the sandbox. age() with one value also uses today.
 CURRENT_TIME = re.compile(
