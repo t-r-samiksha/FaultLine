@@ -111,7 +111,7 @@ function Lead({ report, isSaved, running, fromFiles }: { report: Report; isSaved
         <p className={`verdict ${look.look}`}>{look.text}</p>
         {verdict?.confidence && <p>{verdict.confidence} confidence</p>}
         {d?.status === "incident" && (d.severity || !running) && <p>Severity {d.severity ?? "not available"}</p>}
-        {d?.status === "incident" && !!report.domains?.length && <p>What failed: {report.domains.map((x) => x.name).join(", ")}</p>}
+        {d?.status === "incident" && !!report.domains?.length && <p className="failed-part">What failed: {report.domains.map((x) => x.name).join(", ")}</p>}
         {!report.fix?.match(/^(approved|verifying|resolved|not_recovered)$/) && report.recovery && <p className={report.recovery.result === "resolved" ? "ok-text" : "bad-text"}><b>{report.recovery.result === "resolved" ? "Recovered" : "Not recovered"}</b></p>}
         {report.fix === "resolved" && <p className="ok-text"><b>{FIX_WORDS.resolved}</b></p>}
         {!isSaved && !running && !fromFiles && proven && <a className="button" href={`/incidents/${report.incident_id}/approval`}>{report.fix ? "Open the fix" : "Draft and test a fix"}</a>}
