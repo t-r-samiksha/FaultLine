@@ -340,9 +340,25 @@ def find_causes(ids: list[str], runner: Runner, outcome: ReplayOutcome) -> None:
     outcome.confirmed_separately = confirmed and len(causes) > 1
     if confirmed:
         find_small_damage(rest, flat(rest), runner, outcome)
+        run_what_is_counted(ids, runner, outcome)
     if not outcome.confirmed_both_ways:
         sets = " and ".join("+".join(cause) for cause in named)
         outcome.missing.append(f"No single undo fixes the number. Sets that each break it: {sets}")
+
+
+def run_what_is_counted(ids: list[str], runner: Runner, outcome: ReplayOutcome) -> None:
+    """The search undoes every change of a thing at once. The counts and the recovery check undo only the change that broke it and what came after it.
+
+    These are other runs only when a thing was changed more than once. All others were made before, and are not repeated."""
+    causes = outcome.cause_sets
+    without = lambda undone: [i for i in ids if i not in with_later(runner.suspects, undone)]       # noqa: E731
+    if not runner.is_good(without([i for cause in causes for i in cause]), "Undo only what broke it"):
+        outcome.confirmed_both_ways = outcome.confirmed_separately = False      # together they are not normal, so this is no proof
+        return
+    for cause in causes:
+        others = [i for other in causes if other is not cause for i in other]
+        for undone in [others] * bool(others) + [others + [i] for i in cause] * (len(cause) > 1):
+            runner.try_set(without(undone), f"Undo {' and '.join(undone)}, to count the records")
 
 
 def who_broke_it(group: list[str], base: list[str], runner: Runner) -> str | None:

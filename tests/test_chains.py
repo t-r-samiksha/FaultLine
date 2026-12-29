@@ -156,3 +156,30 @@ def test_what_is_linked():
     assert {s.suspect_id: s.replaced_by for s in company.suspects} == {"a": "b", "b": None, "c": None, "d": None}
     assert with_later(company.suspects, ["a"]) == ["a", "b"] and with_later(company.suspects, ["d"]) == ["d"]
     assert list(company.undos) == ["d", "c", "b", "a"]      # the newest is undone first
+
+
+def undone_together(company, outcome, ids) -> bool:
+    """Is there a run in which exactly these changes, and what was built on them, are undone?"""
+    on = {s.suspect_id for s in company.suspects} - set(with_later(company.suspects, ids))
+    return any(set(run.changes_on) == on for run in outcome.runs)
+
+
+@pytest.mark.parametrize("layer", ["code", "config"])
+def test_every_count_of_separate_causes_has_its_run_when_a_thing_was_repaired_before(layer, tmp_path):
+    """A setting was wrong, was put back and is wrong again, and one pair is harmful together. The counts and the recovery check need these states."""
+    company = Company(("wrong", "limit", "14", "4"), ("corrected", "limit", "4", "14"), ("again", "limit", "14", "5"),
+                      ("merge", "places", "two", "one"), ("simpler", "rule", "v1", "v2"), layer=layer,
+                      damage=lambda s: 5 * (s["limit"] != "14") + 6 * (s["places"] == "one" and s["rule"] == "v2"))
+    outcome = company.search(tmp_path)
+    assert verdict(outcome) == "PROVEN" and sorted(map(sorted, outcome.cause_sets)) == [["again"], ["merge", "simpler"]]
+    for undone in (["again", "merge", "simpler"], ["again"], ["merge", "simpler"], ["again", "merge"], ["again", "simpler"]):
+        assert undone_together(company, outcome, undone), undone
+    assert all(s["limit"] != "4" for s in company.states)
+
+
+def test_a_pair_with_a_thing_that_was_repaired_before_can_be_counted(tmp_path):
+    company = Company(("wrong", "rule", "v1", "v2"), ("back", "rule", "v2", "v1"), ("again", "rule", "v1", "v3"), ("merge", "places", "two", "one"), layer="config",
+                      damage=lambda s: 9 * (s["places"] == "one" and s["rule"] == "v3"))
+    outcome = company.search(tmp_path)
+    assert verdict(outcome) == "PROVEN" and outcome.cause_ids == ["again", "merge"]
+    assert undone_together(company, outcome, ["again", "merge"])

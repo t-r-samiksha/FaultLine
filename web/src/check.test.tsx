@@ -42,3 +42,9 @@ it("shows what was the same as in an earlier incident, as a hint", () => {
 it("ends a sentence once, and writes a size", () => {
   expect([sentence("Gone"), sentence("Gone!"), sizeText(120), sizeText(2_400_000)]).toEqual(["Gone.", "Gone!", "1 KB", "2.4 MB"]);
 });
+
+it("does not claim a test when nothing was tested", () => {
+  const report = { suspects: [{ suspect_id: "SUS-02", summary: "Shorter check" }], replay: { ran: false, runs: [] },
+    seen_before: { incident_id: "INC-0001", title: "223 orders", step: null, groups: [], suspect_ids: ["SUS-02"], causes: ["A"] } } as unknown as Report;
+  expect(renderToStaticMarkup(<SeenBefore report={{ ...report, replay: null } as Report} stopped />)).not.toContain("tested first");
+});

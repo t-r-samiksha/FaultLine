@@ -507,6 +507,7 @@ class Healed(BaseModel):
     """The pipeline with the causes undone and everything else in place. The recovery check compares the company's real results with it."""
     numbers: dict[str, float]
     counts: list[dict] | None = None    # [{priority, result, records}]. None when the records could not be read
+    without_small: "Healed | None" = None       # the same without the changes that still move the number a little, if there are any
 
 
 class Investigation(BaseModel):

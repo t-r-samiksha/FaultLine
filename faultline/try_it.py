@@ -133,13 +133,13 @@ class Session:
             raise CannotTry(why)
         self.used = time.monotonic()
         if found := next((run for run in self.tries.runs if set(run.on) == on), None):
-            return found.model_copy(update={"earlier": True})
+            return found.model_copy(update={"earlier": True, "broken_step": self.as_reported(on) or found.broken_step})
         histories, records, error = self.run(on)
         found, stopped = self.report.detection, error.step if error else None
         value = histories.get(found.metric, {}).get(found.day)
         tried = Tried(on=[i for i in self.saved.undos if i in on], value=value, shown="No number" if value is None else show(round(value, found.measure.digits), found.measure),
                       is_bad=self.judge(histories, error), error=error and mask(error.error or str(error))[:300], stopped_step=stopped,
-                      broken_step=None if error else self.first_different(on, histories), seconds=0, at=datetime.now(timezone.utc))
+                      broken_step=None if error else self.as_reported(on) or self.first_different(on, histories), seconds=0, at=datetime.now(timezone.utc))
         if self.right and records is not None and self.right[1] is not None:
             tried.wrong, tried.example = len(wrong_records(records, self.right[1])), example_of(self.today[1], records, self.right[1], found.measure)
         tried.seconds = round(time.monotonic() - self.used, 1)
@@ -151,6 +151,10 @@ class Session:
         if error:
             return True if self.runner.same_failure(error) else None
         return self.runner.judge(histories)
+
+    def as_reported(self, on: set[str]) -> str | None:
+        """With everything on, this is the incident itself, so it breaks where the report says. Tables of earlier steps can differ without any harm."""
+        return self.report.location.first_bad_step if self.report.location and on == set(self.saved.undos) else None
 
     def first_different(self, on: set[str], histories: dict) -> str | None:
         """The first step whose table is not the same as without the causes, with the same other choices."""

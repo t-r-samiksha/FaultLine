@@ -66,6 +66,10 @@ interface Shown {
   setNote: (note: string) => void; name: string; setName: (name: string) => void; answer: string; act: (work: () => Promise<unknown>) => void; report?: Report | null;
 }
 
+/** A rejected fix is final, until a person has the incident investigated again. */
+const roundAfterReject = (pack: Package, report: Report | null) =>
+  pack.status === "rejected" && !!report?.sent_back && Date.parse(report.sent_back.at) > Date.parse(pack.decisions.at(-1)?.at ?? "");
+
 /** What became of a note that was sent back. */
 export function againText(answer: AgainAnswer | null): string {
   if (!answer?.again) return "";
@@ -117,7 +121,7 @@ export function Approval({ id, pack, problem, busy, note, setNote, name, setName
                       <button disabled={busy} onClick={() => act(() => reportApplied(id))}>I have applied this</button></p>
                   </>
                 )}
-                {["no_fix", "sent_back", "not_recovered"].includes(pack.status) && draft}
+                {(["no_fix", "sent_back", "not_recovered"].includes(pack.status) || roundAfterReject(pack, report)) && draft}
                 {pack.recovery && (
                   <>
                     <p>{pack.recovery.text}</p>
@@ -143,7 +147,7 @@ export function Approval({ id, pack, problem, busy, note, setNote, name, setName
             {chosen && (
               <section className="panel">
                 <h2>Patch of {chosen.fix_id}</h2>
-                {chosen.kind === "setting" && <p>This file changes one setting, not SQL. A person applies it on the company&apos;s own website.</p>}
+                {chosen.kind === "setting" && <p>This file changes one setting, not SQL. A person applies it on the place where the company keeps its settings.</p>}
                 <pre className="patch">{chosen.patch.split("\n").map((line, n) => (
                   <span key={n} className={/^(\+\+\+|---) /.test(line) ? "" : line.startsWith("+") ? "added" : line.startsWith("-") ? "removed" : ""}>{line + "\n"}</span>))}</pre>
                 <p className="quiet">SHA-256 {chosen.patch_sha256}. <a href={patchLink(id)}>Download the patch</a></p>

@@ -182,7 +182,7 @@ class PostgresConnector:
         state = names.index("status")
         if not rows:
             return None
-        started = [value for row in rows for name, value in zip(names, row) if name in ("started_at", "began")]
+        started = [value for row in rows for name, value in zip(names, row) if name in ("started_at", "began") and value is not None]      # a skipped step never started
         return LastRun(key=hashlib.sha256(repr([[str(value) for value in row] for row in rows]).encode()).hexdigest(),
                        finished=all(row[state] in cls.ended for row in rows), at=max(started, default=None))
 

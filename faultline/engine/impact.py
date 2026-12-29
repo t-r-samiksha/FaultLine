@@ -94,6 +94,8 @@ def count_records(connector, log, results: dict[frozenset, list[tuple] | None], 
             if on not in runs:
                 raise CannotCompare("replay has no such run")
             groups = compare_records(results.get(frozenset(everything)), results.get(on), words)
+            if run.replay.also_moved:       # a smaller mistake is still there, so nobody can say that these records really were bad
+                next(g for g in groups if g.name == "truly_bad").label = f"{words['bad']} in both runs, some perhaps because of another change"
             if sum((Counter(g.by_priority) for g in groups), Counter()) != Counter(due or {}):
                 raise CannotCompare(f"the groups do not add up to the {impact.due} {words['records']} that were due")
         except CannotCompare as problem:

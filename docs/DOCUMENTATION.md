@@ -914,7 +914,7 @@ The package holds the cause with its evidence, every fix with its tests, also th
 | Decision | What happens |
 | --- | --- |
 | Approve | The approval is tied to that package version and that exact patch |
-| Reject | The reason is saved |
+| Reject | The reason is saved. A new fix can be drafted only after the incident was investigated again |
 | Send back | The note is saved and starts another investigation, if it points to a recorded change (section 4.5). After that, a person can draft again |
 
 Reject and send back need a note. Every decision needs a name. **The name is typed and not verified.** If the package has changed since the engineer opened it, the decision is refused.
@@ -944,7 +944,7 @@ FAULTLINE applies nothing. After the approval, the page "Apply it in your own sy
 
 ### 11.9 Recovery of any incident
 
-After every pipeline run, FAULTLINE also looks at the newest 20 incidents that are not over and have no approved fix (`faultline/recovery.py`). It does not ask how the company repaired them. For a proven cause it compares the company's number, and how many records have each result, with the healed copy. A right number with other records is "Not recovered". For a number that was missing, it looks whether the number is back and normal. The connector function is `result_counts`. Without it only the number is checked, and the text says so.
+After every pipeline run, FAULTLINE also looks at the newest 20 incidents that are not over and have no approved fix (`faultline/recovery.py`). It does not ask how the company repaired them. For a proven cause it compares the company's number, and how many records have each result, with the healed copy. A right number with other records is "Not recovered". For a number that was missing, it looks whether the number is back and normal. The connector function is `result_counts`. Without it only the number is checked, and the text says so. When a smaller change also moves the number, the run without that change is kept too, and a repair may match either of the two.
 
 ### 11.10 Incident memory
 

@@ -182,9 +182,10 @@ def what_we_know(run: Investigation) -> tuple[list[Claim], list[str]]:
                     evidence_ids=s.evidence_ids + replay.evidence_ids[:1]) for s in hidden]
     for item in replay.moved:
         together = " together" if len(item.suspect_ids) > 1 else ""
+        normal = any(r.is_bad is False and r.evidence_id in item.evidence_ids for r in replay.runs)
+        end = ". The number was normal then, but that alone is no proof" if normal else f", but did not fix it. {'They are' if together else 'It is'} not the full cause"
         chain.append(Claim(text=f"Undoing {' and '.join(item.suspect_ids)}{together} moved {title(run, item.metric)} by "
-                                f"{moved_by(item.after - item.before, measure_in(run, item.metric))}, from {show(item.before, measure_in(run, item.metric))} to {show(item.after, measure_in(run, item.metric))}, but did not "
-                                f"fix it. {'They are' if together else 'It is'} not the full cause",
+                                f"{moved_by(item.after - item.before, measure_in(run, item.metric))}, from {show(item.before, measure_in(run, item.metric))} to {show(item.after, measure_in(run, item.metric))}{end}",
                            evidence_ids=item.evidence_ids))
     missing = [f"Not ruled out: {s.suspect_id} {s.change_ref}, {s.summary} (target: {s.target})" for s in hidden]
     if not replay.undone_matches_live:

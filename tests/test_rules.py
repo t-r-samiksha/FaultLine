@@ -18,7 +18,7 @@ from faultline.engine.impact import CannotCompare, compare_records, measure_impa
 from faultline.engine.locate import all_priority_bad, find_shared
 from faultline.engine.replay import Runner, replay
 from faultline.engine.suspects import could_alter
-from faultline.engine.verdict import decide_verdict
+from faultline.engine.verdict import decide_verdict, what_we_know
 from faultline.formats import CheckResult, Claim, Detection, Moved, ReplayOutcome, ReplayRun, Suspect, Verdict
 from faultline.sandbox import SandboxError, pipeline_with
 from faultline.security.masking import mask
@@ -373,7 +373,7 @@ class FakePlatform:
         return Fact("fake", "count", [{"priority": "a", "records": 2}])
 
 
-def impact_of(folder, cause_sets, runs, records=None, moved=()):
+def impact_of(folder, cause_sets, runs, records=None, moved=(), platform=None):
     """runs maps the changes that are on to the results of two orders."""
     log, ids = EvidenceLog(folder), [i for cause in cause_sets for i in cause] or sorted(set("".join(runs)))
     evidence = log.record(Fact("fake", "run", []))
@@ -388,7 +388,7 @@ def impact_of(folder, cause_sets, runs, records=None, moved=()):
                                                duration_ms=1, evidence_id=evidence) for on in runs])
     run.verdict = Verdict(verdict="NOT_CAUSED_BY_KNOWN_CHANGE")
     results = {frozenset(on): [("r1", "a", first), ("r2", "a", second)] for on, (first, second) in runs.items()}
-    return measure_impact(FakePlatform(), log, results | (records or {}))
+    return measure_impact(platform or FakePlatform(), log, results | (records or {}))
 
 
 def test_three_changes_in_one_cause(tmp_path):
@@ -512,3 +512,37 @@ def test_a_verdict_must_be_honest():
         Verdict(verdict="PROVEN")                   # without a cause
     with pytest.raises(ValidationError):
         Verdict(verdict="INSUFFICIENT_EVIDENCE")    # without saying what is missing
+
+
+def test_records_are_not_called_genuinely_bad_when_another_change_still_moves_the_number(tmp_path, monkeypatch):
+    """With the cause undone, a smaller mistake is still there. Its records are bad in both runs, and nobody can say that they really were."""
+    runs = {"A": BROKEN, "": HALF}
+    plain = impact_of(tmp_path / "one", [["A"]], runs)
+    assert next(g.label for g in plain.groups if g.name == "truly_bad") == "genuinely wrong in both runs"
+    made = ReplayOutcome.__init__
+    def with_small_damage(self, **values):
+        made(self, **values | {"also_moved": [Moved(suspect_ids=["B"], metric="m", before=1.5, after=2.0, evidence_ids=["EV-0001"])]})
+    monkeypatch.setattr(ReplayOutcome, "__init__", with_small_damage)
+    small = impact_of(tmp_path / "two", [["A"]], runs)
+    label = next(g.label for g in small.groups if g.name == "truly_bad")
+    assert "genuinely" not in label and label.startswith("wrong in both runs") and "another change" in label
+
+
+def test_groups_that_do_not_add_up_are_never_shown(tmp_path):
+    """Three records were due, and the runs hold two."""
+    class Three(FakePlatform):
+        def records_due(self, day):
+            return Fact("fake", "count", [{"priority": "a", "records": 3}])
+    impact = impact_of(tmp_path, [["A"]], {"A": BROKEN, "": FIXED}, platform=Three())
+    assert not impact.available and not impact.groups and "do not add up to the 3 orders" in impact.reasons[0]
+
+
+@pytest.mark.parametrize("normal, said, never", [(True, "was normal then", "did not fix it"), (False, "did not fix it", "was normal then")])
+def test_a_number_that_was_normal_without_a_change_is_not_called_unrepaired(normal, said, never, tmp_path):
+    run = EvidenceLog(tmp_path).run
+    run.detection = Detection(status="incident", metric="m", day=date(2030, 1, 8), actual=41.95, evidence_ids=["EV-0001"])
+    run.replay = ReplayOutcome(ran=True, reproduced_live=True, still_bad_with_all_undone=True,
+                               moved=[Moved(suspect_ids=["A"], metric="m", before=41.95, after=29.49, evidence_ids=["EV-0001", "EV-0002"])],
+                               runs=[ReplayRun(run_id="RUN-01", purpose="", changes_on=[], is_bad=not normal, duration_ms=1, evidence_id="EV-0002")])
+    text = " ".join(claim.text for claim in what_we_know(run)[0])
+    assert said in text and never not in text

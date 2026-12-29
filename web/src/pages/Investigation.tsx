@@ -111,6 +111,7 @@ function Lead({ report, isSaved, running, fromFiles }: { report: Report; isSaved
         <p className={`verdict ${look.look}`}>{look.text}</p>
         {verdict?.confidence && <p>{verdict.confidence} confidence</p>}
         {d?.status === "incident" && (d.severity || !running) && <p>Severity {d.severity ?? "not available"}</p>}
+        {d?.status === "incident" && !!report.domains?.length && <p>What failed: {report.domains.map((x) => x.name).join(", ")}</p>}
         {!report.fix?.match(/^(approved|verifying|resolved|not_recovered)$/) && report.recovery && <p className={report.recovery.result === "resolved" ? "ok-text" : "bad-text"}><b>{report.recovery.result === "resolved" ? "Recovered" : "Not recovered"}</b></p>}
         {report.fix === "resolved" && <p className="ok-text"><b>{FIX_WORDS.resolved}</b></p>}
         {!isSaved && !running && !fromFiles && proven && <a className="button" href={`/incidents/${report.incident_id}/approval`}>{report.fix ? "Open the fix" : "Draft and test a fix"}</a>}
@@ -157,7 +158,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
             {fromFiles && !running && <p className="panel">This incident came from files, so there is no system on which a fix could be tested. <a href="/files">Open files again</a> to add what is missing.</p>}
             {(running || proven) && <Why report={report} />}
             {!running && proven && <NotChecked report={report} />}
-            {!running && <SeenBefore report={report} />}
+            {!running && <SeenBefore report={report} stopped={!report.complete} />}
             {!running && !isSaved && <NotebookLive report={report} />}
             {!isSaved && !running && !fromFiles && report.verdict && [null, undefined, "no_fix", "sent_back", "rejected", "not_recovered"].includes(report.fix) && <SendBackForm key={report.sent_back?.round ?? 0} report={report} />}
           </>
