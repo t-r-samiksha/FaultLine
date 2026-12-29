@@ -68,7 +68,9 @@ def judge(connector, report: Investigation, run_key: str) -> State | None:
     if report.healed is None:
         return judge_missing(report, history[found.metric], about, title)
     states = [compare(connector, report, copy, now, about, title) for copy in (report.healed, report.healed.without_small) if copy]
-    return next((state for state in states if state.result == "resolved"), states[0])
+    if states[0].result != "resolved" and states[-1].result == "resolved":
+        return states[-1].model_copy(update={"text": states[-1].text.replace("the healed copy", "the copy without the smaller mistake")})
+    return states[0]
 
 
 def compare(connector, report: Investigation, copy: Healed, now: dict[str, float | None], about: dict, title: str) -> State:

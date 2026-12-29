@@ -300,6 +300,8 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
             not_while_running(incident_id)
             earlier = packages.read(incident_id)
             again = earlier and earlier.status == "rejected" and new_round_since(earlier, find(incident_id))
+            if earlier and earlier.status == "rejected" and not again:
+                raise ApiError(409, "wrong_state", "This fix was rejected. Have the incident investigated again with a note. Then a new fix can be drafted")
             if earlier and not again and earlier.status not in ("sent_back", "no_fix", "not_recovered"):
                 raise ApiError(409, "wrong_state", "There is a package already. Send it back to get a new one")
             package = ask_platform(lambda platform, report: propose(platform, report, sandbox_url, earlier=earlier, llm=worker.new_llm()), incident_id)

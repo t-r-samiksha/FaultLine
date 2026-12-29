@@ -178,6 +178,7 @@ def smaller_mistake(proven):
 def test_a_complete_repair_has_recovered_also_when_the_healed_copy_kept_a_small_mistake(proven, tmp_path):
     state = after(smaller_mistake(proven), tmp_path, body=PAID)
     assert state.result == "resolved" and state.shown == state.right and state.records_compared
+    assert "without the smaller mistake" in state.text and "healed copy" not in state.text
 
 
 def test_a_new_run_without_a_repair_fits_neither_copy(proven, tmp_path):
@@ -251,7 +252,8 @@ def test_after_a_rejection_a_new_round_can_get_a_new_fix(proven, tmp_path):
     app = create_app(tmp_path / "runs", platform_url=str(folder / "shop.duckdb"), every=0.2, connector=Shop)
     with Api(tmp_path / "runs", app=app) as api:
         assert api.ask(f"{at}/decision", no)[1]["status"] == "rejected"
-        assert api.ask(f"{at}/package", {})[0] == 409                   # nothing new is known
+        status, refused = api.ask(f"{at}/package", {})
+        assert status == 409 and "was rejected" in refused["error"]["message"]        # nothing new is known
         assert api.ask(f"{at}/again", {"name": "Ann", "note": "Look at REL-33"})[0] == 202
         for _ in range(300):
             if api.get(at)["status"] == "verdict_ready":
