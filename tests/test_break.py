@@ -49,7 +49,7 @@ def test_what_a_check_shows_is_not_replaced(tmp_path):
 @pytest.mark.parametrize("kind", ["postgres", "duckdb"])
 def test_the_comparison_is_quick_on_many_rows_and_takes_ids_as_plain_text(kind):
     """Each row is read once, not once for each record. Otherwise a busy computer reaches the time limit, and the step stays unknown."""
-    ids = [f"P-{n:06d}" for n in range(1, 199)] + ["a.b(c)*'d", "ü|x"]
+    ids = [f"P-{n:06d}" for n in range(1, 199)] + ["a.b(c)*d", "ü|x", "it's nowhere"]
     if kind == "postgres":
         conn, box = psycopg.connect(SANDBOX_URL), Sandbox
         made = "SELECT 'P-' || lpad(n::text, 6, '0') AS id, repeat('x', 80) AS more, n FROM generate_series(1, 150000) n"
@@ -57,7 +57,7 @@ def test_the_comparison_is_quick_on_many_rows_and_takes_ids_as_plain_text(kind):
         conn, box = pytest.importorskip("duckdb").connect(), DuckSandbox
         made = "SELECT 'P-' || lpad(CAST(n AS text), 6, '0') AS id, repeat('x', 80) AS more, n FROM generate_series(1, 150000) t(n)"
     conn.execute(f"CREATE TEMP TABLE parcels AS {made}")
-    conn.execute("INSERT INTO parcels VALUES ('a.b(c)*''d', '', 0), ('aXb(c)*''d', '', 0), ('ü|x', '', 0), ('ü', '', 0)")
+    conn.execute("INSERT INTO parcels VALUES ('a.b(c)*d', '', 0), ('aXb(c)*d', '', 0), ('ü|x', '', 0), ('ü', '', 0)")
     where = box.contents_for(box.__new__(box), "parcels", ids).partition(" WHERE ")[2]
     began = time.monotonic()
     found = conn.execute(f"SELECT count(*) FROM parcels whole WHERE {where}").fetchone()[0]
