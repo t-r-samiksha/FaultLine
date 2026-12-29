@@ -2,7 +2,7 @@
 import re
 from datetime import date
 
-from faultline.formats import Measure
+from faultline.formats import ChangedDay, Measure
 
 MONTHS = "January February March April May June July August September October November December".split()
 PERCENT = Measure()
@@ -35,7 +35,9 @@ def plain(value: float, digits: int = 2) -> str:
 
 
 def written(value: float, measure: Measure) -> str:
-    """Money keeps both digits: 30,212.40, not 30,212.4."""
+    """A percentage always has one decimal, so that 97.0% stands beside 97.1%. Money keeps both digits: 30,212.40, not 30,212.4."""
+    if measure.kind == "percent":
+        return f"{value:,.1f}"
     text = plain(value, measure.digits)
     return text + "0" if measure.kind == "amount" and re.search(r"\.\d$", text) else text
 
@@ -43,9 +45,7 @@ def written(value: float, measure: Measure) -> str:
 def show(value: float | None, measure: Measure) -> str:
     if value is None:
         return "missing"
-    if measure.kind in ("percent", "rate"):     # a rate stays between 0 and 1, as the company writes it
-        return f"{value}%" if measure.kind == "percent" else str(value)
-    return written(value, measure) + (f" {measure.unit}" if measure.unit else "")
+    return written(value, measure) + ("%" if measure.kind == "percent" else f" {measure.unit}" if measure.unit and measure.kind != "rate" else "")
 
 
 def day_text(day: date) -> str:
@@ -58,3 +58,13 @@ def moved_by(change: float, measure: Measure) -> str:
         return f"{change:+.1f} points"
     text = ("+" if change >= 0 else "") + written(change, measure)
     return text + (f" {measure.unit}" if measure.unit else "")
+
+
+def how_far(days: list[ChangedDay], measure: Measure) -> str:
+    """By how much past days moved since they were first published."""
+    moves = sorted(round(d.now - d.first, measure.digits) for d in days if d.now is not None)
+    if not moves:
+        return "Their numbers are gone"
+    write = lambda v: ("+" if v >= 0 else "") + written(v, measure)        # noqa: E731
+    unit = " points" if measure.kind == "percent" else f" {measure.unit}" if measure.unit else ""
+    return f"They moved by {write(moves[0])}" + (f" to {write(moves[-1])}" if moves[0] != moves[-1] else "") + unit

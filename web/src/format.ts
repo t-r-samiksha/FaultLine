@@ -11,7 +11,7 @@ export type Named = Pick<Detection, "metric" | "measure">;
 /** 87.7 becomes "87.7%", and 1800000 becomes "1,800,000 EUR", as the connector says it. */
 export function metricValue(value: number | null | undefined, { metric, measure }: Named): string {
   if (value === null || value === undefined) return NOT_AVAILABLE;
-  if (measure?.kind === "percent" || (!measure && metric.endsWith("_pct"))) return `${value}%`;
+  if (measure?.kind === "percent" || (!measure && metric.endsWith("_pct"))) return `${value.toFixed(1)}%`;
   if (!measure) return String(value);
   if (measure.kind === "rate") return String(value);
   return value.toLocaleString("en-US", { minimumFractionDigits: measure.kind === "amount" && !Number.isInteger(value) ? 2 : 0, maximumFractionDigits: measure.digits }) + (measure.unit ? ` ${measure.unit}` : "");
@@ -28,6 +28,9 @@ export function titleOf(name: string, names?: Names | null): string {
   const text = names?.titles[name];
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : metricName(name);
 }
+
+/** "1 of the batches", because only the word for several records is known. */
+export const howMany = (count: number, records: string) => (count === 1 ? `1 of the ${records}` : `${count} ${records}`);
 
 /** Ends with one full stop, also when the text brought its own. */
 export const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
@@ -67,7 +70,7 @@ export function wasReplayed(suspect: Suspect, runs: ReplayRun[]): boolean {
 
 export function suspectStatus(suspect: Suspect, runs: ReplayRun[]): string {
   if (suspect.status === "cleared" && !wasReplayed(suspect, runs)) return "Cleared, not tested";
-  return { cause: "Cause", cleared: "Cleared", dropped: "Dropped", open: "Open" }[suspect.status];
+  return { cause: "Cause", also_harm: "Also did harm", cleared: "Cleared", dropped: "Dropped", open: "Open" }[suspect.status];
 }
 
 /** The run where exactly these changes were in place, if there was one. */
@@ -85,6 +88,13 @@ export function inWords(text: string, report: Report): string {
   const codes = new Set([...(report.location?.steps ?? []).map((s) => s.name), ...[report.detection, ...(report.watched ?? [])].map((d) => d?.metric)]);
   const words = new Map<string, string>([...(report.suspects ?? []).map((s) => [s.suspect_id, `“${s.summary}”`] as const), ...Object.entries(VERDICT_WORDS).map(([k, v]) => [k, v.toLowerCase()] as const),
     ...Object.entries(report.names.titles).filter(([k]) => k.includes("_") || codes.has(k)).map(([k, v]) => [k, `“${v}”`] as const)]);
+  for (const code of codes) if (code?.includes("_") && !words.has(code)) words.set(code, `“${titleOf(code)}”`);
+  for (const s of report.suspects ?? []) {
+    if (!s.change_ref) continue;
+    text = text.replaceAll(`${s.change_ref} (${s.summary})`, s.suspect_id).replaceAll(`${s.change_ref}: ${s.summary}`, s.suspect_id);
+    if (/\s/.test(s.change_ref)) text = text.replaceAll(s.change_ref, s.suspect_id);
+    else if (/\d/.test(s.change_ref)) words.set(s.change_ref, `“${s.summary}”`);
+  }
   for (const s of report.suspects ?? []) text = text.replaceAll(`${s.suspect_id} ${s.change_ref}, ${s.summary}`, s.suspect_id).replaceAll(`${s.suspect_id}: ${s.summary}`, s.suspect_id);
   return text.replace(/[A-Za-z_][\w-]*/g, (word) => words.get(word) ?? word);
 }
@@ -99,7 +109,7 @@ export function verdictWords(verdict: VerdictType | null | undefined, status?: s
 /** What became of the fix, for the list and the incident. */
 export const FIX_WORDS: Record<string, string> = {
   no_fix: "No fix passed", awaiting_approval: "Waiting for your decision", approved: "Approved, not applied yet", rejected: "Rejected",
-  sent_back: "Sent back", verifying: "Checking the platform", resolved: "Recovered", not_recovered: "Not recovered",
+  sent_back: "Sent back", verifying: "Checking the platform", resolved: "Recovered", partly: "The number is normal, but not every record is right", not_recovered: "Not recovered",
 };
 
 /** "173", or "216 to 222" when the comparisons do not agree. */

@@ -229,7 +229,7 @@ def build(runs: Path, report: Investigation, memory: Memory, place: Path, sandbo
     whole = SavedCopy(runs, report.incident_id)
     gaps = {n.metric: n.measure.gap for n in [report.detection, *report.watched]}
     with Place.of_copy(whole, sandbox_url) as sandbox:
-        right_on = set(whole.undos) - set(with_later(report.suspects, report.verdict.cause_ids))
+        right_on = set(whole.undos) - set(with_later(report.suspects, harmful(report)))
         right, broken = sandbox.run(right_on), sandbox.run(set(whole.undos))
         if right.error or same(right, broken, gaps):
             raise NoCopy("The kept copy does not show the incident any more, so it cannot be a test")
@@ -254,9 +254,14 @@ def build(runs: Path, report: Investigation, memory: Memory, place: Path, sandbo
     memory.bytes = size(place)
 
 
+def harmful(report: Investigation) -> list[str]:
+    """The causes and the smaller mistakes next to them. Only without all of them is every record right."""
+    return report.verdict.cause_ids + ([i for harm in report.replay.also_harm for i in harm] if report.replay else [])
+
+
 def code_causes(saved: SavedCopy, report: Investigation) -> set[str]:
     """The causes that were a new version of a step's SQL, with what was built on them."""
-    return {i for i in with_later(report.suspects, report.verdict.cause_ids) if i in saved.undos and saved.undos[i].version is not None}
+    return {i for i in with_later(report.suspects, harmful(report)) if i in saved.undos and saved.undos[i].version is not None}
 
 
 def state_for_tests(sandbox: Place, report: Investigation, right_on: set[str], right: Result, gaps: dict) -> set[str]:

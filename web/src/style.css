@@ -122,7 +122,7 @@ main > * { min-width: 0; }
 .fold > .panel { padding: 6px 0 26px; } main.incident > .log { border-top: 1px solid var(--rule); margin-top: -36px; } main.incident > .log:last-of-type { border-bottom: 1px solid var(--rule); }
 .chart { height: 260px; } .scroll { max-height: 260px; overflow: auto; }
 .suspects li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 16px; padding: 14px 0; border-top: 1px solid var(--rule); }
-.status { font-weight: 640; color: var(--soft); } .status.cause { color: var(--broken); } .status.cleared { color: var(--whole); } .status.open { color: var(--unsure); }
+.status { font-weight: 640; color: var(--soft); } .status.cause, .status.also_harm { color: var(--broken); } .status.cleared { color: var(--whole); } .status.open { color: var(--unsure); }
 .checked li { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 9px 0; border-top: 1px solid var(--rule); } .checked li span { margin-left: auto; font-weight: 640; color: var(--whole); } .checked li.bad span { color: var(--broken); } .checked li.unknown span { color: var(--unsure); }
 .timeline li { display: grid; grid-template-columns: 14rem minmax(0, 1fr) auto; gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--rule); } .timeline li.first_bad, .timeline li.verdict { font-weight: 600; }
 .log li { display: grid; grid-template-columns: 6rem 12rem minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--rule); font-size: 15px; } .log code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -152,7 +152,7 @@ dialog pre, .patch, .look { background: var(--air); padding: 14px; overflow: aut
 
 @media (max-width: 860px) {
   :root { --side: 18px; } main { padding-block: 24px 48px; gap: 30px; }
-  .top { padding-block: 12px 6px; } .top nav { order: 3; flex: 1 0 100%; gap: 20px; overflow-x: auto; } .live, .saved { margin-left: auto; }
+  .top { padding-block: 12px 6px; } .top nav { order: 3; flex: 1 0 100%; gap: 0 20px; flex-wrap: wrap; } .live, .saved { margin-left: auto; }
   .lead { grid-template-columns: minmax(0, 1fr); } .lead .sub, .page-head p:not(.quiet) { font-size: 17px; } .answer { text-align: left; } .answer p { display: inline-block; margin-right: 14px; } .answer .button { display: block; text-align: center; }
   .columns, .columns.wide-left { grid-template-columns: minmax(0, 1fr); gap: 30px; }
   .layers .name, .layers .here { font-size: 14.5px; } .layers .note { font-size: 14px; } .layers .value { font-size: 23px; }

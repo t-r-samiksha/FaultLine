@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { LayersSmall } from "../components/Layers";
 import { Top } from "../components/Top";
 import { HAS_SAVED, listIncidents } from "../data";
-import { dayText, FIX_WORDS, metricValue, orNoNumber, titleOf, verdictWords } from "../format";
+import { dayText, FIX_WORDS, metricValue, orNoNumber, titleOf, verdictWords, sentence } from "../format";
 import { isOver, useIncidents } from "../live";
 import type { IncidentRow } from "../types";
 
@@ -64,6 +64,7 @@ export function Incidents({ rows, isSaved, connected }: { rows: IncidentRow[]; i
                     <td><div className="what">
                       <LayersSmall change={row.actual === null || row.expected === null ? null : row.actual - row.expected} expected={row.expected} stopped={!!stopped} wrong={wrong && row.breaks !== false && row.verdict !== "NOT_CAUSED_BY_KNOWN_CHANGE"} />
                       <div><a href={`${isSaved ? "/saved/incidents" : "/incidents"}/${row.incident_id}`}>{row.headline ?? whatWasFound(row)}</a>
+                        {row.failed_because && <p>{sentence(row.failed_because)}</p>}
                         {stopped && <p><span className="word weak">Stopped here:</span> {titleOf(stopped)}</p>}
                         {row.headline && row.causes.length > 0 && <p>{row.causes.join(" + ")}</p>}
                         <p className="quiet">{row.incident_id}{row.day && `, ${dayText(row.day)}`}{wrong && `, severity: ${row.severity ?? (running ? "not set yet" : "not available")}`}</p></div>
@@ -73,7 +74,7 @@ export function Incidents({ rows, isSaved, connected }: { rows: IncidentRow[]; i
                         <div key={n.metric}>{n.title && <span className="quiet">{n.title}</span>}<b className={!n.wrong ? "" : n.actual === null && stopped ? "warn-text" : "bad-text"}>{orNoNumber(metricValue(n.actual, n))}</b> <span className="quiet">normally {metricValue(n.expected, n)}</span></div>
                       )) : running ? "being measured" : "not available"}
                     </td>
-                    <td><span className={`word ${verdict.look}`}>{verdict.text}</span>{row.fix && <p className="quiet">{FIX_WORDS[row.fix] ?? row.fix}</p>}{row.recovery && !["resolved", "not_recovered"].includes(row.fix ?? "") && <p className={row.recovery === "resolved" ? "ok-text" : "quiet"}>{row.recovery === "resolved" ? "Recovered" : "Not recovered"}</p>}</td>
+                    <td><span className={`word ${verdict.look}`}>{verdict.text}</span>{row.fix && <p className="quiet">{FIX_WORDS[row.fix] ?? row.fix}</p>}{row.recovery && !["resolved", "partly", "not_recovered"].includes(row.fix ?? "") && <p className={row.recovery === "resolved" ? "ok-text" : "quiet"}>{row.recovery === "resolved" ? "Recovered" : "Not recovered"}</p>}</td>
                   </tr>
                 );
               })}

@@ -8,6 +8,7 @@ from faultline.connectors.base import Fact
 from faultline.engine.chains import chains, with_earlier, with_later
 from faultline.engine.detect import compare_with
 from faultline.engine.measure import show
+from faultline.engine.records import same_records
 from faultline.formats import (Detection, DetectionStatus, Layer, Moved, ReplayOutcome, ReplayRun, Suspect,
                                SuspectStatus)
 from faultline.sandbox import SandboxError
@@ -28,7 +29,10 @@ class Runner:
     """Runs each set of changes at most once, and records every run."""
 
     def __init__(self, run: Callable[[set[str]], dict], ids: list[str],
-                 detection: Detection, log, outcome: ReplayOutcome, others: list[Detection], suspects: list[Suspect] = ()):
+                 detection: Detection, log, outcome: ReplayOutcome, others: list[Detection], suspects: list[Suspect] = (),
+                 records: Callable[[frozenset], list | None] | None = None):
+        """records gives the result of each record of a run that was made, if they could be read."""
+        self.records = records or (lambda _: None)
         self.run, self.ids, self.detection, self.others, self.suspects = run, ids, detection, others, list(suspects)
         self.log, self.outcome = log, outcome
         self.done: dict[frozenset, ReplayRun] = {}
@@ -105,6 +109,14 @@ class Runner:
         saved = next(e for e in self.log.run.evidence if e.evidence_id == run.evidence_id)
         return {self.detection.metric: run.metric_value} | saved.result["other_values"]
 
+    def same_results(self, one: list[str], other: list[str]) -> bool | None:
+        """Do these two sets of changes give every record the same result, and the same numbers? None when a run failed."""
+        first, second = (self.try_set(on, "Is anything still wrong?") for on in (one, other))
+        if first.is_bad is None or second.is_bad is None:
+            return None
+        found = [self.records(frozenset(run.changes_on + run.older_on)) for run in (first, second)]
+        return (None in found or same_records(*found)) and not moves([], first, second, self)
+
     def matches_live(self, run: ReplayRun) -> bool:
         """Does this run show what the platform shows?"""
         if self.detection.actual is None:
@@ -151,9 +163,9 @@ def smallest_failing_set(changes: list[str], is_bad: Callable[[list[str]], bool]
 
 
 def replay(suspects: list[Suspect], run: Callable[[set[str]], dict],
-           detection: Detection, log, others: list[Detection] | None = None) -> ReplayOutcome:
+           detection: Detection, log, others: list[Detection] | None = None, records: Callable[[frozenset], list | None] | None = None) -> ReplayOutcome:
     """The recent changes, and then the older ones."""
-    search = Search(suspects, run, detection, log, others)
+    search = Search(suspects, run, detection, log, others, records=records)
     search.test_older(search.waiting())
     return search.outcome
 
@@ -162,7 +174,7 @@ class Search:
     """First the recent changes, with the older ones left in place. After that, older changes can be tested too."""
 
     def __init__(self, suspects: list[Suspect], run: Callable[[set[str]], dict], detection: Detection, log,
-                 others: list[Detection] | None = None, first: tuple[list[str], str] | None = None):
+                 others: list[Detection] | None = None, first: tuple[list[str], str] | None = None, records: Callable[[frozenset], list | None] | None = None):
         """others are further numbers that must be normal before a run counts as good.
         first: changes to undo before the search starts, and why. It only changes the order: the search is the same, and uses this result."""
         self.suspects, self.log = suspects, log
@@ -170,7 +182,7 @@ class Search:
         self.tested = [s.suspect_id for s in suspects if s.replayable and not s.older]
         older = [s.suspect_id for s in suspects if s.replayable and s.older]
         outcome.older_not_tested = [s.suspect_id for s in suspects if s.older]
-        self.runner = Runner(run, self.tested + older, detection, log, outcome, others or [], suspects)
+        self.runner = Runner(run, self.tested + older, detection, log, outcome, others or [], suspects, records)
         self.runner.stay_on = older
         self.as_found = [(s, s.status, s.reason, list(s.evidence_ids)) for s in suspects]
         with self.limits():
@@ -233,7 +245,8 @@ class Search:
     def search_again(self, chosen: list[str]) -> None:
         """What was found without these changes is incomplete, so it is not kept if this search cannot finish."""
         outcome = self.outcome
-        outcome.cause_ids, outcome.cause_sets, outcome.moved, outcome.also_moved, outcome.missing = [], [], [], [], []
+        outcome.cause_ids, outcome.cause_sets, outcome.moved, outcome.also_moved, outcome.also_harm, outcome.missing = [], [], [], [], [], []
+        outcome.also_harm_checked = False
         outcome.confirmed_both_ways = outcome.confirmed_separately = False
         outcome.still_bad_with_all_undone, outcome.undone_matches_live = False, True
         for run in outcome.runs:            # from now on they are changes like any other
@@ -339,7 +352,7 @@ def find_causes(ids: list[str], runner: Runner, outcome: ReplayOutcome) -> None:
     outcome.confirmed_both_ways = confirmed and len(causes) == 1
     outcome.confirmed_separately = confirmed and len(causes) > 1
     if confirmed:
-        find_small_damage(rest, flat(rest), runner, outcome)
+        find_other_harm(ids, runner, outcome)
         run_what_is_counted(ids, runner, outcome)
     if not outcome.confirmed_both_ways:
         sets = " and ".join("+".join(cause) for cause in named)
@@ -349,16 +362,21 @@ def find_causes(ids: list[str], runner: Runner, outcome: ReplayOutcome) -> None:
 def run_what_is_counted(ids: list[str], runner: Runner, outcome: ReplayOutcome) -> None:
     """The search undoes every change of a thing at once. The counts and the recovery check undo only the change that broke it and what came after it.
 
-    These are other runs only when a thing was changed more than once. All others were made before, and are not repeated."""
-    causes = outcome.cause_sets
-    without = lambda undone: [i for i in ids if i not in with_later(runner.suspects, undone)]       # noqa: E731
-    if not runner.is_good(without([i for cause in causes for i in cause]), "Undo only what broke it"):
+    Most of these runs were made before, and are not repeated."""
+    causes, parts = outcome.cause_sets, outcome.cause_sets + outcome.also_harm
+    if not runner.is_good(without(ids, runner, causes), "Undo only what broke it"):
         outcome.confirmed_both_ways = outcome.confirmed_separately = False      # together they are not normal, so this is no proof
         return
-    for cause in causes:
-        others = [i for other in causes if other is not cause for i in other]
-        for undone in [others] * bool(others) + [others + [i] for i in cause] * (len(cause) > 1):
-            runner.try_set(without(undone), f"Undo {' and '.join(undone)}, to count the records")
+    runner.try_set(without(ids, runner, parts), "Undo every change that did harm")
+    for part in parts:
+        others = [other for other in parts if other is not part]
+        for undone in [others] * bool(others) + [others + [[i]] for i in part] * (len(part) > 1 and part in causes):
+            runner.try_set(without(ids, runner, undone), f"Undo {' and '.join(i for group in undone for i in group)}, to count the records")
+
+
+def without(ids: list[str], runner: Runner, undone: list[list[str]]) -> list[str]:
+    taken = with_later(runner.suspects, [i for group in undone for i in group])
+    return [i for i in ids if i not in taken]
 
 
 def who_broke_it(group: list[str], base: list[str], runner: Runner) -> str | None:
@@ -374,21 +392,34 @@ def who_broke_it(group: list[str], base: list[str], runner: Runner) -> str | Non
     return group[0]
 
 
-def find_small_damage(rest: list[list[str]], on: list[str], runner: Runner, outcome: ReplayOutcome) -> None:
-    """With the causes undone the number is normal, but is it what it was? If not, say which other change still moves it."""
-    healed, undone = runner.try_set(on, "Undo every cause found"), runner.try_set([], "All replayable changes undone")
-    if not rest or not moves(on, healed, undone, runner):
-        return
-    for group in rest:
-        run = runner.try_set([i for i in on if i not in group], f"Undo every cause and {' and '.join(group)}")
-        outcome.also_moved += moves(group, healed, run, runner)
+def find_other_harm(ids: list[str], runner: Runner, outcome: ReplayOutcome) -> None:
+    """With the causes undone the number is normal, but is every record right? If not, find the changes that did the rest.
+
+    The same search as for the causes. Here a set is harmful when some record has another result than without any change."""
+    on = without(ids, runner, outcome.cause_sets)
+    flat = lambda groups: [i for group in groups for i in group]                    # noqa: E731
+    harmful = lambda groups: runner.same_results(flat(groups), []) is False         # noqa: E731
+    healed, rest = runner.try_set(on, "Undo only what broke it"), chains(runner.suspects, on)
+    while rest and harmful(rest):
+        harm = smallest_failing_set(rest, harmful)
+        rest = [group for group in rest if group not in harm]
+        outcome.also_harm.append([who_did_it(group, [g for g in harm if g is not group], harmful) for group in harm])
+    outcome.also_harm_checked = healed.is_bad is not None
+    for harm in outcome.also_harm:
+        run = runner.try_set([i for i in on if i not in with_later(runner.suspects, harm)], f"Undo every cause and {' and '.join(harm)}")
+        outcome.also_moved += moves(harm, healed, run, runner)
+
+
+def who_did_it(group: list[str], others: list[list[str]], harmful: Callable[[list[list[str]]], bool]) -> str:
+    """Step back from the newest change of one thing until the harm is gone."""
+    return next((group[number] for number in range(len(group) - 1, 0, -1) if not harmful(others + [group[:number]])), group[0])
 
 
 def label_suspects(suspects: list[Suspect], outcome: ReplayOutcome) -> None:
     """Only a confirmed cause blames or clears anything. Otherwise every suspect stays open."""
     label_older([s for s in suspects if s.older], outcome)
     kept_it = set(with_later(suspects, outcome.cause_ids)) - set(outcome.cause_ids) if outcome.proven else set()
-    small = {i for item in outcome.also_moved for i in item.suspect_ids}
+    small, moved_it = {i for harm in outcome.also_harm for i in harm}, {i for item in outcome.also_moved for i in item.suspect_ids}
     suspects = [s for s in suspects if not s.older]
     waiting, lost = [], [s for s in hidden_changes(suspects) if s.layer in CAN_BE_UNDONE]
     # A proven cause settles the question. Without one, a change that could be involved must stay open.
@@ -417,7 +448,8 @@ def label_suspects(suspects: list[Suspect], outcome: ReplayOutcome) -> None:
         elif suspect.suspect_id in kept_it:
             suspect.status, suspect.reason = SuspectStatus.CLEARED, "It changed the same thing later and did not repair it"
         elif suspect.suspect_id in small:
-            suspect.status, suspect.reason = SuspectStatus.CLEARED, "Not the cause, but it still moves the number a little"
+            suspect.status = SuspectStatus.ALSO_HARM
+            suspect.reason = "Not the cause, but it did harm too. It still moves the number a little" if suspect.suspect_id in moved_it else "Not the cause, but it did harm too: some records are wrong because of it"
         elif suspect.replayable:
             suspect.status, suspect.reason = SuspectStatus.CLEARED, "The problem appears without this change"
         else:

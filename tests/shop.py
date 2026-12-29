@@ -11,6 +11,8 @@ DAY = date(2027, 3, 18)
 NIGHT = datetime(2027, 3, 19, 1, tzinfo=timezone.utc)
 LINES = "SELECT order_no, ordered_on, quantity * price AS amount FROM orders WHERE NOT cancelled"
 LINES_ROUNDED = "SELECT order_no, ordered_on, CASE WHEN country = 'NL' THEN 0 ELSE quantity * price END AS amount FROM orders WHERE NOT cancelled"
+# Some small orders lose their value. Too little to be noticed in the total, but each of them is wrong.
+LINES_SMALL = "SELECT order_no, ordered_on, CASE WHEN country = 'NL' AND quantity = 1 AND price < 25 THEN 0 ELSE quantity * price END AS amount FROM orders WHERE NOT cancelled"
 PAID = "SELECT l.order_no, l.ordered_on, l.amount, p.state IN ('paid', 'settled') AS paid FROM order_lines l JOIN payments p ON p.order_no = l.order_no"
 PAID_SHORT = "SELECT l.order_no, l.ordered_on, l.amount, p.state = 'paid' AS paid FROM order_lines l JOIN payments p ON p.order_no = l.order_no"
 DAILY = "SELECT ordered_on, sum(CASE WHEN paid THEN amount ELSE 0 END) AS revenue FROM order_payment GROUP BY ordered_on"
@@ -92,10 +94,12 @@ def make(case: str, file: Path) -> None:
     t = lambda days, hour=15: NIGHT - timedelta(days=days) + timedelta(hours=hour - 25)   # noqa: E731
     versions = [("order_lines", 1, LINES), ("order_payment", 1, PAID), ("daily_revenue", 1, DAILY)]
     releases = [("REL-31", "infra", "web server", "Web server restarted", None, None, t(1))]
-    if case in ("proven", "separate"):
+    if case in ("proven", "separate", "also"):
         versions.append(("order_payment", 2, PAID_SHORT)); releases.append(("REL-33", "code", "order_payment", "Shorter check of the payment state", "1", "2", t(0)))
     if case == "separate":
         versions.append(("order_lines", 2, LINES_ROUNDED)); releases.append(("REL-34", "code", "order_lines", "Dutch orders wait for the new tax rule", "1", "2", t(0, 16)))
+    if case == "also":
+        versions.append(("order_lines", 2, LINES_SMALL)); releases.append(("REL-34", "code", "order_lines", "Small orders wait for the new tax rule", "1", "2", t(0, 16)))
     if case == "open":
         releases.append(("REL-35", "infra", "payments", "The payment provider moved to a new address", None, None, t(0)))
     if case == "down":

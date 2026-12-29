@@ -29,7 +29,7 @@ def headline(run: Investigation) -> str:
     found, names = run.detection, run.names or Names()
     metric = title_of(found.metric, names)
     if found.status == DetectionStatus.NORMAL:
-        return f"{metric} is normal"
+        return f"{metric} is normal" + (", but past days have changed" if found.changed_days else "")
     if found.status == DetectionStatus.UNCERTAIN:
         return f"{metric} cannot be judged yet"
     verdict = run.verdict.verdict if run.verdict else None
@@ -83,6 +83,16 @@ def records_text(counts: list[int], names: Names) -> str:
     return f"1 of the {names.records}" if set(counts) == {1} else f"{span(counts)} {names.records}"
 
 
+def how_many(count: int, records: str, other: bool = False) -> str:
+    """"1 of the other batches", because only the word for several records is known."""
+    return f"1 of the {'other ' if other else ''}{records}" if count == 1 else f"{plain(count)} {'other ' if other else ''}{records}"
+
+
+def no_number(name: str) -> str:
+    """A number that the company gave no name is called "The number"."""
+    return f"{name} is missing" if name == "The number" else f"{name} has no number"
+
+
 def span(counts: list[int]) -> str:
     low, high = plain(min(counts)), plain(max(counts))
     return low if low == high else f"{low} to {high}"
@@ -93,7 +103,7 @@ def how_counts_add_up(run: Investigation) -> str | None:
     found = run.impact and run.impact.overlap
     if not found:
         return None
-    two, records = len(run.impact.causes) == 2, (run.names or Names()).records
+    two, records = len(run.impact.causes + run.impact.also) == 2, (run.names or Names()).records
     be, it = lambda count: "is" if count == 1 else "are", lambda count: "it" if count == 1 else "them"      # noqa: E731
     parts = [f"{plain(found.total)} {records} are wrong in total"]
     if n := found.several:
@@ -113,12 +123,38 @@ def how_causes_work(run: Investigation) -> str | None:
         return None
     sets = run.replay.cause_sets or [run.replay.cause_ids]
     if len(sets) == 1:
+        if left := left_wrong(run):
+            first = "One change broke the number. Without it, the number is normal again" if len(sets[0]) == 1 else f"{number_word(len(sets[0]))} changes broke the number together. Take back any one of them, and the number is normal"
+            return f"{first}, but {left}."
         return together(run, len(sets[0])) if len(sets[0]) > 1 else "One change broke the number. Without it, the number is right."
     text = f"{number_word(len(sets))} separate problems happened at the same time. Each one is enough to make the number wrong, so all of them must be repaired."
+    if left := left_wrong(run):
+        text += f" After that the number is normal, but {left}."
     pairs = [cause for cause in sets if len(cause) > 1]
     if pairs:
         text += f" {number_word(len(pairs))} of them needs several changes together." if len(pairs) == 1 else f" {number_word(len(pairs))} of them need several changes together."
     return text
+
+
+def left_wrong(run: Investigation) -> str | None:
+    """What stays wrong when only the causes are repaired. None when that repairs everything."""
+    harm = [i for part in run.replay.also_harm for i in part] if run.replay else []
+    return still_wrong(run, harm, run.impact.left_wrong if run.impact else 0) if harm else None
+
+
+def still_wrong(run: Investigation, harm: list[str], count: int | None, at_least: bool = False) -> str:
+    """The same sentence for the report, the fix and the recovery check."""
+    records, names = (run.names or Names()).records, {s.suspect_id: s.summary for s in run.suspects}
+    many = f"{'at least ' if at_least else ''}{plain(count)} {records} are" if count and count > 1 else f"1 of the {records} is" if count else f"some {records} may be"
+    return f"{many} still wrong because of {' and '.join(f'“{names.get(i, i)}”' for i in harm)}"
+
+
+def what_else_did_harm(run: Investigation) -> list[str]:
+    """One line for each smaller mistake, for the top of the page."""
+    if not run.replay or not run.replay.proven:
+        return []
+    names, counts = {s.suspect_id: s.summary for s in run.suspects}, {tuple(part.cause_ids): part.records for part in (run.impact.also if run.impact else [])}
+    return [" + ".join(names[i] for i in harm) + (f": {records_text([counts[tuple(harm)]], run.names or Names())}" if tuple(harm) in counts else "") for harm in run.replay.also_harm]
 
 
 def together(run: Investigation, count: int) -> str:

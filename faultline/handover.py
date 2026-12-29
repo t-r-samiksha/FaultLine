@@ -49,7 +49,7 @@ def plain(text: str) -> str:
 def hand_over(package: Package, report: Investigation, path: str | None = None) -> Handover:
     fix = package.chosen()
     untested = [f"Not tested: {text}" for text in package.not_drafted] + report.next_steps
-    if fix is None or fix.after is None or package.status not in ("approved", "verifying", "resolved", "not_recovered"):
+    if fix is None or fix.after is None or package.status not in ("approved", "verifying", "resolved", "partly", "not_recovered"):
         return Handover(incident_id=package.incident_id, title=fix.title if fix else package.summary, kind="steps", not_tested=untested)
     setting, name = fix.kind == "setting", fix.step
     value = fix.after.splitlines()[0] if setting else fix.after

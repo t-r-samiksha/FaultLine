@@ -536,7 +536,17 @@ The examples in this section and in sections 11 and 14 are about parcels and sta
 
 Compare today's value with the same weekday over the past eight weeks.
 
-**Past days count as they were first published.** The pipeline rebuilds every day, so a SQL change that lowers all days equally would otherwise look normal. The connector reads each day's first published number, and Detect also reports the past days whose number is different now. If a platform keeps no such record, the report says that this check was not possible.
+**Past days count as they were first published.** The pipeline rebuilds every day, so a SQL change that lowers all days equally would otherwise look normal. The connector reads each day's first published number, and Detect also reports the past days whose number is different now. 
+
+**A company that keeps no such record.** FAULTLINE then keeps the number of each day itself, as it first saw it, in `runs/numbers/` (`engine/seen.py`). The connector does not change. A number is kept only when no number is wrong, and it is never overwritten. So when a pipeline that builds every day again makes all days wrong together, today is still compared with what was seen before.
+
+| What moved since it was first seen or published | Result |
+| --- | --- |
+| The newest day, by at least the smallest change of an incident (table below) | An incident, also when the number is inside the normal range |
+| At least 7 past days, each by that much | An incident about the newest of these days. The same moved days are reported once |
+| Anything smaller | "Normal, but past days have changed", with how many days and by how much |
+
+A repair that brings the past back to the first numbers is no incident. A number is not kept while a smaller mistake is still there (section 11.9), because it would look like the right one later. **How this could fail.** If everything was wrong already when FAULTLINE saw it first, it keeps the wrong numbers, and the repair looks like a change. Numbers of a day that grows until the evening must not be read before the day is over.
 
 - `median` = the middle of those values
 - `spread` = 1.4826 × the median distance from the median, with a minimum of 0.5 percentage points
@@ -586,7 +596,8 @@ The healthcare parcels are the late or missing ones in the group that Locate fou
 1. Walk upstream from the metric using the dependency graph.
 2. At each step, compare each check with the same weekday of the past weeks: how many rows, averages, shares and new values.
 3. The first step that differs is where the problem starts showing.
-4. Compare affected and unaffected records to find what they share, such as one station code. For missing parcels, compare the counted and uncounted shipments.
+4. When no check of the connector shows the wrong step, a proof still can: the sandbox runs the pipeline with and without what did the harm, and the first step that differs for the wrong records is where it breaks (`engine/breaks.py`). Without a proof the report says that the step is unknown.
+5. Compare affected and unaffected records to find what they share, such as one station code. For missing parcels, compare the counted and uncounted shipments.
 
 A lower row count is not always a fault. Each check follows the rules of that step; removing duplicates, for example, should reduce rows.
 
@@ -825,6 +836,7 @@ Parcels that are on time in both runs, missing in both, or counted only in the b
 - If every count is the same, there is one result, and the report says so.
 - If they differ, the report gives a range, with the words "depending on which change was intended", and then each result with the change that was undone. It does not guess which is right.
 - If replay has no run for a comparison, the report says so.
+- **A smaller mistake next to the cause.** With the causes undone the number is normal, but is every record right? If not, the same search looks for the changes because of which records still differ. They are shown at the top as "Also did harm", apart from the cause, and each has its own count. The headline and the impact count every wrong record. FAULTLINE cannot know what a change was meant to do: a small change on purpose that gives some records another result at the same time is shown here too, and a person decides.
 - Separate causes each break the number alone. While one change is tested, the other separate causes stay undone. The report also counts the records that each separate cause made wrong by itself, and one line says why these counts do not simply add up: a record can be wrong because of several causes, or only because they came together. The headline covers every wrong record.
 
 **Records with a value.** If the connector gives a value for each record, such as a price, a record with a wrong value is counted too, and the report shows the total difference in the unit of the number.
@@ -925,7 +937,7 @@ Reject and send back need a note. Every decision needs a name. **The name is typ
 2. FAULTLINE looks at every new pipeline run by itself. The engineer can also click **I have applied this**, which starts the same read-only check.
 3. It looks for a new run that used exactly the approved SQL or setting. Times are not compared, because the demo's date stands still. If something else was put in place, the approval does not count for it. The results alone decide, and the text says that it was repaired in another way.
 4. It then checks recovered, repaired, honest and contained again, and that live and sandbox differ by at most 0.5 percentage points.
-5. If everything passes, the state is `resolved`. If not, it is `not_recovered`, and FAULTLINE says to take the patch back and investigate again. This is not final: the next run is judged again.
+5. If everything passes, the state is `resolved`. If not, it is `not_recovered`, and FAULTLINE says to take the patch back and investigate again. If the number is normal but a smaller mistake is still there, it is `partly`: "The number is normal again, but 39 parcels are still wrong because of …". Then a fix for that one can be drafted. This is not final: the next run is judged again.
 
 ### 11.7 Try it
 
@@ -944,7 +956,7 @@ FAULTLINE applies nothing. After the approval, the page "Apply it in your own sy
 
 ### 11.9 Recovery of any incident
 
-After every pipeline run, FAULTLINE also looks at the newest 20 incidents that are not over and have no approved fix (`faultline/recovery.py`). It does not ask how the company repaired them. For a proven cause it compares the company's number, and how many records have each result, with the healed copy. A right number with other records is "Not recovered". For a number that was missing, it looks whether the number is back and normal. The connector function is `result_counts`. Without it only the number is checked, and the text says so. When a smaller change also moves the number, the run without that change is kept too, and a repair may match either of the two.
+After every pipeline run, FAULTLINE also looks at the newest 20 incidents that are not over and have no approved fix (`faultline/recovery.py`). It does not ask how the company repaired them. For a proven cause it compares the company's number, and how many records have each result, with the healed copy. A right number with other records is "Not recovered". For a number that was missing, it looks whether the number is back and normal. The connector function is `result_counts`. Without it only the number is checked, and the text says so. "Right again" is said only when the results are those without **every** change that did harm. When a smaller mistake is left, the state is "The number is normal, but not every record is right", with how many and why, and the incident is not saved as solved.
 
 ### 11.10 Incident memory
 
@@ -1131,6 +1143,7 @@ A demo company whose date stands still can give the time of the newest thing tha
 | GET | `/incidents/{id}/trace` | Reasoning trace, JSON or Markdown |
 | GET | `/incidents/{id}/notebook` | The same investigation in simple sentences, each with its step, `AI` or `code`, and its evidence |
 | POST | `/incidents/{id}/again` | Send an incident without a fix back with a note |
+| POST | `/incidents/{id}/retry` | Start a failed investigation again. It looks at the newest run |
 | POST | `/incidents/{id}/package` | Draft and test fixes |
 | GET | `/incidents/{id}/fixes` | Fixes and test results |
 | GET | `/incidents/{id}/package` | Approval package, JSON or Markdown |
@@ -1552,7 +1565,9 @@ All errors use one shape. The message never repeats what was sent.
 | `/files` | Open an incident that was given as files |
 | `/saved`, `/saved/incidents/:id` | Saved runs, clearly labelled. They need no API |
 
-The page follows the API's event stream. If the line drops, it shows "Connection lost", connects again and continues after the last step it has. There is no button to start an investigation, because that needs a token, and the token must never be in the page.
+Any other address shows a page that says so, with the menu. On a phone the menu takes two lines, so that every page can be seen.
+
+The page follows the API's event stream. If the line drops, it shows "Connection lost", connects again and continues after the last step it has. There is no button to start an investigation of an ordinary run, because the watcher does that. Only a **failed** one has a button, "Investigate again", with the reason in plain words. FAULTLINE never repeats a failed one by itself. The new one gets its own ID, and the failed one stays.
 
 Every live page asks for `/health` every 15 seconds and shows a warning at the top when a pipeline run is missing.
 
@@ -1567,9 +1582,10 @@ The page answers in this order. The first two parts fit on the first screen.
 | Part | Shows |
 | --- | --- |
 | What happened | One sentence from fixed templates with the connector's own words, such as "223 orders were counted as unpaid, but they were paid". Then the number and what is normal, the cause or one row for each separate cause, the verdict, confidence and severity. A link to the fix when the verdict is PROVEN |
+| Also did harm | Only when there is one: a smaller mistake next to the cause, with its own count |
 | The layers | The steps of the pipeline as layers, and the number in the lowest one. See below |
 | Try it yourself | One switch for each change that can be undone. The picture above, the number, the wrong records and one example change with it. "Back to today" ends it |
-| Proof and impact | A grid for one or two causes, a list of runs for more, and how many records got the wrong result |
+| Proof and impact | A grid for one or two causes, a list of runs for more, a line that explains why its number is not the one at the top when other changes were undone too, and how many records got the wrong result |
 | How we know | The claims of the verdict, each with its evidence. When nothing is proven, this comes first, and then what we could not check and what would settle it |
 | What we could not check | What was missing for the verdict, and that changes from more than 30 days ago were not looked at. Also shown for a proof |
 | The agent's notebook | The investigation in simple sentences, each marked AI or code and linked to its step in the trace (section 12.4). While it runs, the newest lines. Afterwards the first six, and a button for all |
@@ -1579,6 +1595,10 @@ The page answers in this order. The first two parts fit on the first screen.
 While an investigation runs, the page also shows its progress, the notebook as it grows and the newest steps.
 
 **The layers.** Time runs from left to right. From the first wrong step on, the layers have slipped, by a distance that follows the size of the change. The picture shows no break when no wrong step was found, and says so. It also shows none for NOT_CAUSED_BY_KNOWN_CHANGE, because then the pipeline did its work. A step that stopped has a look of its own, the same for every company: from that step on, today's part of the layers is empty behind a wall, with the words "Stopped here". With more than six steps, healthy neighbours are drawn as one layer. The colours of the layers are too similar to tell steps apart, so every layer has its name on it.
+
+**Two clocks.** When the company's clock is ahead of this computer, one line of the timeline says by how much, before the times jump back.
+
+**Numbers.** A percentage always has one decimal, and money has both digits when it is not a whole amount. Other numbers have only the digits that they need.
 
 **Codes.** Sentences show a change by its summary and a step by its plain name. The IDs stay in Details and in the evidence. Reports that were saved before the plain names are shown word for word.
 
@@ -1659,9 +1679,10 @@ The API uses the same read-only login. During an investigation it holds a read l
 | --- | --- |
 | Passwords, tokens, keys, private keys, `Authorization` headers and connection strings | `[SECRET]` |
 | Phone numbers and emails | `[PHONE]`, `[EMAIL]` |
+| Card numbers: 13 to 19 digits that begin like a card and have the right check digit | `[CARD]` |
 | Tracking numbers | Never saved. In the sandbox they are replaced with invented codes, the same one in every table |
 
-**Names and addresses inside free text are not masked,** because patterns cannot recognise them. A password without a label is not caught either. Tadam's read-only login cannot see its customers' names, phones and addresses. Tests cover each format, a planted password and the speed on long text.
+**Names and addresses inside free text are not masked,** because patterns cannot recognise them. A password without a label is not caught either. A record number of 13 to 19 digits that begins like a card fits the check digit by chance once in ten times, and is then hidden too. Tadam's read-only login cannot see its customers' names, phones and addresses. Tests cover each format, a planted password and the speed on long text.
 
 ---
 
@@ -1907,7 +1928,6 @@ The building blocks are known, and we credit them. Our contribution is the combi
 - [FedEx Investor Day transcript, February 2026](https://s21.q4cdn.com/665674268/files/doc_downloads/2026/03/Earnings-Transcript-Investor-Day-2026.pdf)
 - [Network 2.0 progress, Supply Chain Dive](https://www.supplychaindive.com/news/fedex-network-20-headed-to-los-angeles-other-markets-post-holidays/873453/)
 - [How big data is delivering the future, FedEx](https://fedex.com/en-id/business-insights/tech-innovation/how-big-data-is-delivering-the-future.html)
-- [FedEx data engineer posting, Hyderabad](https://careers.fedex.com/data-engineer-senior-i/job/P25-350984-1)
 
 These were read as summaries or search extracts. Open each source and check the figure before quoting it to the judges.
 

@@ -18,7 +18,8 @@ import { TryIt } from "../components/TryIt";
 import { Where } from "../components/Where";
 import { OtherNumbers, Why } from "../components/Why";
 import { loadInvestigation, type Loaded } from "../data";
-import { FIX_WORDS, inWords, metricValue, timeText, titleOf, verdictWords } from "../format";
+import { FIX_WORDS, howMany, inWords, metricValue, sentence, timeText, titleOf, verdictWords } from "../format";
+import { retry } from "../decide";
 import { isOver, useIncidents, useInvestigation } from "../live";
 import { reportWith } from "../tryIt";
 import type { Report, Tried } from "../types";
@@ -100,9 +101,10 @@ function Lead({ report, isSaved, running, fromFiles }: { report: Report; isSaved
         {report.story?.causes && <p>{report.story.causes}</p>}
         {causes.length > 0 && separate.length > 1 && (
           <ul className="separate" aria-label="Separate causes">{separate.map((c) => (
-            <li key={c.run_id}><b>{causes.filter((s) => c.cause_ids.includes(s.suspect_id)).map((s) => s.summary).join(" + ")}</b><span>{c.records} {report.names?.records ?? "records"} wrong because of it</span></li>))}</ul>)}
+            <li key={c.run_id}><b>{causes.filter((s) => c.cause_ids.includes(s.suspect_id)).map((s) => s.summary).join(" + ")}</b><span>{howMany(c.records, report.names?.records ?? "records")} wrong because of it</span></li>))}</ul>)}
         {separate.length > 1 && report.story?.counts && <p>{report.story.counts}</p>}
         {report.recovery && !isSaved && <p>{inWords(report.recovery.text, report)}. <span className="quiet">{timeText(report.recovery.at)}</span></p>}
+        {(report.story?.also ?? []).map((harm) => <p key={harm} className="cause">Also did harm: <b>{harm}</b></p>)}
         {verdict?.finding && <p>Finding: <b>{verdict.finding}</b></p>}
         {verdict?.finding && (report.checks ?? []).filter((c) => c.finding === verdict.finding && c.result === "supports").map((c) => <p key={c.text}>{c.text}. <Tags ids={c.evidence_ids} /></p>)}
         {verdict?.verdict === "INSUFFICIENT_EVIDENCE" && <p>No cause is named, because the evidence does not settle it.</p>}
@@ -112,7 +114,7 @@ function Lead({ report, isSaved, running, fromFiles }: { report: Report; isSaved
         {verdict?.confidence && <p>{verdict.confidence} confidence</p>}
         {d?.status === "incident" && (d.severity || !running) && <p>Severity {d.severity ?? "not available"}</p>}
         {d?.status === "incident" && !!report.domains?.length && <p className="failed-part">What failed: {report.domains.map((x) => x.name).join(", ")}</p>}
-        {!report.fix?.match(/^(approved|verifying|resolved|not_recovered)$/) && report.recovery && <p className={report.recovery.result === "resolved" ? "ok-text" : "bad-text"}><b>{report.recovery.result === "resolved" ? "Recovered" : "Not recovered"}</b></p>}
+        {!report.fix?.match(/^(approved|verifying|resolved|partly|not_recovered)$/) && report.recovery && <p className={report.recovery.result === "resolved" ? "ok-text" : "bad-text"}><b>{report.recovery.result === "resolved" ? "Recovered" : FIX_WORDS[report.recovery.result]}</b></p>}
         {report.fix === "resolved" && <p className="ok-text"><b>{FIX_WORDS.resolved}</b></p>}
         {!isSaved && !running && !fromFiles && proven && <a className="button" href={`/incidents/${report.incident_id}/approval`}>{report.fix ? "Open the fix" : "Draft and test a fix"}</a>}
         {!isSaved && report.fix && report.fix !== "resolved" && <p>{FIX_WORDS[report.fix] ?? report.fix}</p>}
@@ -143,7 +145,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
         {running && <SeenBefore report={report} />}
         {running && !isSaved && <NotebookLive report={report} running />}
         {running && <Activity steps={report.trace?.items ?? []} />}
-        {!report.complete && !running && <p className="panel">This investigation did not finish, so the report is incomplete.</p>}
+        {!report.complete && !running && <Failed report={report} isSaved={isSaved} fromFiles={fromFiles} />}
         {d && (d.status === "normal" ? (
           <section className="panel">
             <h2>No incident</h2>
@@ -160,7 +162,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
             {!running && proven && <NotChecked report={report} />}
             {!running && <SeenBefore report={report} stopped={!report.complete} />}
             {!running && !isSaved && <NotebookLive report={report} />}
-            {!isSaved && !running && !fromFiles && report.verdict && [null, undefined, "no_fix", "sent_back", "rejected", "not_recovered"].includes(report.fix) && <SendBackForm key={report.sent_back?.round ?? 0} report={report} />}
+            {!isSaved && !running && !fromFiles && report.verdict && [null, undefined, "no_fix", "sent_back", "rejected", "partly", "not_recovered"].includes(report.fix) && <SendBackForm key={report.sent_back?.round ?? 0} report={report} />}
           </>
         ))}
         {d && <section className="details" aria-labelledby="details-title">
@@ -180,6 +182,24 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
       </main>
       {openIds && <EvidenceDialog key={openIds.join()} ids={openIds} items={report.evidence} onClose={() => setOpenIds(null)} />}
     </OpenEvidence.Provider>
+  );
+}
+
+/** Why it failed, and a way to start again. The watcher never repeats a failed one by itself. */
+function Failed({ report, isSaved, fromFiles }: { report: Report; isSaved: boolean; fromFiles: boolean }) {
+  const [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
+  const again = () => {
+    setBusy(true); setProblem("");
+    retry(report.incident_id).then((next) => window.location.assign(`/incidents/${next.incident_id}`), (error: Error) => { setProblem(error.message); setBusy(false); });
+  };
+  return (
+    <section className="panel">
+      <h2>This investigation failed</h2>
+      <p>{report.failed_because ? sentence(report.failed_because) : "It did not finish, so the report is incomplete."}</p>
+      {!isSaved && !fromFiles && <><p className="quiet">FAULTLINE does not repeat a failed one by itself. A new investigation looks at the newest pipeline run and gets its own number. This one stays as it is.</p>
+        <button disabled={busy} onClick={again}>{busy ? "Starting" : "Investigate again"}</button></>}
+      {problem && <p role="alert" className="bad-text">{problem}</p>}
+    </section>
   );
 }
 

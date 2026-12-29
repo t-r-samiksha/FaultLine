@@ -205,7 +205,7 @@ FROM orders o LEFT JOIN order_payment r ON r.order_no = o.order_no""")
 | --- | --- |
 | `number` | `day, value`, one row for each day. `step` is the pipeline step that makes it. `kind`: percent, rate, count, amount or duration |
 | `records` | One row for **each record that is due**, also one without a result: `day, record, result, happened_at`, and every column that `groups`, `priority` and `value` name. `result` is `good`, `bad` or `missing`. `step` is the one that gives each record its result. This query also runs in the sandbox |
-| `steps` | `step, version, sql`: **every** version that you kept, not only the newest. The name of a step is the name of the table that it makes |
+| `steps` | `step, version, sql`: **every** version that you kept, not only the newest. A version that ran and that nobody logged is found by comparing them with `runs`, and becomes a suspect by itself. The name of a step is the name of the table that it makes |
 | `runs` | One row for each step of each run: `run, step, version, status, started_at, finished_at`. Better with `message` (the error), `account` and `day` (the newest day that the run counted). If your words for a state are not success, failed and skipped, add `success="done", failed="broken", ended=("done", "broken")` |
 | `changes` | `ref, layer, target, summary, before_ref, after_ref, effective_at`, and any column that `undo` needs. For SQL the layer is `code`, the target is the step, and before and after are its versions. [All layers and targets](#the-changes) |
 | `copies` | **Every source table that a step reads.** `private=[...]` are the columns to replace. `day="..."` copies only the days that are needed, `where="..."` does the same with a condition in which `%s` is the list of days, and `Copy()` copies a whole table, which is right for settings. The first table is used for the harmless write at the start |
@@ -216,7 +216,7 @@ Everything below is optional:
 | --- | --- |
 | `undo` | `Setting(table, column, keys={column of the table: column of changes})` puts an earlier value back. If the table keeps every value with its time, add `since="valid_from"`. `ChangedColumn()` gives a source column its old name or type back, when the change log says both (`seen_at` and `noted_at`, or `price numeric` and `price text`). `ReplaceValue(layer, table, column, old="...", new="...")` puts an old value back in a whole column, for example after a code got a new name. An earlier version of SQL needs nothing here |
 | `checks` | `StepCheck(step, name, sql)` with `day, number`: shows the first step that goes wrong |
-| `published` | `Published(sql)` with `day, run, value`: finds changes that also rewrite earlier days |
+| `published` | `Published(sql)` with `day, run, value`: finds changes that also rewrite earlier days. Without it, FAULTLINE keeps the numbers itself as it first saw them |
 | `notes` | `Notes(sql)` with `ref, at, author, text` |
 | `questions` | `Question(name, sql, text, finding, real)`: something only you can ask about the bad records of a day |
 | `value="..."` in `records` | What each record adds to the number, such as its price. The report then also shows the difference in your unit |
@@ -437,7 +437,7 @@ For the second case a person approved the fix on the page, the company applied t
 | Company | What we did | Result |
 | --- | --- | --- |
 | Our test shop (DuckDB) | The same company with a full and a short connector, in six cases | The same number, verdict, causes, counts, groups and headline in all six. 30 lines instead of about 80 |
-| Tadam, a delivery company with its own repository and two schemas | Its full connector and a short one on the same database, in six cases. The repository was not changed | The same verdicts, causes, suspects, counts and fixes in all six. 48 lines instead of 167 |
+| Tadam, a delivery company with its own repository and two schemas | Its full connector and a short one on the same database, in six cases. The repository was not changed | The same verdicts, causes, suspects, counts and fixes in all six. 48 lines instead of 167. The short one is in [`docs/examples/tadam_short.py`](examples/tadam_short.py), and `python -m bench.tadam_short` repeats the comparison |
 | A new repair workshop (PostgreSQL, average hours, higher is worse) | The 30-minute guide, in an empty folder with an installed FAULTLINE | The first connector, not edited, gave PROVEN with the right change. On the way we found and corrected five faults in the command, the check and the guide |
 
 We invented all three and know FAULTLINE well. The guesses will be worse for a company whose tables are less tidy.

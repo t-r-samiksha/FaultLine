@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from faultline.engine.chains import with_later
 from faultline.engine.detect import compare_with, values_of
 from faultline.engine.measure import day_text, show
-from faultline.engine.story import title_in
+from faultline.engine.story import still_wrong, title_in
 from faultline.formats import Healed, Investigation
 
 LOOK_AT = 20        # the newest incidents that are not over
@@ -20,7 +20,7 @@ LOOK_AT = 20        # the newest incidents that are not over
 
 class State(BaseModel):
     incident_id: str
-    result: Literal["resolved", "not_recovered"]
+    result: Literal["resolved", "partly", "not_recovered"]     # partly: the number is normal, but a smaller mistake is still there
     text: str
     run_key: str                    # the pipeline run that was judged
     at: datetime
@@ -34,7 +34,7 @@ def healed(run: Investigation, results: dict, histories: dict) -> Healed | None:
     if not run.verdict or run.verdict.verdict != "PROVEN" or not results:
         return None
     key = max(results, key=len) - set(with_later(run.suspects, run.verdict.cause_ids))
-    small = [i for item in run.replay.also_moved for i in item.suspect_ids] if run.replay else []
+    small = [i for harm in run.replay.also_harm for i in harm] or [i for item in run.replay.also_moved for i in item.suspect_ids] if run.replay else []
     found = totals(run, key, results, histories)
     if found and small:
         rest = key - set(with_later(run.suspects, small))       # when several small changes were only undone one by one, use the run without any change
@@ -67,10 +67,27 @@ def judge(connector, report: Investigation, run_key: str) -> State | None:
     title = title_in(connector, found.metric)
     if report.healed is None:
         return judge_missing(report, history[found.metric], about, title)
-    states = [compare(connector, report, copy, now, about, title) for copy in (report.healed, report.healed.without_small) if copy]
-    if states[0].result != "resolved" and states[-1].result == "resolved":
-        return states[-1].model_copy(update={"text": states[-1].text.replace("the healed copy", "the copy without the smaller mistake")})
-    return states[0]
+    first, right = (copy and compare(connector, report, copy, now, about, title) for copy in (report.healed, report.healed.without_small))
+    if right is None:
+        return first
+    if right.result == "resolved":
+        return right.model_copy(update={"text": right.text.replace("the healed copy", "the copy without the smaller mistake")})
+    normal = all(now[n.metric] is not None and compare_with(n, now[n.metric], n.past or history[n.metric]).abnormal is False for n in [found, *report.watched])
+    if not normal:
+        return first if first.result != "resolved" else right
+    harm = [i for part in report.replay.also_harm for i in part] or [i for item in report.replay.also_moved for i in item.suspect_ids]
+    exact = first.result == "resolved" and report.impact is not None and report.impact.left_wrong > 0
+    count = report.impact.left_wrong if exact else different_counts(connector, report, report.healed.without_small)
+    return right.model_copy(update={"result": "partly", "text": f"The number is normal again, but {still_wrong(report, harm, count, at_least=not exact)}"})
+
+
+def different_counts(connector, report: Investigation, copy: Healed) -> int:
+    """At least so many records do not have the result that they have on the copy. Only totals are known, so it can be more."""
+    ask = getattr(connector, "result_counts", None)
+    if not ask or copy.counts is None:
+        return 0
+    live, there = ({(row["priority"], row["result"]): row["records"] for row in some} for some in (counted(ask(report.detection.day).result), copy.counts))
+    return sum(abs(live.get(key, 0) - there.get(key, 0)) for key in {*live, *there}) // 2
 
 
 def compare(connector, report: Investigation, copy: Healed, now: dict[str, float | None], about: dict, title: str) -> State:

@@ -15,7 +15,7 @@ from faultline.recovery import States, look_at_all
 from faultline.sandbox import SandboxError
 from faultline.try_it import CannotTry, Desk, overview
 
-DECIDED = ("approved", "verifying", "resolved", "not_recovered")      # these have the stricter check of an approved fix
+DECIDED = ("approved", "verifying", "resolved", "partly", "not_recovered")      # these have the stricter check of an approved fix
 
 
 class Chosen(BaseModel):

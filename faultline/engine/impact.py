@@ -1,11 +1,10 @@
 """Count what the incident did to each record, by comparing two sandbox runs. Nothing is estimated."""
 from collections import Counter
-from math import isclose
 
 from faultline.connectors.base import Fact
 from faultline.engine.chains import with_later
-from faultline.engine.measure import show
-from faultline.engine.verdict import how_far
+from faultline.engine.measure import how_far, show
+from faultline.engine.records import same_number, values_of
 from faultline.engine.story import title_of
 from faultline.formats import Alone, CauseImpact, Impact, ImpactGroup, ImpactResult, Measure, Names, Overlap
 
@@ -49,7 +48,7 @@ def add_past_days(log, impact: Impact, histories: dict[frozenset, dict]) -> None
     impact.evidence_ids = list(dict.fromkeys(impact.evidence_ids + found.evidence_ids[1:2]))
     if not (run.replay and run.replay.proven):
         return
-    fixed = frozenset(s.suspect_id for s in run.suspects if s.replayable) - set(with_later(run.suspects, run.replay.cause_ids))
+    fixed = frozenset(s.suspect_id for s in run.suspects if s.replayable) - set(with_later(run.suspects, run.replay.cause_ids + [i for harm in run.replay.also_harm for i in harm]))
     history = histories.get(fixed, {}).get(found.metric, {})
     again = [day for day in impact.past_days if day.day in history]
     for day in again:
@@ -88,13 +87,13 @@ def count_records(connector, log, results: dict[frozenset, list[tuple] | None], 
     runs = {frozenset(r.changes_on + r.older_on): r for r in run.replay.runs}
     bad_run = runs[frozenset(everything)]
     problems = []
-    for undone, label in comparisons([partly] if partly else run.replay.cause_sets or [run.replay.cause_ids], names)[:1 if partly else None]:
+    for undone, label in comparisons([partly] if partly else run.replay.cause_sets or [run.replay.cause_ids], names, [] if partly else run.replay.also_harm)[:1 if partly else None]:
         on = frozenset(everything) - set(with_later(run.suspects, undone))
         try:
             if on not in runs:
                 raise CannotCompare("replay has no such run")
             groups = compare_records(results.get(frozenset(everything)), results.get(on), words)
-            if run.replay.also_moved:       # a smaller mistake is still there, so nobody can say that these records really were bad
+            if run.replay.also_moved and not run.replay.also_harm:       # a smaller mistake is still there, so nobody can say that these records really were bad
                 next(g for g in groups if g.name == "truly_bad").label = f"{words['bad']} in both runs, some perhaps because of another change"
             if sum((Counter(g.by_priority) for g in groups), Counter()) != Counter(due or {}):
                 raise CannotCompare(f"the groups do not add up to the {impact.due} {words['records']} that were due")
@@ -109,12 +108,17 @@ def count_records(connector, log, results: dict[frozenset, list[tuple] | None], 
         impact.reasons.append(f"Impact is not available, because {problems[0]}")
         return impact
     impact.available, impact.compared_runs = True, [bad_run.run_id] + [r.run_id for r in impact.results]
-    impact.causes = [] if partly else each_cause(run, results, runs, everything, words)
-    impact.overlap = overlap(run, results, everything) if len(impact.causes) > 1 else None
+    causes, also = run.replay.cause_sets or [run.replay.cause_ids], run.replay.also_harm
+    parts = [] if partly else each_cause(run, results, runs, everything, words, causes + also)
+    impact.causes, impact.also = [p for p in parts if p.cause_ids in causes], [p for p in parts if p.cause_ids in also]
+    impact.overlap = overlap(run, results, everything, causes + also) if len(parts) > 1 else None
+    if also and not partly:
+        left, right = (results.get(frozenset(everything) - set(with_later(run.suspects, [i for part in some for i in part]))) for some in (causes, causes + also))
+        impact.left_wrong = len(wrong_records(left, right)) if left and right else 0
     impact.partly = bool(partly)
     impact.evidence_ids.append(log.record(Fact(
         "sandbox", f"Compare every record of {day} in {bad_run.run_id} with {', '.join(impact.compared_runs[1:])}",
-        [r.model_dump() for r in impact.results] + [c.model_dump() for c in impact.causes] + ([impact.overlap.model_dump()] if impact.overlap else []))))
+        [r.model_dump() for r in impact.results] + [c.model_dump() for c in parts] + ([impact.overlap.model_dump()] if impact.overlap else []))))
     summarise(impact, words)
     if partly:
         impact.summary = (f"Undoing {' and '.join(partly)} repairs some {words['records']} and not the others, so it is not the whole cause. "
@@ -124,7 +128,7 @@ def count_records(connector, log, results: dict[frozenset, list[tuple] | None], 
         impact.difference = totals.pop()
         impact.difference_text = difference_text(impact.difference, run.detection.measure)
     elif totals:
-        impact.difference_text = " Or: ".join(difference_text(total, run.detection.measure) + "." for total in sorted(totals)).rstrip(".")
+        impact.difference_text = differences_text(sorted(totals), run.detection.measure)
     return impact
 
 
@@ -135,9 +139,8 @@ def part_that_moved(run) -> list[str]:
     return max((m.suspect_ids for m in run.replay.moved), key=len, default=[])
 
 
-def each_cause(run, results: dict, runs: dict, everything: list[str], words: dict[str, str]) -> list[CauseImpact]:
+def each_cause(run, results: dict, runs: dict, everything: list[str], words: dict[str, str], causes: list[list[str]]) -> list[CauseImpact]:
     """How many records each cause made wrong by itself: the run with only that cause, against the run without any cause."""
-    causes = run.replay.cause_sets or [run.replay.cause_ids]
     without = lambda ids: frozenset(everything) - set(with_later(run.suspects, ids))       # noqa: E731
     healed = without([i for cause in causes for i in cause])
 
@@ -162,9 +165,9 @@ def each_cause(run, results: dict, runs: dict, everything: list[str], words: dic
     return found
 
 
-def overlap(run, results: dict, everything: list[str]) -> Overlap | None:
-    """Compare the wrong records of each cause alone with those of all causes together."""
-    causes = run.replay.cause_sets
+def overlap(run, results: dict, everything: list[str], causes: list[list[str]] | None = None) -> Overlap | None:
+    """Compare the wrong records of each cause alone with those of all causes together. Without a list, the separate causes that replay found are meant."""
+    causes = causes or run.replay.cause_sets
     without = lambda ids: results.get(frozenset(everything) - set(with_later(run.suspects, ids)))       # noqa: E731
     healed, together = without([i for cause in causes for i in cause]), results.get(frozenset(everything))
     each = [without([i for other in causes if other is not cause for i in other]) for cause in causes]
@@ -174,14 +177,15 @@ def overlap(run, results: dict, everything: list[str]) -> Overlap | None:
     return Overlap(total=len(all_wrong), several=sum(alone[record] > 1 for record in all_wrong), only_together=len(all_wrong - set(alone)), only_alone=len(set(alone) - all_wrong))
 
 
-def comparisons(causes: list[list[str]], names: dict[str, str]) -> list[tuple[list[str], str]]:
+def comparisons(causes: list[list[str]], names: dict[str, str], also: list[list[str]] = ()) -> list[tuple[list[str], str]]:
     """What to undo: every cause, and then one change at a time, in case another change was intended.
 
-    Separate causes each break the number, so while one is tested the others stay undone."""
-    everything = [i for cause in causes for i in cause]
-    pairs = [(everything, "undoing every cause" if len(everything) > 1 else f"undoing {names[everything[0]]}")]
+    Separate causes each break the number, so while one is tested the others stay undone. So do the smaller mistakes (also): without them alone is every record right."""
+    more = [i for harm in also for i in harm]
+    everything = [i for cause in causes for i in cause] + more
+    pairs = [(everything, "undoing every change that did harm" if more else "undoing every cause" if len(everything) > 1 else f"undoing {names[everything[0]]}")]
     for cause in causes:
-        others = [i for other in causes if other is not cause for i in other]
+        others = [i for other in causes if other is not cause for i in other] + more
         for change in cause:
             if len(cause) > 1:      # otherwise this is the same as undoing every cause
                 pairs.append((others + [change], f"undoing only {names[change]}"
@@ -219,25 +223,30 @@ def group_labels(words: dict[str, str]) -> dict[str, str]:
             "only_in_bad_run": "counted only in the bad run"}
 
 
-def values_of(rows: list[tuple]) -> dict[str, float]:
-    """The value of each record, if the connector gives one as the fourth column."""
-    return {row[0]: float(row[3]) for row in rows if len(row) > 3 and row[3] is not None}
-
-
-def same_number(one: float | None, other: float | None) -> bool:
-    return one == other or None not in (one, other) and isclose(one, other, rel_tol=1e-6, abs_tol=1e-6)
-
-
 def total_difference(groups: list[ImpactGroup]) -> float | None:
     found = [g.difference for g in groups if g.difference is not None]
     return round(sum(found), 4) if found else None
 
 
 def difference_text(difference: float, measure: Measure) -> str:
-    if same_number(difference, 0.0):
-        return "The total is right, although single records are not"
-    amount = show(round(abs(difference), measure.digits), measure)
-    return f"The total is {amount} {'lower' if difference < 0 else 'higher'} than it should be"
+    return differences_text([difference], measure)
+
+
+def differences_text(differences: list[float], measure: Measure) -> str:
+    """One sentence, also when the comparisons do not agree."""
+    parts = []
+    for difference in differences:
+        if same_number(difference, 0.0):
+            parts.append((None, "right, although single records are not"))
+        else:
+            parts.append(("lower" if difference < 0 else "higher", show(round(abs(difference), measure.digits), measure)))
+    ways, says = {way for way, _ in parts}, "The total is "
+    if len(ways) == 1 and None not in ways:
+        text = " or ".join(amount for _, amount in parts) + f" {parts[0][0]} than it should be"
+    else:
+        sized = [f"{amount} {way}" for way, amount in parts if way]
+        text = (" or ".join(sized) + " than it should be" if sized else "") + (", or " if sized and None in ways else "") + ("right, although single records are not" if None in ways else "")
+    return says + text + (", depending on the comparison" if len(differences) > 1 else "")
 
 
 def group_of(pair: tuple[str, str], value: float | None, right: float | None) -> str:

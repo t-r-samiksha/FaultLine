@@ -15,7 +15,8 @@ from faultline.engine.example import Example, example_of
 from faultline.engine.impact import wrong_records
 from faultline.engine.measure import show
 from faultline.engine.replay import Runner
-from faultline.formats import Investigation, ReplayOutcome
+from faultline.formats import Investigation, ReplayOutcome, SuspectStatus
+from faultline.memory import harmful
 from faultline.sandbox import SandboxError, pipeline_with
 from faultline.security.masking import mask
 
@@ -33,6 +34,7 @@ class Switch(BaseModel):
     change_ref: str
     summary: str
     is_cause: bool
+    also_harm: bool = False         # not the cause, but records are wrong because of it
     older: bool
     built_on: str | None = None     # the change that must stay on while this one is on
     carries: str | None = None      # the change that must be off before this one can be turned off
@@ -62,7 +64,7 @@ class Tries(BaseModel):
 def switches(report: Investigation, undos) -> list[Switch]:
     after = {s.replaced_by: s.suspect_id for s in report.suspects if s.replaced_by}
     causes = report.verdict.cause_ids if report.verdict else []
-    return [Switch(suspect_id=s.suspect_id, change_ref=s.change_ref, summary=s.summary, is_cause=s.suspect_id in causes, older=s.older,
+    return [Switch(suspect_id=s.suspect_id, change_ref=s.change_ref, summary=s.summary, is_cause=s.suspect_id in causes, also_harm=s.status == SuspectStatus.ALSO_HARM, older=s.older,
                    built_on=after.get(s.suspect_id), carries=s.replaced_by if s.replaced_by in undos else None)
             for s in report.suspects if s.suspect_id in undos]
 
@@ -111,7 +113,7 @@ class Session:
             raise NoCopy("The kept copy no longer gives the result that the investigation saw, so it is not used")
 
     def without_causes(self, on: set[str]) -> set[str]:
-        return on - set(with_later(self.report.suspects, self.report.verdict.cause_ids))
+        return on - set(with_later(self.report.suspects, harmful(self.report)))
 
     def run(self, on: set[str]) -> tuple[dict, list | None, SandboxError | None]:
         key = frozenset(on)

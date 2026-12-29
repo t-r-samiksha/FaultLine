@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { inWords, timeText } from "../format";
+import { howMany, inWords, timeText } from "../format";
 import { exampleText, newestOnly, readTry, runTry, whyNot } from "../tryIt";
 import type { Report, Switch, Tried, TryOverview } from "../types";
 
@@ -27,7 +27,7 @@ interface View { report: Report; about: TryOverview; on: string[]; tried: Tried 
 
 export function TryView({ report, about, on, tried, busy, problem, choose, back }: View) {
   if (!about.available) return <section className="try"><h2>Try it yourself</h2><p className="quiet">Not possible for this incident. {about.why}.</p></section>;
-  const causes = about.switches.filter((s) => s.is_cause), others = about.switches.filter((s) => !s.is_cause);
+  const causes = about.switches.filter((s) => s.is_cause || s.also_harm), others = about.switches.filter((s) => !causes.includes(s));
   const line = (change: Switch) => <Line key={change.suspect_id} {...{ change, on, all: about.switches, choose }} />;
   const first = causes.length ? causes : others;
   return (
@@ -65,7 +65,7 @@ function Result({ report, tried }: { report: Report; tried: Tried }) {
   return (
     <>
       <p className={`big ${clean ? "ok-text" : tried.is_bad === null ? "warn-text" : "bad-text"}`}>{tried.shown}</p>
-      <p><b>{state}.</b>{typeof tried.wrong === "number" && ` ${tried.wrong} ${records} with a wrong result.`}</p>
+      <p><b>{state}.</b>{typeof tried.wrong === "number" && ` ${howMany(tried.wrong, records)} with a wrong result.`}</p>
       {tried.error && <p>{tried.stopped_step ? `${inWords(tried.stopped_step, report)} stopped: ` : ""}{tried.error}</p>}
       {tried.example && <p>{exampleText(tried.example, report.names, "with your choice")}</p>}
       <p className="quiet">{tried.earlier ? `From an earlier identical run, ${timeText(tried.at)}` : `The pipeline ran just now, in ${tried.seconds} seconds`}. Tested by a person, so it is not part of the evidence.</p>

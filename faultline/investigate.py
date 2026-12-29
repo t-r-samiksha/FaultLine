@@ -11,6 +11,7 @@ from pathlib import Path
 
 from faultline.assistant import assist
 from faultline.connectors.base import Fact, NotAvailable, PlatformError
+from faultline.engine.breaks import find_break
 from faultline.engine.checks import read_jobs, run_checks
 from faultline.engine.advice import next_steps
 from faultline.engine.detect import compare_days, detect, severity, severity_share, values_needed, wrong_days_in
@@ -21,9 +22,10 @@ from faultline.engine.locate import locate, steps_in_order
 from faultline.engine.measure import day_text
 from faultline.engine.newest import Runs, earlier_reports
 from faultline.engine.replay import Search, label_suspects
-from faultline.engine.story import headline, how_causes_work, how_counts_add_up, names_of
+from faultline.engine.story import headline, how_causes_work, how_counts_add_up, names_of, what_else_did_harm
+from faultline.engine.seen import FirstSeen
 from faultline.engine.suspects import LOOK_BACK_FURTHER, list_suspects
-from faultline.engine.timeline import timeline
+from faultline.engine.timeline import explain_clock, timeline
 from faultline.engine.trace import TracedConnector
 from faultline.engine.verdict import conclude, decide_verdict
 from faultline.env import load_env
@@ -65,7 +67,10 @@ def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> 
     run, results, histories, due, guess = log.run, {}, {}, None, FirstSuspicion()
     earlier = earlier_reports(log.path.parent, connector.name)
     wrong, runs = wrong_days_in(earlier), Runs(connector, earlier)
-    numbers = [detect(connector, log, name, wrong.get(name, ()), runs) for name in connector.watched_metrics(metric)]
+    seen = FirstSeen(log.path.parent, connector.name, earlier)
+    numbers = [detect(connector, log, name, wrong.get(name, ()), runs, seen) for name in connector.watched_metrics(metric)]
+    if all(n.status != DetectionStatus.INCIDENT for n in numbers):
+        seen.keep()
     # Investigate the first number that is wrong. The others must be normal before anything counts as fixed.
     found = next((n for status in (DetectionStatus.INCIDENT, DetectionStatus.UNCERTAIN) for n in numbers
                   if n.status == status), numbers[0])
@@ -107,13 +112,13 @@ def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> 
             "results": {r.label: {g.name: g.records for g in r.groups} for r in run.impact.results},
             "not_compared": run.impact.not_compared, "past_days": run.impact.past_summary}, began)
         counted.saved_as += [e.evidence_id for e in run.evidence[saved:] if e.source == "sandbox"]
-        run.domains, run.story = find_domains(run), Story(causes=how_causes_work(run), counts=how_counts_add_up(run))
+        run.domains, run.story = find_domains(run), Story(causes=how_causes_work(run), counts=how_counts_add_up(run), also=what_else_did_harm(run))
         log.trace.rule("failure_domain", result=[d.name for d in run.domains])
         assist(connector, log, llm)         # after the verdict. The AI can choose what to check next. It never decides the verdict
         guess.take(last=True)
         report_on_note(run)
         run.next_steps = next_steps(run)
-        run.timeline = timeline(run)
+        run.timeline = explain_clock(timeline(run))
         log.trace.state("verdict_ready")
     run.story = run.story or Story()
     run.story.headline = headline(run)
@@ -127,7 +132,7 @@ def report_on_note(run: Investigation) -> None:
     found = {s.change_ref: s for s in run.suspects}
     for change in run.sent_back.points_to if run.sent_back else ():
         suspect = found.get(change.change_ref)
-        change.result = (f"{suspect.suspect_id}, {'part of the cause' if suspect.status == SuspectStatus.CAUSE else suspect.status.value}. {suspect.reason}"
+        change.result = (f"{suspect.suspect_id}, {'part of the cause' if suspect.status == SuspectStatus.CAUSE else suspect.status.value.replace('_', ' ')}. {suspect.reason}"
                          if suspect else "Not found again in the platform's records")
 
 
@@ -194,11 +199,12 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
                 return histories if others else histories[metric]
 
             first = (alike.suspect_ids, f"Undo first what is like the cause of {alike.incident_id}") if alike and alike.suspect_ids else None
-            search = Search(run.suspects, run_with, run.detection, log, others, first)
+            search = Search(run.suspects, run_with, run.detection, log, others, first, results.get)
             run.replay = search.outcome
             guess.take()
             run.replay.evidence_ids = [lineage_id, copied_id, *more_ids]
             due = settle(connector, log, metric, jobs, llm, search)
+            find_break(run, log, connector, sandbox, order, code, undos, results)
             run.no_copy = "This incident came from files, and they are never saved" if connector.name == "files" else recorder.finish(
                 sandbox, undos, results, day if decide_verdict(run.replay, run.checks)[0] == VerdictType.PROVEN else None, order=order, code=code, metrics=metric_sql, records=connector.record_results_sql(), day=day.isoformat())
     except (SandboxError, NotAvailable) as error:
@@ -298,6 +304,8 @@ def show(run: Investigation) -> None:
         print(f"  Failure domain: {', '.join(d.name for d in run.domains)}")
         if run.story and run.story.causes:
             print(f"  {run.story.causes}")
+        for text in run.story.also if run.story else ():
+            print(f"  Also did harm: {text}")
         for claim in run.verdict.causal_chain:
             print(f"    - {claim.text}  {claim.evidence_ids}")
         for text in run.verdict.missing:

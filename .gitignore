@@ -4,9 +4,6 @@ __pycache__/
 .env
 .claude/
 CLAUDE.md
-injector/answers/*.json
-injector/answers/secret.md
-injector/secret_faults.py
 runs/*.json
 runs/packages/
 bench/runs/
@@ -21,3 +18,4 @@ runs/copies/
 runs/tries/
 runs/recovery/
 runs/memory/
+runs/numbers/

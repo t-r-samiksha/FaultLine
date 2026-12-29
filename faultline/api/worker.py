@@ -160,6 +160,18 @@ class Worker:
         self.news.changed()
         return incident_id
 
+    def retry(self) -> tuple[str, bool]:
+        """A person starts a failed investigation again. It looks at the newest run. If that one has a result already, or is being looked at, nothing new starts."""
+        run = self.connector.newest_run(self.platform_url)
+        if run is None:
+            raise PlatformUnavailable("There is no pipeline run to look at")
+        with self.changed:
+            known = self.store.state["runs"].get(run.key)
+            if known and not self.has_failed(known):
+                return known, False
+            self.store.forget("runs", known)
+        return self.request(run.key, self.connector.main_metric), True
+
     def request_again(self, report: Investigation, asked: SentBack) -> None:
         """Queue another round for an incident that a person sent back."""
         with self.changed:

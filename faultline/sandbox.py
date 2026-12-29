@@ -1,5 +1,6 @@
 """A disposable copy of the platform's inputs, where the pipeline can be re-run safely."""
 import os
+import re
 import secrets
 from datetime import date
 
@@ -54,6 +55,10 @@ class Sandbox:
     def contents_of(self, step: str) -> str:
         """A question for `run`: one number that is different when anything in this step's table is different."""
         return f"SELECT NULL::date, coalesce(sum(hashtext(whole::text)::bigint), 0) FROM {step} whole"
+
+    def contents_for(self, step: str, records: list[str]) -> str:
+        """The same for the rows that belong to these records. Their IDs come from data, so each is one quoted text."""
+        return f"{self.contents_of(step)} WHERE CAST(whole AS text) ~ {any_of(records)}"
 
     def load(self, connector, tables: list[str], days: list[date]) -> Fact:
         """Copy the raw tables. The evidence keeps only the row counts."""
@@ -134,6 +139,11 @@ class Sandbox:
             raise SandboxError(type(error).__name__, step, f"ERROR: {layout.in_company_words(error.diag.message_primary or str(error))}") from error
         finally:
             self.conn.rollback()
+
+
+def any_of(records: list[str]) -> str:
+    """One pattern, as a quoted text, that fits the ID of each of these records. A row is then read once, and not once for each record."""
+    return "'" + "|".join(re.escape(str(record).replace("\0", "")) for record in records).replace("'", "''") + "'"
 
 
 def not_too_big(connector, tables: list[str], days: list[date]) -> None:

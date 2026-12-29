@@ -250,7 +250,7 @@ class PostgresConnector:
             request += f"\n-- parameters: {plain(params)}"
         try:
             with self.conn.transaction():       # a savepoint, so one failed query does not end the snapshot
-                cursor = self.conn.execute(query, params)
+                cursor = self.conn.execute(query, params or None)       # without parameters a percent sign is only a percent sign
                 names = [column.name for column in cursor.description]
                 rows = [dict(zip(names, map(plain, row))) for row in cursor]
         except (psycopg.errors.UndefinedColumn, psycopg.errors.UndefinedTable, psycopg.errors.UndefinedFunction,

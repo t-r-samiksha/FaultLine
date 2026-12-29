@@ -24,7 +24,7 @@ from faultline.again import CannotLookAgain, prepare as prepare_again
 from faultline.api.files import add_files
 from faultline.api.heal import add_heal
 from faultline.api.memory import add_memory
-from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown, usage_of
+from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown, usage_of, why_failed
 from faultline.api.worker import Live, Worker
 from faultline.connect import Connection, check_connection
 from faultline.connectors.base import PlatformError, PlatformUnavailable
@@ -180,7 +180,8 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
             progress["again_problem"] = worker.again_problem[incident_id]
         package = packages.read(incident_id)
         decided = [event.model_dump(mode="json") for event in of_package(package)] if package else []
-        return report | {"timeline": (report.get("timeline") or []) + decided, "status": status, "created_at": store.created_at(report), "progress": progress, "fix": package and package.status, "recovery": states.read(incident_id)}
+        return report | {"timeline": (report.get("timeline") or []) + decided, "status": status, "created_at": store.created_at(report), "progress": progress, "fix": package and package.status, "recovery": states.read(incident_id)} | (
+            {"failed_because": why} if (why := why_failed(report)) else {})
 
     @api.get("/incidents/{incident_id}/trace")
     def trace(incident_id: str, format: Literal["json", "md"] = "json"):
@@ -289,9 +290,24 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
         named(asked.name)
         with one_at_a_time:
             find(incident_id)
-            if packages.status(incident_id) not in (None, "no_fix", "sent_back", "rejected", "not_recovered"):
+            if packages.status(incident_id) not in (None, "no_fix", "sent_back", "rejected", "partly", "not_recovered"):
                 raise ApiError(409, "wrong_state", "There is a fix for this incident. Send that back instead")
             return {"incident_id": incident_id} | investigate_again(incident_id, asked.note, asked.name)
+
+    @api.post("/incidents/{incident_id}/retry", status_code=202, dependencies=[Depends(from_our_page)])
+    def retry(incident_id: str) -> dict:
+        """Investigate again after a failure. The failed report stays, and the new one has an ID of its own."""
+        report = find(incident_id)
+        if status_of(report) != "failed" or worker.live(incident_id):
+            raise ApiError(409, "wrong_state", "This investigation did not fail")
+        if report.get("platform") == "files":
+            raise ApiError(409, "wrong_state", "This incident came from files. Open them again")
+        try:
+            with one_at_a_time:
+                new_id, started = worker.retry()
+        except PlatformError:
+            raise ApiError(503, "platform_unavailable", "The company's system cannot be read right now. Try again when it runs") from None
+        return {"incident_id": new_id, "started": started}
 
     @api.post("/incidents/{incident_id}/package", status_code=201, dependencies=[Depends(from_our_page)])
     def make_package(incident_id: str) -> Package:
@@ -302,7 +318,7 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
             again = earlier and earlier.status == "rejected" and new_round_since(earlier, find(incident_id))
             if earlier and earlier.status == "rejected" and not again:
                 raise ApiError(409, "wrong_state", "This fix was rejected. Have the incident investigated again with a note. Then a new fix can be drafted")
-            if earlier and not again and earlier.status not in ("sent_back", "no_fix", "not_recovered"):
+            if earlier and not again and earlier.status not in ("sent_back", "no_fix", "partly", "not_recovered"):
                 raise ApiError(409, "wrong_state", "There is a package already. Send it back to get a new one")
             package = ask_platform(lambda platform, report: propose(platform, report, sandbox_url, earlier=earlier, llm=worker.new_llm()), incident_id)
             packages.save(package)
@@ -393,14 +409,16 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
     return after_run
 
 
+ONLY_HERE = {"Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:", "Cache-Control": "no-cache"}
+
+
 def add_page(app: FastAPI, folder: Path) -> None:
     """Serve the built web page. It may load nothing from other websites."""
     app.mount("/assets", StaticFiles(directory=folder / "assets"))
-    only_here = {"Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
-                 "Cache-Control": "no-cache"}
+    app.state.page = folder
 
     def show():
-        return FileResponse(folder / "index.html", headers=only_here)
+        return FileResponse(folder / "index.html", headers=ONLY_HERE)
     for path in ("/", "/live", "/connect", "/files", "/check", "/saved", "/incidents/{incident_id}", "/incidents/{incident_id}/approval", "/incidents/{incident_id}/apply", "/saved/incidents/{incident_id}"):
         app.get(path, include_in_schema=False)(show)
 
@@ -492,6 +510,9 @@ def add_error_answers(app: FastAPI) -> None:
                 size += len(part)
                 if size > 100_000:
                     break
+        page = getattr(app.state, "page", None)
+        if error.status_code == 404 and page and request.method == "GET" and not request.url.path.startswith("/api/") and "text/html" in request.headers.get("accept", ""):
+            return FileResponse(page / "index.html", status_code=404, headers=ONLY_HERE)        # the page itself says that there is no such address
         code = {404: "not_found", 405: "not_allowed"}.get(error.status_code, "bad_request")
         return answer(error.status_code, code, str(error.detail))
 

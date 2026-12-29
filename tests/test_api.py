@@ -231,6 +231,8 @@ def test_no_endpoint_changes_the_platform(merged, quick):
             ("/incidents/{incident_id}/package/patch", "get"), ("/incidents/{incident_id}/verification", "get"),
             ("/incidents/{incident_id}/package", "post"), ("/incidents/{incident_id}/decision", "post"),
             ("/incidents/{incident_id}/applied", "post"), ("/incidents/{incident_id}/again", "post"),
+            # Starts a failed investigation again, which only reads: tests/test_failed.py
+            ("/incidents/{incident_id}/retry", "post"),
             # Try it, hand over and recovery. They write only to FAULTLINE's own folder: tests/test_heal.py
             ("/memory", "get"), ("/memory/{incident_id}/decision", "post"), ("/steps", "get"), ("/check-change", "post"),
             ("/incidents/{incident_id}/try", "get"), ("/incidents/{incident_id}/try", "post"), ("/incidents/{incident_id}/recovery", "get"),
@@ -241,6 +243,7 @@ def test_no_endpoint_changes_the_platform(merged, quick):
         for path in ("/health", "/connection", "/incidents", f"/incidents/{incident_id}", f"/incidents/{incident_id}/trace"):
             api.get(path)
             assert api.ask(path, SIGNAL)[0] == 405 and api.ask(path, method="DELETE")[0] == 405
+        assert api.ask(f"/incidents/{incident_id}/retry", {})[0] == 409        # it did not fail
         assert list(api.events(incident_id))
     assert contents() == before and len(before) > 10
 
@@ -592,3 +595,15 @@ def test_the_built_page_is_served_and_nothing_else(tmp_path):
         for path in ("/secret.txt", "/assets/../../secret.txt", "/assets/%2e%2e/%2e%2e/secret.txt", "/api/v1/nothing"):
             status, answer = api.ask(path, base="")
             assert status == 404 and "secret" not in str(answer)
+
+
+def test_an_unknown_address_is_a_page_for_a_person_and_an_answer_for_a_program(tmp_path):
+    page = tmp_path / "dist"
+    (page / "assets").mkdir(parents=True)
+    (page / "index.html").write_text("<p>the page</p>", encoding="utf-8")
+    app = create_app(tmp_path / "runs", None, NOWHERE, page=page, connector=Fleet)
+    with Api(tmp_path / "runs", platform_url=NOWHERE, app=app) as api:
+        assert api.ask("/no-such-page", base="", Accept="text/html,*/*") == (404, "<p>the page</p>")
+        for path, headers in (("/no-such-page", {}), ("/api/v1/nothing", {"Accept": "text/html"})):
+            status, answer = api.ask(path, base="", **headers)
+            assert status == 404 and answer["error"]["code"] == "not_found"

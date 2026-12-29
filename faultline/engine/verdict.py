@@ -3,9 +3,9 @@ from collections import defaultdict
 
 from faultline.engine.chains import with_later
 from faultline.engine.checks import STOPPED_BY
-from faultline.engine.measure import day_text, moved_by, plain, show
-from faultline.engine.story import title_of
-from faultline.formats import (ChangedDay, CheckOutcome, CheckResult, Claim, DetectionStatus, Investigation, Measure, Names, ReplayOutcome,
+from faultline.engine.measure import day_text, how_far, moved_by, plain, show
+from faultline.engine.story import no_number, title_of
+from faultline.formats import (CheckOutcome, CheckResult, Claim, DetectionStatus, Investigation, Measure, Names, ReplayOutcome,
                                Suspect, SuspectStatus, Verdict, VerdictType)
 
 MIN_CHECKS = 2
@@ -88,7 +88,7 @@ def conclude(run: Investigation) -> None:
                 if run.replay.confirmed_both_ways else
                 "Each cause breaks the number alone, and only undoing all of them fixes it")
         chain.append(Claim(text=text, evidence_ids=runs))
-        chain += kept_the_mistake(run, causes) + also_moves(run)
+        chain += kept_the_mistake(run, causes) + also_moves(run) + also_harmed(run)
         found, missing = about_older(run, causes)
         chain += found
     elif verdict == VerdictType.NOT_CAUSED_BY_KNOWN_CHANGE:
@@ -125,6 +125,13 @@ def kept_the_mistake(run: Investigation, causes: list[Suspect]) -> list[Claim]:
 def also_moves(run: Investigation) -> list[Claim]:
     return [Claim(text=f"With every cause undone, {' and '.join(m.suspect_ids)} still moves {title(run, m.metric)} from {show(m.after, measure_in(run, m.metric))} to {show(m.before, measure_in(run, m.metric))}. That alone is within the normal range",
                   evidence_ids=m.evidence_ids) for m in run.replay.also_moved]
+
+
+def also_harmed(run: Investigation) -> list[Claim]:
+    """Smaller mistakes that only the records show. Those that move the number are in also_moves."""
+    said = [m.suspect_ids for m in run.replay.also_moved]
+    return [Claim(text=f"With every cause undone, some records are still wrong because of {' and '.join(harm)}. The number does not show it", evidence_ids=[r.evidence_id for r in run.replay.runs])
+            for harm in run.replay.also_harm if harm not in said]
 
 
 def about_older(run: Investigation, causes: list[Suspect]) -> tuple[list[Claim], list[str]]:
@@ -253,16 +260,6 @@ def measure_in(run: Investigation, metric: str) -> Measure:
     return next((d.measure for d in [run.detection] + run.watched if d.metric == metric), run.detection.measure)
 
 
-def how_far(days: list[ChangedDay], measure: Measure) -> str:
-    """By how much past days moved since they were first published."""
-    moves = sorted(round(d.now - d.first, measure.digits) for d in days if d.now is not None)
-    if not moves:
-        return "Their numbers are gone"
-    write = (lambda v: f"{v:+}") if measure.kind in ("percent", "rate") else (lambda v: ("+" if v >= 0 else "") + plain(v))
-    unit = " points" if measure.kind == "percent" else f" {measure.unit}" if measure.unit else ""
-    return f"They moved by {write(moves[0])}" + (f" to {write(moves[-1])}" if moves[0] != moves[-1] else "") + unit
-
-
 def field_name(field: str, words: Names) -> str:
     """The connector's label in the middle of a sentence. An abbreviation keeps its capitals."""
     label = words.titles.get(field, field)
@@ -273,7 +270,7 @@ def what_happened(run: Investigation) -> list[Claim]:
     """The part of the story that is true whatever the cause is."""
     found, where = run.detection, run.location
     name, day = title(run, found.metric), day_text(found.day)
-    said = f"{name} was {show(found.actual, found.measure)} on {day}" if found.actual is not None else f"{name} has no number for {day}" if found.shown is None else \
+    said = f"{name} was {show(found.actual, found.measure)} on {day}" if found.actual is not None else f"{no_number(name)} for {day}" if found.shown is None else \
         f"{name} has no new number for {day}. The platform still shows {show(found.shown, found.measure)}, but the newest run stopped, so this may be an old number"
     chain = [Claim(text=f"{said}; {f'normal is {show(found.expected, found.measure)}' if found.expected is not None else 'what is normal is not known'}. Jobs: {found.jobs}",
                    evidence_ids=found.evidence_ids)]
@@ -297,7 +294,7 @@ def what_happened(run: Investigation) -> list[Claim]:
         chain.append(Claim(text=where.few_records, evidence_ids=where.few_records_evidence))
     for step in where.steps:
         if step.name == where.first_bad_step:
-            chain.append(Claim(text=f"It first shows at {step.name}: {step.finding}", evidence_ids=step.evidence_ids))
+            chain.append(Claim(text=f"It first shows at “{title_of(step.name, run.names or Names())}”: {step.finding}", evidence_ids=step.evidence_ids))
     for item in where.shared_by_affected[:1]:
         words = run.names or Names()
         chain.append(Claim(text=f"{plain(item.bad)} of the {plain(item.records)} {words.records} with {field_name(item.field, words)} {item.value} are {words.bad}",

@@ -5,8 +5,9 @@ from pathlib import Path
 from statistics import median
 
 from faultline.connectors.base import Fact
-from faultline.engine.measure import PERCENT, day_text, measure_of, show
+from faultline.engine.measure import PERCENT, day_text, how_far, measure_of, show
 from faultline.engine.newest import Runs, earlier_reports, why_unknown
+from faultline.engine.seen import FirstSeen
 from faultline.engine.story import title_in
 from faultline.formats import ChangedDay, Detection, DetectionStatus, Measure
 
@@ -15,6 +16,7 @@ MORE_WEEKS = 26         # how far back we look when some of the eight weeks were
 MIN_PAST_VALUES = 4
 MIN_BEFORE_A_STEP = 3   # values before the number moved to another level and stayed there
 MAX_SCORE = 4
+MANY_DAYS = 7           # so many past days that moved far are an incident, although the newest day looks normal
 MIN_CHANGE = PERCENT.min_change         # percentage points, for rates that FAULTLINE counts itself
 MIN_SPREAD = PERCENT.min_spread
 
@@ -58,6 +60,8 @@ def values_needed(found: Detection) -> int:
 
 def compare_with(found: Detection, value: float, past: dict[date, float]) -> Comparison:
     """Judge another value of the same number, such as one from the sandbox, exactly as the live one was judged."""
+    if found.moved_from is not None:
+        return compare(value, [found.moved_from], found.measure.min_change, found.measure.min_spread, 1)
     return compare(value, [past[d] for d in compare_days(found) if past.get(d) is not None], found.measure.min_change, found.measure.min_spread, values_needed(found))
 
 
@@ -77,8 +81,10 @@ def wrong_days_in(reports: list[dict]) -> dict[str, set[date]]:
     return found
 
 
-def detect(connector, log, metric: str, wrong_days=(), runs: Runs | None = None) -> Detection:
-    """wrong_days are past days that had an incident of their own. runs tells which day should have a number by now."""
+def detect(connector, log, metric: str, wrong_days=(), runs: Runs | None = None, seen: FirstSeen | None = None) -> Detection:
+    """wrong_days are past days that had an incident of their own. runs tells which day should have a number by now.
+
+    seen: the numbers as FAULTLINE first saw them, for a company that keeps none."""
     fact = connector.metric_history(metric, WEEKS * 7 + 1)
     evidence_ids = [log.record(fact)]
     if not fact.result:
@@ -88,7 +94,8 @@ def detect(connector, log, metric: str, wrong_days=(), runs: Runs | None = None)
     if runs:
         newest = runs.judge(metric, history, day)
         day = newest.day
-    published = first_published(connector, log, metric, day)
+    first_numbers = (seen or FirstSeen()).look(metric, history, wrong_days)
+    published = first_published(connector, log, metric, day, first_numbers, history)
     evidence_ids += published.pop("evidence_ids")
     if newest and newest.fact:
         evidence_ids.append(log.record(newest.fact))
@@ -154,11 +161,43 @@ def detect(connector, log, metric: str, wrong_days=(), runs: Runs | None = None)
                    limits={"score": MAX_SCORE, "change": measure.min_change}, result=status,
                    past="as first published" if published["past"] else "as it is now", **({"warning": warning} if warning else {}))
     better = None if not measure.bad_when or not result.change else (result.change > 0) == (measure.bad_when == "lower")
-    return Detection(status=status, metric=metric, day=day, actual=history[day], measure=measure, looks_better=better, why=why, may_miss=newest.may_miss if newest and why else None, warning=warning,
+    found = Detection(status=status, metric=metric, day=day, actual=history[day], measure=measure, looks_better=better, why=why, may_miss=newest.may_miss if newest and why else None, warning=warning,
                      since=since, compare_days=normal_days if normal_days != days else [], wrong_days=wrong,
                      expected=rounded(result.expected, measure), change=rounded(result.change, measure),
                      seen={} if published["past"] else {d: known[d] for d in normal_days if d in known},
                      score=rounded(result.score), evidence_ids=evidence_ids, **published)
+    return look_at_moves(found, first_numbers, history, seen or FirstSeen(), log)
+
+
+def look_at_moves(found: Detection, first: dict[date, float], history: dict[date, float], seen: FirstSeen, log) -> Detection:
+    """The number looks normal beside its past. But did this day, or its past, show something else before?"""
+    if found.status == DetectionStatus.INCIDENT:
+        return found
+    changed, about = {d.day: d for d in found.changed_days}, seen.about.get(found.metric)
+    first = first | {d.day: d.first for d in found.changed_days}
+    moves = {d: judge_move(found, history[d], first[d]) for d in {found.day, *changed, *([about] if about else [])} if d in first and d in history}
+    far = [d for d, result in moves.items() if result.abnormal]
+    unknown = [d for d in far if d != found.day and abs(history[d] - seen.reported.get((found.metric, d), first[d])) >= found.measure.past_change]
+    day = about if about in far else found.day if found.day in far else max(unknown) if len(unknown) >= MANY_DAYS and not seen.one_day else None
+    if about and day is None:           # the incident was about this older day, and it is right again
+        return found.model_copy(update={"day": about, "actual": history.get(about), "expected": rounded(first.get(about), found.measure), "change": 0.0, "score": 0.0})
+    if day is None:
+        if changed:
+            text = f"Past days have changed. {found.past_check}. {how_far(found.changed_days, found.measure)}"
+            found.warning = f"{found.warning}. {text}" if found.warning else text
+        return found
+    result = moves[day]
+    log.trace.rule("moved_since_first_seen", metric=found.metric, day=day, first=first[day], now=history[day], past_days_moved_far=len(far), result=DetectionStatus.INCIDENT)
+    text = f"This day showed {show(rounded(first[day], found.measure), found.measure)} when FAULTLINE first saw it"
+    return found.model_copy(update={
+        "status": DetectionStatus.INCIDENT, "day": day, "actual": history[day], "expected": rounded(first[day], found.measure), "moved_from": first[day], "change": rounded(result.change, found.measure),
+        "score": rounded(result.score), "why": None, "may_miss": None, "since": None, "compare_days": [], "seen": {},
+        "looks_better": None if not found.measure.bad_when else (result.change > 0) == (found.measure.bad_when == "lower"),
+        "warning": text + (f". {found.past_check}. {how_far(found.changed_days, found.measure)}" if found.changed_days else "")})
+
+
+def judge_move(found: Detection, now: float, first: float) -> Comparison:
+    return compare(now, [first], found.measure.min_change, found.measure.min_spread, 1)
 
 
 def values_of(fact: Fact) -> dict[date, float]:
@@ -191,12 +230,15 @@ def slow_or_lasting(dated: list[tuple[date, float]], measure: Measure) -> tuple[
     return ("slow", before, None) if same_way >= 0.75 * len(weekly) else (None, None, None)
 
 
-def first_published(connector, log, metric: str, day: date) -> dict:
-    """The past values as they were first published, and the days that have another number now."""
+def first_published(connector, log, metric: str, day: date, seen: dict[date, float], history: dict[date, float]) -> dict:
+    """The past values as they were first published, and the days that have another number now. When the company keeps none: as FAULTLINE first saw them."""
     ask = getattr(connector, "published_history", None)     # a platform without such a record has no function for it
     fact = ask(metric, WEEKS * 7 + 1) if ask else None
     ids = [log.record(fact)] if fact else []
     rows = [row for row in fact.result if date.fromisoformat(row["day"]) < day] if fact else []
+    own = not ask and any(d < day for d in seen)
+    if own:
+        rows = [{"day": d.isoformat(), "first": first, "now": history[d], "runs": 2} for d, first in sorted(seen.items()) if d < day]
     measure = measure_of(connector, metric, median(row["first"] for row in rows) if rows else None)
     changed = [ChangedDay(day=row["day"], first=rounded(row["first"], measure), now=rounded(row["now"], measure)) for row in rows
                if row["now"] is None or round(abs(row["now"] - row["first"]), 6) >= measure.past_change]
@@ -205,8 +247,12 @@ def first_published(connector, log, metric: str, day: date) -> dict:
     elif not changed and max(row["runs"] for row in rows) < 2:
         text = "Not possible: only one run has published these days, so there is nothing earlier to compare with"
     else:
-        text = f"{len(changed)} of {len(rows)} past days have another number than when they were first published"
-    log.trace.rule("compare_past_days", metric=metric, limit=measure.past_change, days=len(rows), result=text)
+        text = f"{len(changed)} of {len(rows)} past days have another number than when {'FAULTLINE first saw them' if own else 'they were first published'}"
+    if own and changed:
+        ids.append(log.record(FirstSeen().fact(metric, seen, history)))
+    if own and not changed:         # then the past is simply what the platform shows
+        rows = []
+    log.trace.rule("compare_past_days", metric=metric, limit=measure.past_change, days=len(seen) if own else len(rows), result=text)
     return {"past": {date.fromisoformat(row["day"]): row["first"] for row in rows}, "changed_days": changed, "past_check": text,
             "evidence_ids": ids}
 

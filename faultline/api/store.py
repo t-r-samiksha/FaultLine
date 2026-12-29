@@ -72,6 +72,7 @@ class Store:
                 "severity": found.get("severity"), "expected": found.get("expected"), "actual": found.get("actual"), "measure": found.get("measure"),
                 "verdict": verdict.get("verdict"), "created_at": self.created_at(report), "day": found.get("day"),
                 "result": found.get("status"), "finding": verdict.get("finding"), "causes": causes, "headline": (report.get("story") or {}).get("headline"),
+                "failed_because": why_failed(report),
                 "stopped_at": (stopped := found.get("stopped_step")) and (titles.get(stopped) or stopped),
                 "breaks": bool((report.get("location") or {}).get("first_bad_step")),
                 "also_wrong": [{key: other[key] for key in ("metric", "actual", "expected", "measure") if key in other} | {"title": titles.get(other["metric"])}
@@ -132,6 +133,24 @@ def signal_key(signal_id: str) -> str:
 
 def steps_of(report: dict) -> list[dict]:
     return (report.get("trace") or {}).get("items") or []
+
+
+SAYS = {"PlatformUnavailable": "The company's system could not be read", "PlatformBusy": "The company's system was busy", "NotAvailable": "The company's system did not give something that was needed",
+        "SandboxError": "The sandbox could not be used"}
+
+
+def why_failed(report: dict) -> str | None:
+    """The reason of a failed investigation, for a person. The trace keeps the technical text."""
+    if status_of(report) != "failed":
+        return None
+    said = next((step["detail"].get("error") for step in reversed(steps_of(report)) if step["name"] == "failed"), None)
+    if not said:
+        return "The reason was not saved"
+    said = said.replace("The API stopped before", "FAULTLINE was stopped before")
+    kind, _, text = said.partition(": ")
+    if not re.fullmatch(r"[A-Z]\w+", kind):
+        return said
+    return f"{SAYS.get(kind, 'Something unexpected went wrong')}: {text.strip() or kind}"
 
 
 def status_of(report: dict) -> str:

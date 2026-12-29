@@ -7,6 +7,7 @@ import { ApplyPage } from "./pages/Apply";
 import { CheckPage } from "./pages/Check";
 import { ConnectPage } from "./pages/Connect";
 import { FilesPage } from "./pages/Files";
+import { Top } from "./components/Top";
 import { Setup } from "./pages/Setup";
 import { get, HAS_SAVED } from "./data";
 import "./style.css";
@@ -29,7 +30,7 @@ function Page() {
   if (path === "/files") return <FilesPage />;
   if (path === "/saved" && HAS_SAVED) return <SavedIncidentsPage />;
   if (path === "/") return <IncidentsPage />;
-  return <main className="message"><h1>Page not found</h1><p><a href="/">See all incidents</a></p></main>;
+  return <><Top isSaved={false} /><main className="message"><h1>There is no page at this address</h1><p><a href="/">See all incidents</a></p></main></>;
 }
 
 /** Without a connector every address shows what to do next. Otherwise, and when nothing answers, the page itself. */

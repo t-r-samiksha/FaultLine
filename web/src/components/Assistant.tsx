@@ -1,3 +1,4 @@
+import { inWords } from "../format";
 import { Tags } from "./Evidence";
 import type { Report } from "../types";
 
@@ -30,7 +31,7 @@ export function Assistant({ report }: { report: Report }) {
           <ul>{part.instructions_found.map((f) => <li key={f.quote}><q>{f.quote}</q> <Tags ids={f.evidence_ids} /></li>)}</ul>
         </>
       )}
-      {part.ideas.length > 0 && <><h3>Ideas to look into</h3><ul>{part.ideas.map((i) => <li key={i.text}>{i.text} <Tags ids={i.evidence_ids} /></li>)}</ul></>}
+      {part.ideas.length > 0 && <><h3>Ideas to look into</h3><ul>{part.ideas.map((i) => <li key={i.text}>{inWords(i.text, report)} <Tags ids={i.evidence_ids} /></li>)}</ul></>}
       {part.checks.length > 0 && !report.rounds?.length && (
         <>
           <h3>Further checks it picked from our list</h3>
@@ -49,7 +50,7 @@ export function Written({ report }: { report: Report }) {
       <h2>In plain words</h2>
       <p className="quiet">{report.report.written_by === "llm" ? "Written by the AI assistant from the verdict and its evidence. Our code checked every number and evidence ID."
         : "Written from a fixed template, without AI."}</p>
-      <ul className="written">{report.report.sentences.map((s) => <li key={s.text}>{s.text} <Tags ids={s.evidence_ids} /></li>)}</ul>
+      <ul className="written">{report.report.sentences.map((s) => <li key={s.text}>{inWords(s.text, report)} <Tags ids={s.evidence_ids} /></li>)}</ul>
     </section>
   );
 }

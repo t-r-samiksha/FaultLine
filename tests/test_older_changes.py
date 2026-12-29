@@ -73,8 +73,9 @@ def test_sql_that_shifts_every_day_is_proven(seed, tmp_path):
     assert answer_of(run) == ("PROVEN", None) and blamed(run) == truth.causes
     # Today looks normal beside the rebuilt past days, so only the first published numbers show the drop.
     assert max(d.now for d in run.detection.changed_days) < min(d.first for d in run.detection.changed_days) - 5
-    # The rebuilt steps look the same on every day. This company keeps no older measurements of them, and that is said instead of guessed.
-    assert run.location.first_bad_step is None and any("keeps no earlier measurements of its steps" in text for text in run.location.missing)
+    # The rebuilt steps look the same on every day, and this company keeps no older measurements of them. So only the sandbox can show the step: the one whose SQL was changed.
+    step = next(s for s in run.location.steps if s.name == "arrivals")
+    assert run.location.first_bad_step == "arrivals" and "The sandbox showed it" in step.finding and step.evidence_ids
     days = run.impact.past_days
     assert len(days) == DAYS - 1 and all(d.now < d.first for d in days)
     again = {d.day: d for d in days if d.undone is not None}
