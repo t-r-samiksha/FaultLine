@@ -374,7 +374,7 @@ This works only if the platform **keeps the earlier value**, for example with a 
 
 ## From cause to recovery
 
-1. On a PROVEN incident, the page offers **Draft and review a fix**. FAULTLINE tests each draft in the sandbox.
+1. On a PROVEN incident, the page offers **Draft and test a fix**. FAULTLINE tests each draft in the sandbox.
 2. A person approves one exact patch and downloads it. FAULTLINE never applies it.
 3. You apply it in your own way. A patch is a normal diff for `git apply`. The file for a step is always called `models/STEP.sql`. If your SQL is elsewhere, take the text after the change from the patch, and **deploy exactly that text**: FAULTLINE compares it character by character.
 4. Run your pipeline. After the next run, FAULTLINE reads whether the approved SQL ran, and whether the number and the records are right again.

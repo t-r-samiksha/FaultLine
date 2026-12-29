@@ -466,7 +466,7 @@ FaultLine/
 ├── incident_files/             # examples of incidents given as files
 ├── web/                        # the page, its tests and screenshots
 ├── bench/                      # the benchmark on the test company and on Tadam, and its saved results
-├── docs/                       # this file, RESULTS.md, INTEGRATION.md, DEMO_SCRIPT.md, traces/, packages/
+├── docs/                       # this file, RESULTS.md, INTEGRATION.md, INSIDE.md, traces/, packages/, images/
 ├── tests/                      # the tests, with their own invented companies: fleet.py (ferries), ferry.py, shop.py
 │   ├── fleet_faults.py         # 22 incidents with their true answers
 │   ├── docker-compose.yml, db/ # the servers for the tests
@@ -1867,7 +1867,7 @@ We wrote the faults ourselves, so they do not show how FAULTLINE does on inciden
 | Reasoning trace for each incident | `docs/traces/` |
 | Approval packages in JSON and readable form | `docs/packages/` has examples, made by `python -m bench.packages`. The approval page and the API give them for any proven incident |
 | Usage declaration | `USAGE.md` |
-| Live demo | `docs/DEMO_SCRIPT.md` |
+| Video | [Five minutes](https://drive.google.com/file/d/1yuo-d7I4q6QxYeS1V_kGu4FSRahrDVbO/view?usp=sharing) |
 
 ---
 
@@ -1893,7 +1893,7 @@ We wrote the faults ourselves, so they do not show how FAULTLINE does on inciden
 
 ## 23. Demo
 
-[DEMO_SCRIPT.md](DEMO_SCRIPT.md) has the five-minute demo, step by step.
+[The video](https://drive.google.com/file/d/1yuo-d7I4q6QxYeS1V_kGu4FSRahrDVbO/view?usp=sharing) shows the demo in five minutes. [The README](../README.md#try-it-with-an-example-company) has the steps to do it yourself.
 
 **Likely questions**
 

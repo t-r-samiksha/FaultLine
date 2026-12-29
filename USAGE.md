@@ -43,6 +43,7 @@ FAULTLINE's own page shows the same kind of totals for the saved runs, at `/api/
 | --- | --- |
 | Claude Code, with Claude models | Writing and testing much of the code, the connectors and the documents, under our direction. We did not record its tokens |
 | Claude | Helped to write the [design document](docs/FAULTLINE_Design_Document.pdf) and the [website](https://t-r-samiksha.github.io/FaultLine/) |
+| Claude Code, with Playwright and ffmpeg | Filming the screen, the animations, the captions and the cut of the [video](https://drive.google.com/file/d/1yuo-d7I4q6QxYeS1V_kGu4FSRahrDVbO/view?usp=sharing). The voice is our own |
 | Playwright | Testing the page in a real browser, and the pictures of it |
 
 ## Outside services

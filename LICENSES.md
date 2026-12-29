@@ -58,4 +58,11 @@ The normal demo installs and starts none of these. They are in `requirements-con
 
 ## Fonts, pictures and data
 
-The page uses the fonts that are already on the reader's computer. There are no downloaded fonts, stock pictures, logos or music. All data is synthetic, and the companies in it are invented.
+| Part | Where | Licence |
+| --- | --- | --- |
+| Archivo, the font | The page (`web/src/fonts/`) and the video | SIL Open Font License 1.1 |
+| "Almost Bliss" by Kevin MacLeod, [incompetech.com](https://incompetech.com) | The music of the video, made quieter under the voice | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Photos on Tadam's website, from Unsplash | Seen in the video | Unsplash License |
+| DeepFilterNet, faster-whisper | Used to clean the voice and to time the captions of the video | MIT or Apache-2.0, MIT |
+
+The drawings and the small sounds of the video are our own. There are no stock pictures or company logos. All data is synthetic, and the companies in it are invented.
