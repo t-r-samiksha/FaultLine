@@ -21,7 +21,7 @@ from faultline.engine.measure import day_text, measure_of, show as write
 from faultline.engine.newest import Runs, usual
 from faultline.engine.story import title_in
 from faultline.env import load_env
-from faultline.hints import HINTS, Hint
+from faultline.hints import ADDRESS, HINTS, Hint
 from faultline.load import ConnectorProblem, load_connector
 from faultline.sandbox import SANDBOX_URL, Sandbox, SandboxError, open_sandbox
 from faultline.security.masking import mask
@@ -79,7 +79,7 @@ def check_connection(connector, url: str | None = None, sandbox_url: str = SANDB
             state, text = "missing", str(problem)
         except (NotPossible, PlatformError, SandboxError) as problem:
             state, text = "not possible", str(problem)
-            hint = HINTS["The address"] if isinstance(problem, PlatformUnavailable) else hint
+            hint = ADDRESS if isinstance(problem, PlatformUnavailable) else hint
         except psycopg.Error as error:
             state, text = "missing", f"The platform answered: {error.diag.message_primary or type(error).__name__}"
         except Exception as error:      # another database has errors of its own. After a part that cannot be read, they only follow from it
@@ -231,8 +231,8 @@ def earlier_versions(platform, kind: str) -> str:
     row = next((r for r in ask().result if r["kind"] == kind), None) if ask else None
     if row is None:
         raise Missing(f"Not kept, so a change of {KINDS[kind]} cannot be undone in the sandbox")
-    if row["versions"] <= row["things"]:
-        return f"There is only one version of each {'step' if kind == 'code' else 'setting'}. Either nothing has changed yet, or the earlier ones are gone. Then a change cannot be undone"
+    if kind == "code" and row["versions"] <= row["things"]:
+        return "There is only one version of each step. Either nothing has changed yet, or the earlier ones are gone. Then a change cannot be undone"
     return f"Kept. {count(row['versions'], 'version')} of {count(row['things'], 'step' if kind == 'code' else 'setting')} so far"
 
 
