@@ -20,6 +20,7 @@ class FirstSeen:
         self.file = folder and folder / "numbers" / f"{re.sub(r'[^A-Za-z0-9_-]', '_', platform) or 'platform'}.json"
         self.numbers, self.now, self.good, self.earlier = self.read(), {}, {}, list(earlier)     # now: every day. good: without the days of incidents
         self.about: dict[str, date] = {}        # an incident about an older day: that day is judged, and not the newest one
+        self.one_day = False                    # True for a check of a fix: it never turns to another day
         self.reported: dict[tuple, float | None] = {}     # past days that moved, as an earlier incident already showed them
         for number in [n for report in self.earlier for n in report["numbers"] if n.get("status") == "incident"]:
             self.reported |= {(number["metric"], date.fromisoformat(day["day"])): day["now"] for day in number.get("changed_days") or []}
@@ -28,6 +29,7 @@ class FirstSeen:
     def of(cls, report) -> "FirstSeen":
         """What an investigation knew. A check of its fix must judge the number in the same way."""
         seen = cls()
+        seen.one_day = True         # past days that moved are an incident of their own
         for number in [report.detection, *report.watched]:
             seen.numbers[number.metric] = dict(number.past)
             if number.moved_from is not None:

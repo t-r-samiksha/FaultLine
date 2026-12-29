@@ -178,7 +178,7 @@ def look_at_moves(found: Detection, first: dict[date, float], history: dict[date
     moves = {d: judge_move(found, history[d], first[d]) for d in {found.day, *changed, *([about] if about else [])} if d in first and d in history}
     far = [d for d, result in moves.items() if result.abnormal]
     unknown = [d for d in far if d != found.day and abs(history[d] - seen.reported.get((found.metric, d), first[d])) >= found.measure.past_change]
-    day = about if about in far else found.day if found.day in far else max(unknown) if len(unknown) >= MANY_DAYS else None
+    day = about if about in far else found.day if found.day in far else max(unknown) if len(unknown) >= MANY_DAYS and not seen.one_day else None
     if about and day is None:           # the incident was about this older day, and it is right again
         return found.model_copy(update={"day": about, "actual": history.get(about), "expected": rounded(first.get(about), found.measure), "change": 0.0, "score": 0.0})
     if day is None:
