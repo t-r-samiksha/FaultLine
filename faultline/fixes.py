@@ -30,6 +30,7 @@ from faultline.engine.measure import day_text, show
 from faultline.engine.locate import steps_in_order
 from faultline.engine.records import same_records
 from faultline.engine.replay import Runner
+from faultline.engine.seen import FirstSeen
 from faultline.engine.story import title_in
 from faultline.engine.suspects import list_suspects
 from faultline.env import load_env
@@ -185,7 +186,7 @@ class Bench:
         self.log = EvidenceLog(Path(self.folder.name))      # goes on with the evidence numbers of the report
         self.log.run.evidence, self.known = list(report.evidence), len(report.evidence)
         self.metric, self.day = report.detection.metric, report.detection.day
-        self.numbers = [detect(connector, self.log, name, report.detection.wrong_days) for name in connector.watched_metrics(self.metric)]
+        self.numbers = [detect(connector, self.log, name, report.detection.wrong_days, seen=FirstSeen.of(report)) for name in connector.watched_metrics(self.metric)]
         self.live = next(n for n in self.numbers if n.metric == self.metric)
         if self.live.day != self.day:
             raise CannotFix(f"The platform's newest day is now {day_text(self.live.day)}, and this incident is about {day_text(self.day)}")
@@ -589,7 +590,7 @@ def only_the_smaller(bench: Bench, run: dict, checks: dict[str, Test]) -> str | 
 
 def repaired_another_way(connector, report: Investigation, sandbox_url: str, run_key: str, what: str, changed_since: bool) -> Recovery:
     """The approved fix does not run. Is the number right all the same? The approval says nothing about what runs now, so only the results count."""
-    numbers = [detect(connector, EvidenceInMemory(report), name, report.detection.wrong_days) for name in connector.watched_metrics(report.detection.metric)]
+    numbers = [detect(connector, EvidenceInMemory(report), name, report.detection.wrong_days, seen=FirstSeen.of(report)) for name in connector.watched_metrics(report.detection.metric)]
     main = next(n for n in numbers if n.metric == report.detection.metric)
     wrong = [n.metric for n in numbers if n.status != DetectionStatus.NORMAL]
     about = {"at": datetime.now(timezone.utc), "run_key": run_key, "another_way": True}

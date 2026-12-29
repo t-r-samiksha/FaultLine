@@ -24,7 +24,7 @@ from faultline.again import CannotLookAgain, prepare as prepare_again
 from faultline.api.files import add_files
 from faultline.api.heal import add_heal
 from faultline.api.memory import add_memory
-from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown, usage_of
+from faultline.api.store import FINAL, STATES, Store, progress_of, status_of, steps_of, trace_markdown, usage_of, why_failed
 from faultline.api.worker import Live, Worker
 from faultline.connect import Connection, check_connection
 from faultline.connectors.base import PlatformError, PlatformUnavailable
@@ -180,7 +180,7 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
             progress["again_problem"] = worker.again_problem[incident_id]
         package = packages.read(incident_id)
         decided = [event.model_dump(mode="json") for event in of_package(package)] if package else []
-        return report | {"timeline": (report.get("timeline") or []) + decided, "status": status, "created_at": store.created_at(report), "progress": progress, "fix": package and package.status, "recovery": states.read(incident_id)}
+        return report | {"timeline": (report.get("timeline") or []) + decided, "status": status, "created_at": store.created_at(report), "failed_because": why_failed(report), "progress": progress, "fix": package and package.status, "recovery": states.read(incident_id)}
 
     @api.get("/incidents/{incident_id}/trace")
     def trace(incident_id: str, format: Literal["json", "md"] = "json"):
@@ -292,6 +292,21 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
             if packages.status(incident_id) not in (None, "no_fix", "sent_back", "rejected", "partly", "not_recovered"):
                 raise ApiError(409, "wrong_state", "There is a fix for this incident. Send that back instead")
             return {"incident_id": incident_id} | investigate_again(incident_id, asked.note, asked.name)
+
+    @api.post("/incidents/{incident_id}/retry", status_code=202, dependencies=[Depends(from_our_page)])
+    def retry(incident_id: str) -> dict:
+        """Investigate again after a failure. The failed report stays, and the new one has an ID of its own."""
+        report = find(incident_id)
+        if status_of(report) != "failed" or worker.live(incident_id):
+            raise ApiError(409, "wrong_state", "This investigation did not fail")
+        if report.get("platform") == "files":
+            raise ApiError(409, "wrong_state", "This incident came from files. Open them again")
+        try:
+            with one_at_a_time:
+                new_id, started = worker.retry()
+        except PlatformError:
+            raise ApiError(503, "platform_unavailable", "The company's system cannot be read right now. Try again when it runs") from None
+        return {"incident_id": new_id, "started": started}
 
     @api.post("/incidents/{incident_id}/package", status_code=201, dependencies=[Depends(from_our_page)])
     def make_package(incident_id: str) -> Package:

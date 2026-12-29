@@ -3,9 +3,9 @@ from collections import defaultdict
 
 from faultline.engine.chains import with_later
 from faultline.engine.checks import STOPPED_BY
-from faultline.engine.measure import day_text, moved_by, plain, show
+from faultline.engine.measure import day_text, how_far, moved_by, plain, show
 from faultline.engine.story import title_of
-from faultline.formats import (ChangedDay, CheckOutcome, CheckResult, Claim, DetectionStatus, Investigation, Measure, Names, ReplayOutcome,
+from faultline.formats import (CheckOutcome, CheckResult, Claim, DetectionStatus, Investigation, Measure, Names, ReplayOutcome,
                                Suspect, SuspectStatus, Verdict, VerdictType)
 
 MIN_CHECKS = 2
@@ -258,16 +258,6 @@ def title(run: Investigation, metric: str) -> str:
 
 def measure_in(run: Investigation, metric: str) -> Measure:
     return next((d.measure for d in [run.detection] + run.watched if d.metric == metric), run.detection.measure)
-
-
-def how_far(days: list[ChangedDay], measure: Measure) -> str:
-    """By how much past days moved since they were first published."""
-    moves = sorted(round(d.now - d.first, measure.digits) for d in days if d.now is not None)
-    if not moves:
-        return "Their numbers are gone"
-    write = (lambda v: f"{v:+}") if measure.kind in ("percent", "rate") else (lambda v: ("+" if v >= 0 else "") + plain(v))
-    unit = " points" if measure.kind == "percent" else f" {measure.unit}" if measure.unit else ""
-    return f"They moved by {write(moves[0])}" + (f" to {write(moves[-1])}" if moves[0] != moves[-1] else "") + unit
 
 
 def field_name(field: str, words: Names) -> str:

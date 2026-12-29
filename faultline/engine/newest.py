@@ -73,7 +73,7 @@ def earlier_reports(folder: Path, platform: str) -> list[dict]:
         except (OSError, ValueError):
             continue            # still being written
         if run.get("platform") == platform and run.get("complete"):
-            found.append({"run_at": run.get("run_at"), "proven": (run.get("verdict") or {}).get("verdict") == "PROVEN",
+            found.append({"run_at": run.get("run_at"), "healed": run.get("healed"), "proven": (run.get("verdict") or {}).get("verdict") == "PROVEN",
                           "numbers": [n for n in [run.get("detection"), *(run.get("watched") or [])] if n]})
     return found
 

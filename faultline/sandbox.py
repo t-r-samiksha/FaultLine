@@ -55,6 +55,10 @@ class Sandbox:
         """A question for `run`: one number that is different when anything in this step's table is different."""
         return f"SELECT NULL::date, coalesce(sum(hashtext(whole::text)::bigint), 0) FROM {step} whole"
 
+    def contents_for(self, step: str, records: list[str]) -> str:
+        """The same for the rows that belong to these records. Their IDs come from data, so each is one quoted text."""
+        return f"{self.contents_of(step)} WHERE {rows_of(records)}"
+
     def load(self, connector, tables: list[str], days: list[date]) -> Fact:
         """Copy the raw tables. The evidence keeps only the row counts."""
         not_too_big(connector, tables, days)
@@ -134,6 +138,12 @@ class Sandbox:
             raise SandboxError(type(error).__name__, step, f"ERROR: {layout.in_company_words(error.diag.message_primary or str(error))}") from error
         finally:
             self.conn.rollback()
+
+
+def rows_of(records: list[str]) -> str:
+    """True for a row that holds the ID of one of these records, in whatever column."""
+    listed = ", ".join("'" + str(record).replace("'", "''").replace("\0", "") + "'" for record in records)
+    return f"EXISTS (SELECT 1 FROM (SELECT unnest(ARRAY[{listed}]) AS id) ids WHERE strpos(CAST(whole AS text), ids.id) > 0)"
 
 
 def not_too_big(connector, tables: list[str], days: list[date]) -> None:

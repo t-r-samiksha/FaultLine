@@ -2,7 +2,7 @@
 import re
 from datetime import date
 
-from faultline.formats import Measure
+from faultline.formats import ChangedDay, Measure
 
 MONTHS = "January February March April May June July August September October November December".split()
 PERCENT = Measure()
@@ -58,3 +58,13 @@ def moved_by(change: float, measure: Measure) -> str:
         return f"{change:+.1f} points"
     text = ("+" if change >= 0 else "") + written(change, measure)
     return text + (f" {measure.unit}" if measure.unit else "")
+
+
+def how_far(days: list[ChangedDay], measure: Measure) -> str:
+    """By how much past days moved since they were first published."""
+    moves = sorted(round(d.now - d.first, measure.digits) for d in days if d.now is not None)
+    if not moves:
+        return "Their numbers are gone"
+    write = (lambda v: f"{v:+}") if measure.kind in ("percent", "rate") else (lambda v: ("+" if v >= 0 else "") + plain(v))
+    unit = " points" if measure.kind == "percent" else f" {measure.unit}" if measure.unit else ""
+    return f"They moved by {write(moves[0])}" + (f" to {write(moves[-1])}" if moves[0] != moves[-1] else "") + unit

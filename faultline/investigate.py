@@ -11,6 +11,7 @@ from pathlib import Path
 
 from faultline.assistant import assist
 from faultline.connectors.base import Fact, NotAvailable, PlatformError
+from faultline.engine.breaks import find_break
 from faultline.engine.checks import read_jobs, run_checks
 from faultline.engine.advice import next_steps
 from faultline.engine.detect import compare_days, detect, severity, severity_share, values_needed, wrong_days_in
@@ -22,6 +23,7 @@ from faultline.engine.measure import day_text
 from faultline.engine.newest import Runs, earlier_reports
 from faultline.engine.replay import Search, label_suspects
 from faultline.engine.story import headline, how_causes_work, how_counts_add_up, names_of, what_else_did_harm
+from faultline.engine.seen import FirstSeen
 from faultline.engine.suspects import LOOK_BACK_FURTHER, list_suspects
 from faultline.engine.timeline import timeline
 from faultline.engine.trace import TracedConnector
@@ -65,7 +67,10 @@ def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> 
     run, results, histories, due, guess = log.run, {}, {}, None, FirstSuspicion()
     earlier = earlier_reports(log.path.parent, connector.name)
     wrong, runs = wrong_days_in(earlier), Runs(connector, earlier)
-    numbers = [detect(connector, log, name, wrong.get(name, ()), runs) for name in connector.watched_metrics(metric)]
+    seen = FirstSeen(log.path.parent, connector.name, earlier)
+    numbers = [detect(connector, log, name, wrong.get(name, ()), runs, seen) for name in connector.watched_metrics(metric)]
+    if all(n.status != DetectionStatus.INCIDENT for n in numbers):
+        seen.keep()
     # Investigate the first number that is wrong. The others must be normal before anything counts as fixed.
     found = next((n for status in (DetectionStatus.INCIDENT, DetectionStatus.UNCERTAIN) for n in numbers
                   if n.status == status), numbers[0])
@@ -199,6 +204,7 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
             guess.take()
             run.replay.evidence_ids = [lineage_id, copied_id, *more_ids]
             due = settle(connector, log, metric, jobs, llm, search)
+            find_break(run, log, connector, sandbox, order, code, undos, results)
             run.no_copy = "This incident came from files, and they are never saved" if connector.name == "files" else recorder.finish(
                 sandbox, undos, results, day if decide_verdict(run.replay, run.checks)[0] == VerdictType.PROVEN else None, order=order, code=code, metrics=metric_sql, records=connector.record_results_sql(), day=day.isoformat())
     except (SandboxError, NotAvailable) as error:

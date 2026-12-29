@@ -3,9 +3,8 @@ from collections import Counter
 
 from faultline.connectors.base import Fact
 from faultline.engine.chains import with_later
-from faultline.engine.measure import show
+from faultline.engine.measure import how_far, show
 from faultline.engine.records import same_number, values_of
-from faultline.engine.verdict import how_far
 from faultline.engine.story import title_of
 from faultline.formats import Alone, CauseImpact, Impact, ImpactGroup, ImpactResult, Measure, Names, Overlap
 

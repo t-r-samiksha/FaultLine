@@ -29,7 +29,7 @@ def headline(run: Investigation) -> str:
     found, names = run.detection, run.names or Names()
     metric = title_of(found.metric, names)
     if found.status == DetectionStatus.NORMAL:
-        return f"{metric} is normal"
+        return f"{metric} is normal" + (", but past days have changed" if found.changed_days else "")
     if found.status == DetectionStatus.UNCERTAIN:
         return f"{metric} cannot be judged yet"
     verdict = run.verdict.verdict if run.verdict else None
