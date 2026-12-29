@@ -8,6 +8,7 @@ import pytest
 from faultline.api.app import create_app
 from faultline.connectors.duck import Database
 from faultline.fixes import Decision, Packages, propose
+from faultline.formats import Commit
 from faultline.handover import WrongPath, hand_over, plain
 from faultline.investigate import investigate
 from faultline.recovery import States, look_at_all
@@ -99,6 +100,31 @@ def test_git_accepts_the_patch_at_the_path_that_the_person_types(proven, approve
 def test_a_path_that_could_do_something_else_is_refused(proven, approved, path):
     with pytest.raises(WrongPath):
         hand_over(approved, proven[1], path)
+
+
+@pytest.mark.parametrize("file, wanted", [("settings/forms/closes_at/Form 1", "settings/forms/closes_at/Form-1"), ("settings/rates/value/€/../-x", "settings/rates/value/x"), ("settings/a/b/Zürich $(id)", "settings/a/b/Z-rich-id")])
+def test_a_guessed_path_is_made_safe_and_the_fix_is_still_handed_over(proven, approved, file, wanted):
+    """The key of a setting is the company's own word. It can have spaces and signs."""
+    package = approved.model_copy(deep=True)
+    package.chosen().file = file
+    found = hand_over(package, proven[1])
+    assert (found.with_git.path, found.with_git.path_from) == (wanted, "guess") and f"+++ b/{wanted}\n" in found.with_git.patch and found.by_hand.text
+
+
+@pytest.mark.skipif(not shutil.which("git"), reason="needs Git")
+def test_git_accepts_the_patch_for_a_file_that_ends_with_a_line_break(proven, approved, tmp_path):
+    """Most files in Git end with one. The same SQL in a table does not. Without this, Git refuses the patch."""
+    fix, report = approved.chosen(), proven[1].model_copy(deep=True)
+    cause = next(s for s in report.suspects if s.target == fix.step and s.layer == "code")
+    cause.commit = Commit(found=True, file="sql/payment.sql", ends_with_line_break=True, evidence_id="EV-0001")
+    found = hand_over(approved, report).with_git
+    assert (found.path, found.path_from) == ("sql/payment.sql", "repository")
+    (tmp_path / "sql").mkdir()
+    (tmp_path / found.path).write_text(fix.before + "\n", encoding="utf-8", newline="\n")
+    (tmp_path / "x.patch").write_text(found.patch, encoding="utf-8", newline="\n")
+    for words in (["init", "-q"], ["apply", "x.patch"]):
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "core.autocrlf=false", *words], check=True, capture_output=True)
+    assert (tmp_path / found.path).read_text(encoding="utf-8") == fix.after + "\n"
 
 
 def test_a_title_cannot_become_a_command():

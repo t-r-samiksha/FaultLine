@@ -1776,6 +1776,7 @@ The tests also check:
 - A wrong setting is corrected from the draft to the recovery
 - A missing pipeline run is reported, and a company whose date stands still gives no false alarm
 - MongoDB, MySQL, Git, dbt, DuckDB and storage are read on real servers and files, a login that can write is refused, and one that is down does not stop the others
+- Three small companies that have nothing in common, a shop, a laboratory and a school, work from the number to "Recovered" with a connector alone
 
 `npm --prefix web test` checks the page with saved reports.
 
