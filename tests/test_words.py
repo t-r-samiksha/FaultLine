@@ -27,13 +27,13 @@ def test_one_record_is_not_written_like_many():
 
 def test_two_possible_totals_are_one_sentence():
     hours = Measure(kind="duration", unit="hours")
-    assert differences_text([206.0, 214.0], hours) == "The total is 206.00 hours or 214.00 hours higher than it should be, depending on the comparison"
-    assert differences_text([-206.0], hours) == "The total is 206.00 hours lower than it should be"
-    assert differences_text([-5.0, 3.0], hours) == "The total is 5.00 hours lower or 3.00 hours higher than it should be, depending on the comparison"
+    assert differences_text([206.0, 214.0], hours) == "The total is 206 hours or 214 hours higher than it should be, depending on the comparison"
+    assert differences_text([-206.0], hours) == "The total is 206 hours lower than it should be"
+    assert differences_text([-5.0, 3.0], hours) == "The total is 5 hours lower or 3 hours higher than it should be, depending on the comparison"
 
 
-@pytest.mark.parametrize("value, measure, text", [(97, Measure(), "97.0%"), (97.12, Measure(), "97.1%"), (83.3333333, Measure(), "83.3%"), (.9, Measure(kind="rate"), "0.900"),
-                                                  (29.7, Measure(kind="duration", unit="h"), "29.70 h"), (1200, Measure(kind="count"), "1,200")])
+@pytest.mark.parametrize("value, measure, text", [(97, Measure(), "97.0%"), (97.12, Measure(), "97.1%"), (83.3333333, Measure(), "83.3%"), (.9, Measure(kind="rate"), "0.9"),
+                                                  (29.7, Measure(kind="duration", unit="h"), "29.7 h"), (1200, Measure(kind="count"), "1,200")])
 def test_the_same_number_of_decimals(value, measure, text):
     assert show(value, measure) == text
 

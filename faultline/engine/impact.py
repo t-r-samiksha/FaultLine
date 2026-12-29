@@ -126,7 +126,7 @@ def count_records(connector, log, results: dict[frozenset, list[tuple] | None], 
     totals = {total_difference(groups) for groups in ([impact.groups] if impact.groups else [r.groups for r in impact.results])} - {None}
     if len(totals) == 1:
         impact.difference = totals.pop()
-        impact.difference_text = differences_text([impact.difference], run.detection.measure)
+        impact.difference_text = difference_text(impact.difference, run.detection.measure)
     elif totals:
         impact.difference_text = differences_text(sorted(totals), run.detection.measure)
     return impact
@@ -165,8 +165,9 @@ def each_cause(run, results: dict, runs: dict, everything: list[str], words: dic
     return found
 
 
-def overlap(run, results: dict, everything: list[str], causes: list[list[str]]) -> Overlap | None:
-    """Compare the wrong records of each cause alone with those of all causes together."""
+def overlap(run, results: dict, everything: list[str], causes: list[list[str]] | None = None) -> Overlap | None:
+    """Compare the wrong records of each cause alone with those of all causes together. Without a list, the separate causes that replay found are meant."""
+    causes = causes or run.replay.cause_sets
     without = lambda ids: results.get(frozenset(everything) - set(with_later(run.suspects, ids)))       # noqa: E731
     healed, together = without([i for cause in causes for i in cause]), results.get(frozenset(everything))
     each = [without([i for other in causes if other is not cause for i in other]) for cause in causes]
@@ -225,6 +226,10 @@ def group_labels(words: dict[str, str]) -> dict[str, str]:
 def total_difference(groups: list[ImpactGroup]) -> float | None:
     found = [g.difference for g in groups if g.difference is not None]
     return round(sum(found), 4) if found else None
+
+
+def difference_text(difference: float, measure: Measure) -> str:
+    return differences_text([difference], measure)
 
 
 def differences_text(differences: list[float], measure: Measure) -> str:

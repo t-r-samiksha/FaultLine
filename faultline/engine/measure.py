@@ -34,13 +34,10 @@ def plain(value: float, digits: int = 2) -> str:
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
-DECIMALS = {"percent": 1, "rate": 3, "duration": 2}        # always so many, so that 97.0% stands beside 97.1%
-
-
 def written(value: float, measure: Measure) -> str:
-    """The same number of decimals everywhere. Money keeps both digits: 30,212.40, not 30,212.4."""
-    if measure.kind in DECIMALS:
-        return f"{value:,.{DECIMALS[measure.kind]}f}"
+    """A percentage always has one decimal, so that 97.0% stands beside 97.1%. Money keeps both digits: 30,212.40, not 30,212.4."""
+    if measure.kind == "percent":
+        return f"{value:,.1f}"
     text = plain(value, measure.digits)
     return text + "0" if measure.kind == "amount" and re.search(r"\.\d$", text) else text
 

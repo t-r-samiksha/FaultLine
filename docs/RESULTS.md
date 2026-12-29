@@ -4,6 +4,8 @@
 
 The tables are made by `python -m bench.report` from the files in `bench/`. No number is typed by hand.
 
+Version 0.5.0 ran all 30 incidents again, with the AI switched off. Every verdict and every cause is the same as in the tables. What the AI wrote inside FAULTLINE is from the earlier run.
+
 | | What it is |
 | --- | --- |
 | LLM alone | `openai/gpt-oss-20b` reads the evidence that FAULTLINE collected: the numbers, the broken step, the jobs, the changes with their SQL edits, and the team notes. It cannot run anything |
@@ -94,7 +96,7 @@ It is invented, with two schemas and its own small pipeline. [`tests/fleet_fault
 <!-- tadam summary -->
 | | Right | Wrong | Said it cannot tell | No answer |
 | --- | --- | --- | --- | --- |
-| LLM alone | 1 of 1 (7 not asked, the free limit was used up) | 0 of 1 | 0 of 1 | 0 of 1 |
+| LLM alone | 6 of 8 | 2 of 8 | 0 of 8 | 0 of 8 |
 | FAULTLINE without replay | 3 of 8 | 0 of 8 | 5 of 8 | 0 of 8 |
 | FAULTLINE | 7 of 8 | 0 of 8 | 1 of 8 | 0 of 8 |
 <!-- end -->
@@ -103,19 +105,21 @@ It is invented, with two schemas and its own small pipeline. [`tests/fleet_fault
 | Fault | LLM alone | FAULTLINE without replay | FAULTLINE |
 | --- | --- | --- | --- |
 | `merge_alone` | right (said: nothing_wrong) | right (normal) | right (normal) |
-| `sql_alone` | not asked (said: -) | right (normal) | right (normal) |
-| `other_settings` | not asked (said: -) | right (normal) | right (normal) |
-| `merge_and_sql` | not asked (said: -) | cannot tell (INSUFFICIENT_EVIDENCE) | right (PROVEN) |
-| `merge_not_logged` | not asked (said: -) | cannot tell (INSUFFICIENT_EVIDENCE) | right (PROVEN) |
-| `wrong_promised_time` | not asked (said: -) | cannot tell (INSUFFICIENT_EVIDENCE) | right (PROVEN) |
-| `corrected_then_wrong` | not asked (said: -) | cannot tell (INSUFFICIENT_EVIDENCE) | right (PROVEN) |
-| `vans_late` | not asked (said: -) | cannot tell (INSUFFICIENT_EVIDENCE) | cannot tell (INSUFFICIENT_EVIDENCE) |
-| Right | **1 of 1 (7 not asked, the free limit was used up)** | **3 of 8** | **7 of 8** |
+| `sql_alone` | right (said: nothing_wrong) | right (normal) | right (normal) |
+| `other_settings` | right (said: nothing_wrong) | right (normal) | right (normal) |
+| `merge_and_sql` | wrong (said: changes) | cannot tell (INSUFFICIENT_EVIDENCE) | right (PROVEN) |
+| `merge_not_logged` | right (said: changes) | cannot tell (INSUFFICIENT_EVIDENCE) | right (PROVEN) |
+| `wrong_promised_time` | right (said: changes) | cannot tell (INSUFFICIENT_EVIDENCE) | right (PROVEN) |
+| `corrected_then_wrong` | wrong (said: changes) | cannot tell (INSUFFICIENT_EVIDENCE) | right (PROVEN) |
+| `vans_late` | right (said: real_delay) | cannot tell (INSUFFICIENT_EVIDENCE) | cannot tell (INSUFFICIENT_EVIDENCE) |
+| Right | **6 of 8** | **3 of 8** | **7 of 8** |
 <!-- end -->
 
 ### Every miss
 
 <!-- tadam misses -->
+- **LLM alone, `merge_and_sql`:** said `CH-00037`. True answer: `CH-00034` + `CH-00037`.
+- **LLM alone, `corrected_then_wrong`:** said `CH-00034` + `CH-00035` + `CH-00036`. True answer: `CH-00036`.
 - **FAULTLINE without replay, `merge_and_sql`:** said cannot tell. True answer: `CH-00034` + `CH-00037`.
 - **FAULTLINE without replay, `merge_not_logged`:** said cannot tell. True answer: `CH-00036`.
 - **FAULTLINE without replay, `wrong_promised_time`:** said cannot tell. True answer: `CH-00034`.
@@ -131,8 +135,8 @@ FAULTLINE looks back 30 days. The LLM alone gets the changes of 7 days, so that 
 <!-- windows -->
 | The LLM alone sees the changes of | Right |
 | --- | --- |
-| 7 days (used in every other table) | 8 of 23 (7 not asked, the free limit was used up) |
-| 30 days, as far back as FAULTLINE looks | 11 of 23 (7 not asked, the free limit was used up) |
+| 7 days (used in every other table) | 13 of 30 |
+| 30 days, as far back as FAULTLINE looks | 16 of 30 |
 <!-- end -->
 
 ## Who chooses the next check
@@ -156,8 +160,8 @@ Both companies together:
 <!-- live -->
 | Measured | Result |
 | --- | --- |
-| Calls to the model | 138, of which 67 only met the free plan's limit and were repeated |
-| Answers rejected by our checks, or in a wrong format | 4 of 71 |
+| Calls to the model | 138, of which 60 only met the free plan's limit and were repeated |
+| Answers rejected by our checks, or in a wrong format | 4 of 78 |
 | Reports written by the model and accepted | 17 of 22 |
 | Leads from team notes | 20, of which 17 were confirmed by our code |
 | Planted instruction reported by our own scan | 17 of the 22 incidents with team notes |
@@ -165,7 +169,7 @@ Both companies together:
 | Open cases where the AI chose the next check | 4 |
 | Of these, another verdict or cause than with the fixed order | 0 |
 | Tokens inside FAULTLINE | 52699 in, 10835 out |
-| Tokens for "LLM alone" | 39973 |
+| Tokens for "LLM alone" | 53685 |
 | LLM time for one incident | 0.3 to 4.0 seconds, plus up to 40.0 seconds of waiting for the free limit |
 <!-- end -->
 

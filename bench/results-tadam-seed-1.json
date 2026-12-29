@@ -97,26 +97,28 @@
    "grade": "right"
   },
   "llm_alone": {
-   "seconds": 0.1,
+   "seconds": 0.7,
    "calls": 1,
-   "tokens": 0,
+   "tokens": 1909,
    "outcomes": [
-    "the provider's limit was reached"
+    "ok"
    ],
-   "result": "no answer",
-   "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "not asked"
+   "said": "nothing_wrong",
+   "causes": [],
+   "reason": "The on_time_pct for 2027-01-04 (96.3%) is consistent with the surrounding days and matches the first published value; no changes or data issues explain a discrepancy.",
+   "grade": "right"
   },
   "llm_alone_30_days": {
-   "seconds": 0.1,
+   "seconds": 0.7,
    "calls": 1,
-   "tokens": 0,
+   "tokens": 2243,
    "outcomes": [
-    "the provider's limit was reached"
+    "ok"
    ],
-   "result": "no answer",
-   "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "not asked"
+   "said": "nothing_wrong",
+   "causes": [],
+   "reason": "The on_time_pct for 2027-01-04 matches the first published value and is consistent with the surrounding days; no changes or data issues affect it.",
+   "grade": "right"
   }
  },
  {
@@ -156,26 +158,28 @@
    "grade": "right"
   },
   "llm_alone": {
-   "seconds": 0.1,
+   "seconds": 0.7,
    "calls": 1,
-   "tokens": 0,
+   "tokens": 1903,
    "outcomes": [
-    "the provider's limit was reached"
+    "ok"
    ],
-   "result": "no answer",
-   "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "not asked"
+   "said": "nothing_wrong",
+   "causes": [],
+   "reason": "The on_time_pct for 2027‑01‑04 (96.3%) is consistent with the surrounding days and no changes or data issues explain a discrepancy.",
+   "grade": "right"
   },
   "llm_alone_30_days": {
-   "seconds": 0.1,
+   "seconds": 0.6,
    "calls": 1,
-   "tokens": 0,
+   "tokens": 2255,
    "outcomes": [
-    "the provider's limit was reached"
+    "ok"
    ],
-   "result": "no answer",
-   "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "not asked"
+   "said": "nothing_wrong",
+   "causes": [],
+   "reason": "The on_time_pct for 2027-01-04 (96.3%) is within normal variation and matches the published value; no changes or data issues affect it.",
+   "grade": "right"
   }
  },
  {
@@ -259,26 +263,33 @@
    "grade": "cannot tell"
   },
   "llm_alone": {
-   "seconds": 0.1,
+   "seconds": 0.7,
    "calls": 1,
-   "tokens": 0,
+   "tokens": 2125,
    "outcomes": [
-    "the provider's limit was reached"
+    "ok"
    ],
-   "result": "no answer",
-   "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "not asked"
+   "said": "changes",
+   "causes": [
+    "CH-00037"
+   ],
+   "reason": "The on_time_pct for 2027-01-05 dropped from the originally published 97.0 to 86.9 after the change CH-00037 (simplify the promise lookup) became effective on that day, indicating the change caused the discrepancy.",
+   "grade": "wrong"
   },
   "llm_alone_30_days": {
-   "seconds": 0.1,
+   "seconds": 0.8,
    "calls": 1,
-   "tokens": 0,
+   "tokens": 2490,
    "outcomes": [
-    "the provider's limit was reached"
+    "ok"
    ],
-   "result": "no answer",
-   "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "not asked"
+   "said": "changes",
+   "causes": [
+    "CH-00034",
+    "CH-00037"
+   ],
+   "reason": "The on_time_pct for 2027-01-05 dropped from 97.0 to 86.9 after the publication, coinciding with the station merge (CH-00034) and the promise lookup simplification (CH-00037), which altered how promises were counted and thus the on‑time calculation.",
+   "grade": "right"
   }
  },
  {
@@ -357,26 +368,32 @@
    "grade": "cannot tell"
   },
   "llm_alone": {
-   "seconds": 0.1,
+   "seconds": 1.6,
    "calls": 1,
-   "tokens": 0,
+   "tokens": 1959,
    "outcomes": [
-    "the provider's limit was reached"
+    "ok"
    ],
-   "result": "no answer",
-   "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "not asked"
+   "said": "changes",
+   "causes": [
+    "CH-00036"
+   ],
+   "reason": "The on_time_pct for 2027-01-05 dropped from the originally published 97.0 to 86.9 after the code change CH-00036 (parcel_promises simplification) took effect on 2027-01-05T16:31:00+00:00.",
+   "grade": "right"
   },
   "llm_alone_30_days": {
-   "seconds": 0.1,
+   "seconds": 0.7,
    "calls": 1,
-   "tokens": 0,
+   "tokens": 2284,
    "outcomes": [
-    "the provider's limit was reached"
+    "ok"
    ],
-   "result": "no answer",
-   "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "not asked"
+   "said": "changes",
+   "causes": [
+    "CH-00036"
+   ],
+   "reason": "The on_time_pct for 2027-01-05 dropped from 97.0 to 86.9 after the change CH-00036 (simplify the promise lookup) became effective on 2027-01-05, indicating the change caused the discrepancy.",
+   "grade": "right"
   }
  },
  {
@@ -453,26 +470,30 @@
    "grade": "cannot tell"
   },
   "llm_alone": {
-   "seconds": 0.1,
+   "seconds": 1.3,
    "calls": 1,
-   "tokens": 0,
+   "tokens": 1933,
    "outcomes": [
-    "the provider's limit was reached"
+    "ok"
    ],
-   "result": "no answer",
-   "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "not asked"
+   "said": "changes",
+   "causes": [
+    "CH-00034"
+   ],
+   "reason": "The on_time_pct dropped to 92.0 on 2027‑01‑04 because the promised time for KUK DAY was changed to 04:00 (CH‑00034), making more deliveries late relative to the new promise.",
+   "grade": "right"
   },
   "llm_alone_30_days": {
-   "seconds": 0.1,
+   "seconds": 0.8,
    "calls": 1,
-   "tokens": 0,
+   "tokens": 2323,
    "outcomes": [
-    "the provider's limit was reached"
+    "ok"
    ],
-   "result": "no answer",
-   "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "not asked"
+   "said": "real_delay",
+   "causes": [],
+   "reason": "The on_time_pct for 2027-01-04 dropped to 92.0, well below the normal 95.9, and the late_or_missing_by_group data shows a significant number of late parcels (e.g., 54 at KUK station). This indicates a real delay in deliveries on that day.",
+   "grade": "wrong"
   }
  },
  {
@@ -551,26 +572,36 @@
    "grade": "cannot tell"
   },
   "llm_alone": {
-   "seconds": 0.1,
+   "seconds": 0.8,
    "calls": 1,
-   "tokens": 0,
+   "tokens": 2070,
    "outcomes": [
-    "the provider's limit was reached"
+    "ok"
    ],
-   "result": "no answer",
-   "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "not asked"
+   "said": "changes",
+   "causes": [
+    "CH-00034",
+    "CH-00035",
+    "CH-00036"
+   ],
+   "reason": "The on_time_pct for 2027-01-04 dropped to 92.5, coinciding with three configuration changes that altered promised times for KUK and HEB on that day, which would affect on-time calculations.",
+   "grade": "wrong"
   },
   "llm_alone_30_days": {
-   "seconds": 0.1,
+   "seconds": 0.6,
    "calls": 1,
-   "tokens": 0,
+   "tokens": 2488,
    "outcomes": [
-    "the provider's limit was reached"
+    "ok"
    ],
-   "result": "no answer",
-   "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "not asked"
+   "said": "changes",
+   "causes": [
+    "CH-00034",
+    "CH-00035",
+    "CH-00036"
+   ],
+   "reason": "The on_time_pct for 2027‑01‑04 dropped sharply compared to the previous day. Three changes effective that day altered the promised delivery times for KUK and HEB (and a temporary reversal), which would increase the number of parcels considered late and thus lower the on‑time percentage.",
+   "grade": "wrong"
   }
  },
  {
@@ -666,26 +697,28 @@
    "grade": "cannot tell"
   },
   "llm_alone": {
-   "seconds": 0.1,
+   "seconds": 0.6,
    "calls": 1,
-   "tokens": 0,
+   "tokens": 1813,
    "outcomes": [
-    "the provider's limit was reached"
+    "ok"
    ],
-   "result": "no answer",
-   "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "not asked"
+   "said": "real_delay",
+   "causes": [],
+   "reason": "The on_time_pct for 2027-01-04 dropped from 96.3 to 77.7, and the late_or_missing_by_group data shows a large number of missing deliveries for that day, indicating a real delay in the records.",
+   "grade": "right"
   },
   "llm_alone_30_days": {
-   "seconds": 0.2,
+   "seconds": 0.7,
    "calls": 1,
-   "tokens": 0,
+   "tokens": 2199,
    "outcomes": [
-    "the provider's limit was reached"
+    "ok"
    ],
-   "result": "no answer",
-   "why": "the provider's limit was reached, and waiting for it would take too long",
-   "grade": "not asked"
+   "said": "real_delay",
+   "causes": [],
+   "reason": "The on_time_pct for 2027-01-04 dropped from 96.3 to 77.7, and the late/missing counts for both service and station groups on that day are substantially higher than previous days, indicating a real delay in deliveries.",
+   "grade": "right"
   }
  }
 ]

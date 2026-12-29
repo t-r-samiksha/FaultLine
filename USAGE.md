@@ -31,7 +31,7 @@ One run of each of the 30 incidents:
 | Replay runs | 69 |
 | LLM calls inside FAULTLINE | 94 |
 | Tokens inside FAULTLINE | 52699 in, 10835 out |
-| LLM calls and tokens for "LLM alone" | 44 calls, 39973 tokens in and out |
+| LLM calls and tokens for "LLM alone" | 44 calls, 53685 tokens in and out |
 | Paid | $0. On Groq's paid plan, the tokens inside FAULTLINE would cost about $0.0129 |
 <!-- end -->
 

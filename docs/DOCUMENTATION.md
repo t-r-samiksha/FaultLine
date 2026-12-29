@@ -1598,7 +1598,7 @@ While an investigation runs, the page also shows its progress, the notebook as i
 
 **Two clocks.** When the company's clock is ahead of this computer, one line of the timeline says by how much, before the times jump back.
 
-**Numbers.** A percentage always has one decimal, a rate three and a duration two.
+**Numbers.** A percentage always has one decimal, and money has both digits when it is not a whole amount. Other numbers have only the digits that they need.
 
 **Codes.** Sentences show a change by its summary and a step by its plain name. The IDs stay in Details and in the evidence. Reports that were saved before the plain names are shown word for word.
 

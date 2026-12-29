@@ -115,7 +115,7 @@ Every incident here was made by us, so this shows what each part adds, and not h
 <!-- readme -->
 | Right | Example Ferries, the invented company of our tests | Tadam, written by another team |
 | --- | --- | --- |
-| LLM alone | 7 of 22 | 1 of 1 (7 not asked, the free limit was used up) |
+| LLM alone | 7 of 22 | 6 of 8 |
 | FAULTLINE without replay | 10 of 22 | 3 of 8 |
 | FAULTLINE | 21 of 22 | 7 of 8 |
 <!-- end -->

@@ -13,8 +13,8 @@ export function metricValue(value: number | null | undefined, { metric, measure 
   if (value === null || value === undefined) return NOT_AVAILABLE;
   if (measure?.kind === "percent" || (!measure && metric.endsWith("_pct"))) return `${value.toFixed(1)}%`;
   if (!measure) return String(value);
-  if (measure.kind === "rate") return value.toFixed(3);
-  return value.toLocaleString("en-US", { minimumFractionDigits: measure.kind === "duration" || (measure.kind === "amount" && !Number.isInteger(value)) ? 2 : 0, maximumFractionDigits: measure.digits }) + (measure.unit ? ` ${measure.unit}` : "");
+  if (measure.kind === "rate") return String(value);
+  return value.toLocaleString("en-US", { minimumFractionDigits: measure.kind === "amount" && !Number.isInteger(value) ? 2 : 0, maximumFractionDigits: measure.digits }) + (measure.unit ? ` ${measure.unit}` : "");
 }
 
 /** "same_day_pct" becomes "Same day". */

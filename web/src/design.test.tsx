@@ -142,6 +142,6 @@ it("explains how the counts of separate causes add up, and says what was not che
 it("writes a percentage, an amount and a date as people do", () => {
   const measure = (kind: Measure["kind"], unit: string | null) => ({ kind, unit, digits: 2 }) as Measure;
   expect(metricValue(87.7, { metric: "share", measure: measure("percent", null) })).toBe("87.7%");
-  expect(metricValue(0.96, { metric: "share", measure: measure("rate", null) })).toBe("0.960");
+  expect(metricValue(0.96, { metric: "share", measure: measure("rate", null) })).toBe("0.96");
   expect(dayText("2027-01-12")).toBe("12 January 2027");
 });
