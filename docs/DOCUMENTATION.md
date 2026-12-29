@@ -4,9 +4,8 @@
 
 | | |
 | --- | --- |
-| Team | CodeX (Samiksha and Sanjith) |
-| Event | IITM FedEx SMART Center Hackathon: Self-Healing Platform |
-| Last updated | 28 December 2026 |
+| Authors | T R Samiksha and T R Sanjith |
+| Last updated | 29 December 2026 |
 
 > The LLM suggests, our code proves, and a human decides.
 
@@ -36,7 +35,7 @@ This file describes what the code does today. [Section 22](#22-not-built) lists 
 18. [Error handling](#18-error-handling)
 19. [Testing and evaluation](#19-testing-and-evaluation)
 20. [Coverage and limits](#20-coverage-and-limits)
-21. [Hackathon rules and deliverables](#21-hackathon-rules-and-deliverables)
+21. [Design rules](#21-design-rules)
 22. [Not built](#22-not-built)
 23. [Demo](#23-demo)
 24. [Prior work and sources](#24-prior-work-and-sources)
@@ -76,11 +75,10 @@ An engineer who knows more can send an incident back with a note, and FAULTLINE 
 
 A crashed job leaves an error message. A wrong number leaves nothing. An engineer has to search logs, code changes, settings and past incidents by hand.
 
-### Why it fits FedEx
+### Where it happens
 
-- FedEx moves [more than 17 million packages each business day](https://s21.q4cdn.com/665674268/files/doc_downloads/2026/03/Earnings-Transcript-Investor-Day-2026.pdf), and each is [scanned around 20 times](https://fedex.com/en-id/business-insights/tech-innovation/how-big-data-is-delivering-the-future.html).
-- Its Network 2.0 programme is merging Ground and Express stations. About [630 stations now carry 65% of eligible volume](https://www.supplychaindive.com/news/fedex-network-20-headed-to-los-angeles-other-markets-post-holidays/873453/), with more cities to follow after the holidays.
-- A merge can change station codes and routing data, which gives pipelines a new way to break.
+- A large delivery network handles millions of records each day, and each parcel is scanned many times. Shops, laboratories, schools and banks have the same kind of pipeline.
+- When two sites are merged, their codes and settings change. That gives a pipeline a new way to break, although nobody made a mistake.
 
 ### Why an LLM alone is not enough
 
@@ -269,7 +267,7 @@ The name is typed by the person and is not verified. Note and name are masked be
 
 ## 5. Worked example: the station merge
 
-The company is [Tadam](https://github.com/trsanjith07-ops/tadam), a demo parcel company in Chennai with its own repository. Its data is synthetic. We do not know FedEx's internal tables.
+The company is [Tadam](https://github.com/trsanjith07-ops/tadam), a demo parcel company in Chennai with its own repository. Its data is synthetic.
 
 **What happens:** on time falls from 97% to 88%. No job failed.
 
@@ -1842,9 +1840,9 @@ We wrote the faults ourselves, so they do not show how FAULTLINE does on inciden
 
 ---
 
-## 21. Hackathon rules and deliverables
+## 21. Design rules
 
-### 21.1 Rules
+### 21.1 The rules
 
 | Rule | How we meet it |
 | --- | --- |
@@ -1857,11 +1855,11 @@ We wrote the faults ourselves, so they do not show how FAULTLINE does on inciden
 | Secrets and personal data are masked | Masked before storage, LLM calls and reports |
 | Weak evidence is admitted | "Insufficient evidence" lists what is missing |
 | Models, prompts, seeds and config are documented | Saved with every run and listed in `USAGE.md` |
-| Built during the hackathon, with attribution | Git history, `LICENSES.md` and section 24 |
+| Everything used is credited | `LICENSES.md` and section 24 |
 
-### 21.2 Where the deliverables are
+### 21.2 Where to find it
 
-| Deliverable | Where |
+| What | Where |
 | --- | --- |
 | Source, README and one-command setup | This repository, `README.md` |
 | Reasoning trace for each incident | `docs/traces/` |
@@ -1923,13 +1921,7 @@ The building blocks are known, and we credit them. Our contribution is the combi
 - [DataTrace: evidence-grounded root-cause localization](https://arxiv.org/pdf/2611.18926)
 - [LLM reasoning failures in cloud root cause analysis](https://uwaterloo.ca/waterloo-intelligent-systems-engineering-lab/projects/llm-reasoning-failures-cloud-root-cause-analysis)
 
-**FedEx and Google Cloud**
-
-- [FedEx Investor Day transcript, February 2026](https://s21.q4cdn.com/665674268/files/doc_downloads/2026/03/Earnings-Transcript-Investor-Day-2026.pdf)
-- [Network 2.0 progress, Supply Chain Dive](https://www.supplychaindive.com/news/fedex-network-20-headed-to-los-angeles-other-markets-post-holidays/873453/)
-- [How big data is delivering the future, FedEx](https://fedex.com/en-id/business-insights/tech-innovation/how-big-data-is-delivering-the-future.html)
-
-These were read as summaries or search extracts. Open each source and check the figure before quoting it to the judges.
+These were read as summaries or search extracts. Open each source and check the figure before quoting it.
 
 ---
 

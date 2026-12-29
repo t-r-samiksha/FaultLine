@@ -260,8 +260,8 @@ docker compose up --build
 
 To stop: `Ctrl+C`, then `docker compose down`. Add `-v` to start again with fresh data.
 
-## Team, licence and credits
+## Licence and credits
 
-Made by Team CodeX, T R Samiksha and T R Sanjith, for the IITM FedEx SMART Center Hackathon. Claude Code helped to write the code and the documents, and to film and edit the video; see [USAGE.md](USAGE.md).
+Made by T R Samiksha and T R Sanjith. Claude Code helped to write the code and the documents, and to film and edit the video; see [USAGE.md](USAGE.md).
 
-The code is under the [MIT licence](LICENSE). [LICENSES.md](LICENSES.md) lists every library and tool. All data is synthetic and the companies in it are invented. FedEx does not use, test or endorse this project.
+The code is under the [MIT licence](LICENSE). [LICENSES.md](LICENSES.md) lists every library and tool. All data is synthetic and the companies in it are invented.
