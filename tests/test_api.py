@@ -231,6 +231,8 @@ def test_no_endpoint_changes_the_platform(merged, quick):
             ("/incidents/{incident_id}/package/patch", "get"), ("/incidents/{incident_id}/verification", "get"),
             ("/incidents/{incident_id}/package", "post"), ("/incidents/{incident_id}/decision", "post"),
             ("/incidents/{incident_id}/applied", "post"), ("/incidents/{incident_id}/again", "post"),
+            # Starts a failed investigation again, which only reads: tests/test_failed.py
+            ("/incidents/{incident_id}/retry", "post"),
             # Try it, hand over and recovery. They write only to FAULTLINE's own folder: tests/test_heal.py
             ("/memory", "get"), ("/memory/{incident_id}/decision", "post"), ("/steps", "get"), ("/check-change", "post"),
             ("/incidents/{incident_id}/try", "get"), ("/incidents/{incident_id}/try", "post"), ("/incidents/{incident_id}/recovery", "get"),
@@ -241,6 +243,7 @@ def test_no_endpoint_changes_the_platform(merged, quick):
         for path in ("/health", "/connection", "/incidents", f"/incidents/{incident_id}", f"/incidents/{incident_id}/trace"):
             api.get(path)
             assert api.ask(path, SIGNAL)[0] == 405 and api.ask(path, method="DELETE")[0] == 405
+        assert api.ask(f"/incidents/{incident_id}/retry", {})[0] == 409        # it did not fail
         assert list(api.events(incident_id))
     assert contents() == before and len(before) > 10
 

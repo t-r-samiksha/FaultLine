@@ -180,7 +180,8 @@ def create_app(folder: Path = RUNS, token: str | None = None, platform_url: str 
             progress["again_problem"] = worker.again_problem[incident_id]
         package = packages.read(incident_id)
         decided = [event.model_dump(mode="json") for event in of_package(package)] if package else []
-        return report | {"timeline": (report.get("timeline") or []) + decided, "status": status, "created_at": store.created_at(report), "failed_because": why_failed(report), "progress": progress, "fix": package and package.status, "recovery": states.read(incident_id)}
+        return report | {"timeline": (report.get("timeline") or []) + decided, "status": status, "created_at": store.created_at(report), "progress": progress, "fix": package and package.status, "recovery": states.read(incident_id)} | (
+            {"failed_because": why} if (why := why_failed(report)) else {})
 
     @api.get("/incidents/{incident_id}/trace")
     def trace(incident_id: str, format: Literal["json", "md"] = "json"):
