@@ -1,17 +1,18 @@
 """After a proof: the healed copy next to today, the hand-over of an approved fix, and whether the incident recovered. On the shop's DuckDB file, so no server is needed."""
 import shutil
 import subprocess
+import time
 from datetime import datetime, timezone
 
 import pytest
 
 from faultline.api.app import create_app
 from faultline.connectors.duck import Database
-from faultline.fixes import Decision, Packages, propose
-from faultline.formats import Commit
+from faultline.fixes import Decision, Packages, as_markdown, propose
+from faultline.formats import Commit, Moved
 from faultline.handover import WrongPath, hand_over, plain
 from faultline.investigate import investigate
-from faultline.recovery import States, look_at_all
+from faultline.recovery import States, healed, look_at_all
 from test_api import Api
 from tests.shop import DAY, NIGHT, PAID, Shop, make
 
@@ -165,6 +166,37 @@ def test_a_right_number_from_wrong_records_has_not_recovered(proven, tmp_path):
     assert state.result == "not_recovered" and "looks right" in state.text
 
 
+def smaller_mistake(proven):
+    """The report as it would be if a second, smaller mistake was still in the healed copy: some paid orders count as unpaid there."""
+    report = proven[1].model_copy(deep=True)
+    right = report.healed.model_copy(deep=True)
+    report.healed.numbers["revenue"] -= 500
+    report.healed.without_small = right
+    return proven[0], report, proven[2]
+
+
+def test_a_complete_repair_has_recovered_also_when_the_healed_copy_kept_a_small_mistake(proven, tmp_path):
+    state = after(smaller_mistake(proven), tmp_path, body=PAID)
+    assert state.result == "resolved" and state.shown == state.right and state.records_compared
+    assert "without the smaller mistake" in state.text and "healed copy" not in state.text
+
+
+def test_a_new_run_without_a_repair_fits_neither_copy(proven, tmp_path):
+    assert after(smaller_mistake(proven), tmp_path).result == "not_recovered"
+
+
+def test_the_copy_without_the_small_mistake_is_kept(proven):
+    """The healed copy still has the small mistake B. The run without A and B is kept beside it."""
+    report = proven[1].model_copy(deep=True)
+    cause, day = report.verdict.cause_ids[0], report.detection.day
+    report.suspects = [s.model_copy(update={"replaced_by": None}) for s in report.suspects if s.suspect_id == cause]
+    report.suspects.append(report.suspects[0].model_copy(update={"suspect_id": "B"}))
+    report.replay.also_moved = [Moved(suspect_ids=["B"], metric="revenue", before=1.0, after=2.0, evidence_ids=["EV-0001"])]
+    runs = {frozenset({cause, "B"}): 1.0, frozenset({"B"}): 8.0, frozenset(): 9.0}
+    found = healed(report, dict.fromkeys(runs), {on: {"revenue": {day: value}} for on, value in runs.items()})
+    assert found.numbers == {"revenue": 8.0} and found.without_small.numbers == {"revenue": 9.0}
+
+
 def test_the_run_of_the_incident_itself_is_not_judged(proven, tmp_path):
     folder, report, _ = proven
     with Shop(str(folder / "shop.duckdb")) as shop:
@@ -208,3 +240,29 @@ def test_the_routes(proven, tmp_path):
         assert "+++ b/sql/a.sql" in api.ask(f"{at}/handover/patch?path=sql/a.sql")[1]
         assert api.ask(f"{at}/handover?path=../a")[0] == 422
         assert api.get(f"{at}/recovery")["result"] is None
+
+
+def test_after_a_rejection_a_new_round_can_get_a_new_fix(proven, tmp_path):
+    """A rejection is final for this result. When a person has the incident investigated again, that round may draft again."""
+    folder, report, package = proven
+    shutil.copytree(folder / "runs", tmp_path / "runs")
+    Packages(tmp_path / "runs").save(package)
+    at = f"/incidents/{report.incident_id}"
+    no = {"decision": "reject", "name": "Ann", "note": "Not like this", "package_version": 1, "patch_sha256": package.chosen().patch_sha256}
+    app = create_app(tmp_path / "runs", platform_url=str(folder / "shop.duckdb"), every=0.2, connector=Shop)
+    with Api(tmp_path / "runs", app=app) as api:
+        assert api.ask(f"{at}/decision", no)[1]["status"] == "rejected"
+        status, refused = api.ask(f"{at}/package", {})
+        assert status == 409 and "was rejected" in refused["error"]["message"]        # nothing new is known
+        assert api.ask(f"{at}/again", {"name": "Ann", "note": "Look at REL-33"})[0] == 202
+        for _ in range(300):
+            if api.get(at)["status"] == "verdict_ready":
+                break
+            time.sleep(0.2)
+        status, second = api.ask(f"{at}/package", {})
+        assert status == 201 and second["version"] == 2 and second["decisions"][0]["decision"] == "reject"
+
+
+def test_the_package_says_how_severe_it_is_and_what_failed(proven):
+    text = as_markdown(proven[2])
+    assert f"Severity: {proven[1].detection.severity}" in text and "What failed: SQL or transformation" in text

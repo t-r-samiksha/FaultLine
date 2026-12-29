@@ -10,6 +10,11 @@ class Hint(BaseModel):
     example: str
 
 
+# When the platform does not answer at all. It is no part of the connector, so it is not in the list below.
+ADDRESS = Hint(good_for="Nothing can be read before the platform answers",
+               write="Correct the server, the port, the name or the password in PLATFORM_DB_URL in .env, and check that the database runs. If a table or a schema is missing, correct its name in the connector",
+               example="PLATFORM_DB_URL=postgresql://reader:password@127.0.0.1:5432/warehouse")
+
 HINTS = {
     "Read-only login": Hint(good_for="FAULTLINE must not be able to change anything, so it refuses to start with a login that can write",
                             write="Make a login of its own that can only read, and put its address in .env as PLATFORM_DB_URL",

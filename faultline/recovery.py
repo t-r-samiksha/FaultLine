@@ -34,11 +34,20 @@ def healed(run: Investigation, results: dict, histories: dict) -> Healed | None:
     if not run.verdict or run.verdict.verdict != "PROVEN" or not results:
         return None
     key = max(results, key=len) - set(with_later(run.suspects, run.verdict.cause_ids))
-    if key not in results or key not in histories:
+    small = [i for item in run.replay.also_moved for i in item.suspect_ids] if run.replay else []
+    found = totals(run, key, results, histories)
+    if found and small:
+        rest = key - set(with_later(run.suspects, small))       # when several small changes were only undone one by one, use the run without any change
+        found.without_small = totals(run, rest if rest in results else min(results, key=len), results, histories)
+    return found
+
+
+def totals(run: Investigation, on: frozenset, results: dict, histories: dict) -> Healed | None:
+    if on not in results or on not in histories:
         return None
     day = run.detection.day
-    return Healed(numbers={name: history[day] for name, history in histories[key].items() if day in history}, counts=None if results[key] is None else counted(
-        [{"priority": row[1], "result": row[2], "records": 1} for row in results[key]]))
+    return Healed(numbers={name: history[day] for name, history in histories[on].items() if day in history}, counts=None if results[on] is None else counted(
+        [{"priority": row[1], "result": row[2], "records": 1} for row in results[on]]))
 
 
 def counted(rows: list[dict]) -> list[dict]:
@@ -58,8 +67,17 @@ def judge(connector, report: Investigation, run_key: str) -> State | None:
     title = title_in(connector, found.metric)
     if report.healed is None:
         return judge_missing(report, history[found.metric], about, title)
-    right = report.healed.numbers
-    about["right"] = show(right.get(found.metric), found.measure)
+    states = [compare(connector, report, copy, now, about, title) for copy in (report.healed, report.healed.without_small) if copy]
+    if states[0].result != "resolved" and states[-1].result == "resolved":
+        return states[-1].model_copy(update={"text": states[-1].text.replace("the healed copy", "the copy without the smaller mistake")})
+    return states[0]
+
+
+def compare(connector, report: Investigation, copy: Healed, now: dict[str, float | None], about: dict, title: str) -> State:
+    """The company's results next to one copy. It may also have repaired a smaller mistake that the first copy still has."""
+    found, right = report.detection, copy.numbers
+    numbers = {n.metric: n for n in [found, *report.watched]}
+    about = about | {"right": show(right.get(found.metric), found.measure)}
     wrong = [name for name, value in right.items() if now.get(name) is None or abs(now[name] - value) > numbers[name].measure.gap]
     if wrong:
         shown = "has no number" if now[wrong[0]] is None else f"shows {show(now[wrong[0]], numbers[wrong[0]].measure)}"
@@ -67,13 +85,13 @@ def judge(connector, report: Investigation, run_key: str) -> State | None:
                                                            f"The healed copy shows {show(right[wrong[0]], numbers[wrong[0]].measure)}")
     first = f"{title} shows {about['shown']} for {day_text(found.day)}, as on the healed copy"
     ask, words = getattr(connector, "result_counts", None), connector.record_words
-    rows = ask(found.day).result if ask and report.healed.counts is not None else None
+    rows = ask(found.day).result if ask and copy.counts is not None else None
     if not rows:
         return State(result="resolved", **about, text=f"{first}. Only the number was checked, not each of the {words['records']}")
-    live, copy = ({(row["priority"], row["result"]): row["records"] for row in some} for some in (counted(rows), report.healed.counts))
-    if sum(live.values()) != sum(copy.values()):
+    live, there = ({(row["priority"], row["result"]): row["records"] for row in some} for some in (counted(rows), copy.counts))
+    if sum(live.values()) != sum(there.values()):
         return State(result="resolved", **about, text=f"{first}. The number of {words['records']} has changed since then, so only the number was checked")
-    if differ := sum(abs(live.get(key, 0) - copy.get(key, 0)) for key in {*live, *copy}) // 2:
+    if differ := sum(abs(live.get(key, 0) - there.get(key, 0)) for key in {*live, *there}) // 2:
         return State(result="not_recovered", **about, records_compared=True, text=f"The number looks right, but at least {differ} {words['records']} do not have the result that they have on the healed copy")
     return State(result="resolved", **about, records_compared=True, text=f"{first}, and as many {words['records']} are {words['good']} and {words['bad']} as there")
 

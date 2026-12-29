@@ -92,7 +92,7 @@ flowchart LR
 
 1. **Detect.** Compares the newest number with the same weekday in the past eight weeks, as it was first published then.
 2. **Locate.** Measures every step and finds the first one that differs, and what the bad records share.
-3. **Suspects.** Lists every change of the last seven days, also those that nobody logged, and older ones (up to 30 days) that touch the same steps.
+3. **Suspects.** Lists every change of the last seven days, also those that nobody logged if the connector looks for them, and older ones (up to 30 days) that touch the same steps.
 4. **Replay.** Copies the inputs to a separate database, with record IDs replaced, and runs the pipeline with changes undone until it knows the smallest set that breaks the number.
 5. **Verdict.** Fixed rules choose one of four. No model is involved.
 6. **Impact.** Counts which records got the wrong result.

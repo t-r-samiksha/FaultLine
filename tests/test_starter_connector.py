@@ -2,9 +2,13 @@
 the connection, a healthy day, a known fault with the right cause, and that the platform's data did not change.
 
 READER_URL is the read-only login. The tiny shop is a schema of its own in the test database."""
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
 import pytest
 
 from faultline.connect import check_connection
+from faultline.connectors.postgres import PostgresConnector
 from faultline.connectors.starter import Connector as StarterConnector
 from faultline.investigate import investigate
 import fleet
@@ -85,3 +89,15 @@ def test_a_known_fault_is_proven_and_the_data_stays_the_same(shop, tmp_path):
 def test_a_login_that_can_write_is_refused(shop):
     with pytest.raises(Exception, match="read-only"):
         StarterConnector(fleet.OWNER_URL)
+
+
+def test_a_skipped_step_without_a_start_time_does_not_stop_the_watcher():
+    """After a failed step the next one never starts, so many companies leave its time empty."""
+    class Rows:
+        description = [SimpleNamespace(name=name) for name in ("step", "status", "started_at")]
+        def fetchall(self):
+            return [("load", "failed", datetime(2030, 1, 8, 5, tzinfo=timezone.utc)), ("daily", "skipped", None)]
+    class Company(PostgresConnector):
+        newest_run_sql, ended = "", {"success", "failed", "skipped"}
+    run = Company._read_last_run(SimpleNamespace(execute=lambda _: Rows()))
+    assert run.finished and run.at == datetime(2030, 1, 8, 5, tzinfo=timezone.utc)

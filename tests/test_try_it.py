@@ -170,3 +170,13 @@ def test_text_that_looks_private_is_never_kept(text, private):
 @pytest.mark.parametrize("value", [None, 3, 2.5, "text", True, Decimal("4.20"), date(2027, 1, 2), datetime(2027, 1, 2, 3, tzinfo=timezone.utc), [1, date(2027, 1, 2)]])
 def test_a_value_comes_back_as_the_same_thing(value):
     assert unpack(json.loads(json.dumps(pack(value)))) == value
+
+
+def test_everything_on_again_breaks_where_the_report_says(separate, desk):
+    """A harmless change of an earlier step makes its table different too. That is not where the number breaks."""
+    report = separate[1].model_copy(deep=True)
+    report.location.first_bad_step = "daily_revenue"
+    everything = {s.suspect_id for s in report.suspects if s.replayable}
+    assert desk.choose(report, everything, "me").broken_step == "daily_revenue"
+    assert desk.choose(report, everything, "me").broken_step == "daily_revenue"         # also when the earlier run is shown again
+    assert desk.choose(report, everything - {report.verdict.cause_ids[0]}, "me").broken_step in ("order_lines", "order_payment")

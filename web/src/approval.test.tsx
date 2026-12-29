@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { decide } from "./decide";
 import { againText, aiText, Approval } from "./pages/Approval";
-import type { Fix, Package } from "./types";
+import type { Fix, Package, Report } from "./types";
 
 const ok = { passed: true, text: "fine", records: 0 };
 const fix = (id: string, result: "pass" | "reject"): Fix => ({
@@ -88,4 +88,17 @@ it("shows who wrote each fix, and what the AI did", () => {
   expect(aiText(shown)).toContain("turned off");
   expect(aiText(pack({ ai: { status: "unavailable", reason: "it is busy", drafts: 0, asked_again: false } }))).toContain("no draft: it is busy");
   expect(aiText(pack({ ai: { status: "ok", reason: null, drafts: 2, asked_again: true } }))).toMatch(/2 drafts.*went back to it once/);
+});
+
+it("offers a new draft after a rejection only when a new round came after it", () => {
+  const no = { decision: "reject", name: "Ann", note: "No", package_version: 3, patch_sha256: "x", at: "2027-01-12T10:00:00Z" } as Package["decisions"][number];
+  const shown = (at: string) => renderToStaticMarkup(
+    <Approval id="INC-0002" pack={pack({ status: "rejected", decisions: [no] })} problem="" busy={false} note="" setNote={() => {}} name="" setName={() => {}} answer="" act={() => {}}
+      report={{ sent_back: { round: 1, at } } as unknown as Report} />);
+  expect(shown("2027-01-12T11:00:00Z")).toContain("Draft and test fixes");
+  expect(shown("2027-01-12T09:00:00Z")).not.toContain("Draft and test fixes");
+});
+
+it("does not say that every company has a website", () => {
+  expect(html(pack({ fixes: [{ ...fix("FIX-A", "pass"), kind: "setting" }] }))).not.toContain("website");
 });

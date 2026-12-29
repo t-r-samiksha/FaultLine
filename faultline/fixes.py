@@ -126,6 +126,8 @@ class Package(BaseModel):
     status: Literal["no_fix", "awaiting_approval", "approved", "rejected", "sent_back", "verifying", "resolved", "not_recovered"]
     summary: str
     causes: list[str]
+    severity: str | None = None         # None in older packages
+    domains: list[str] = []             # which part of the platform failed
     root_cause: str | None = None       # do the causes work together, or each alone
     confidence: str | None = None
     impact: list[str] = []
@@ -396,7 +398,7 @@ def propose(connector, report: Investigation, sandbox_url: str = SANDBOX_URL, ow
             incident_id=report.incident_id, platform=connector.name, version=earlier.version + 1 if earlier else 1,
             created_at=datetime.now(timezone.utc), status="awaiting_approval" if good else "no_fix", causes=names,
             summary=f"{title_in(connector, bench.metric)} shows {bench.write(bench.live.actual)} for {day_text(bench.day)}. Without the causes it is {bench.good['shown']}",
-            root_cause=report.story and report.story.causes, confidence=report.verdict.confidence, impact=impact_lines(report, words),
+            severity=report.detection.severity, domains=[d.name for d in report.domains], root_cause=report.story and report.story.causes, confidence=report.verdict.confidence, impact=impact_lines(report, words),
             how_validated=how_validated(good, words) if good else [], validate_after=validate_after(good, bench, words) if good else [],
             causal_chain=[claim.model_dump() for claim in report.verdict.causal_chain], fixes=fixes,
             recommended=good and good.fix_id, not_drafted=none,
@@ -562,6 +564,12 @@ class EvidenceInMemory:
         pass
 
 
+def new_round_since(package: Package, report: dict) -> bool:
+    """Was the incident investigated again after the last decision? Then a rejected fix does not stand in the way of a new one."""
+    asked = report.get("sent_back")
+    return bool(asked and package.decisions) and datetime.fromisoformat(asked["at"]) > package.decisions[-1].at
+
+
 class Packages:
     """One file for each incident, next to the reports."""
 
@@ -596,6 +604,8 @@ def as_markdown(package: Package) -> str:
              "FAULTLINE has changed nothing. A person decides, and a person applies the patch.", "", "## Cause: PROVEN", ""]
     lines += [f"- {clean(cause)}" for cause in package.causes]
     lines += ["", clean(package.root_cause)] if package.root_cause else []
+    lines += ["", f"Severity: {clean(package.severity)}"] if package.severity else []
+    lines += ["", f"What failed: {clean(', '.join(package.domains))}"] if package.domains else []
     lines += ["", "## Confidence", "", f"{package.confidence}. Replay broke the number with the cause and repaired it without the cause."] if package.confidence else []
     lines += ["", "## Impact", ""] + [f"- {clean(line)}" for line in package.impact] if package.impact else []
     lines += ["", "## Recommended change", "", f"{chosen.fix_id}: {clean(chosen.title)}"] if chosen else []

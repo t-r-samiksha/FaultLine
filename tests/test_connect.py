@@ -1,6 +1,7 @@
 """The connection check: a good connection, a login that can write, and a company without a history of its changes."""
 import json
 from contextlib import contextmanager
+from types import SimpleNamespace
 
 import psycopg
 import pytest
@@ -8,6 +9,7 @@ import pytest
 import fleet
 from faultline import connect
 from faultline.connect import best_verdicts, check_connection
+from faultline.connectors.base import Fact, PlatformUnavailable
 from faultline.sandbox import SANDBOX_URL
 from fleet import READER_URL, Fleet
 from fleet_systems import FleetAndMore
@@ -130,3 +132,19 @@ def test_every_system_is_listed_and_not_connected_is_no_error(monkeypatch):
     assert listed["Timetable"].state == "cannot be read" and "a-secret" not in listed["Timetable"].text
     assert listed["Radio platform"].state == "not connected" and "CONNECT_RADIOS" in listed["Radio platform"].text
     assert all(system.tested and system.best for system in listed.values())
+
+
+def test_a_platform_that_cannot_be_reached_gets_advice_about_its_address():
+    """A wrong password or port is no reason to make a new login."""
+    class Away(Fleet):
+        def __init__(self, url=None, hold=False):
+            raise PlatformUnavailable("Cannot reach the platform after 3 tries: password authentication failed")
+    item = check_connection(Away).items[0]
+    assert item.state == "not possible" and "PLATFORM_DB_URL" in item.hint.write and "password" in item.hint.write
+    assert "Make a login of its own" not in item.hint.write
+
+
+@pytest.mark.parametrize("things, versions, said", [(4, 4, "only one version"), (4, 6, "Kept. 6 versions of 4 steps")])
+def test_one_version_of_each_step_is_not_called_a_history(things, versions, said):
+    kept = SimpleNamespace(kept_versions=lambda: Fact("x", "x", [{"kind": "code", "things": things, "versions": versions}]))
+    assert said in connect.earlier_versions(kept, "code")

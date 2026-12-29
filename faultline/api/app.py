@@ -30,7 +30,7 @@ from faultline.connect import Connection, check_connection
 from faultline.connectors.base import PlatformError, PlatformUnavailable
 from faultline.engine.timeline import of_package
 from faultline.formats import Investigation, Trace
-from faultline.fixes import CannotFix, Decision, Package, Packages, as_markdown, check_recovery, propose
+from faultline.fixes import CannotFix, Decision, Package, Packages, as_markdown, check_recovery, new_round_since, propose
 from faultline.investigate import RUNS
 from faultline.llm.client import LLMClient
 from faultline.notebook import notebook
@@ -299,7 +299,10 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
         with one_at_a_time:
             not_while_running(incident_id)
             earlier = packages.read(incident_id)
-            if earlier and earlier.status not in ("sent_back", "no_fix", "not_recovered"):
+            again = earlier and earlier.status == "rejected" and new_round_since(earlier, find(incident_id))
+            if earlier and earlier.status == "rejected" and not again:
+                raise ApiError(409, "wrong_state", "This fix was rejected. Have the incident investigated again with a note. Then a new fix can be drafted")
+            if earlier and not again and earlier.status not in ("sent_back", "no_fix", "not_recovered"):
                 raise ApiError(409, "wrong_state", "There is a package already. Send it back to get a new one")
             package = ask_platform(lambda platform, report: propose(platform, report, sandbox_url, earlier=earlier, llm=worker.new_llm()), incident_id)
             packages.save(package)
