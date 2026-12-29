@@ -1,6 +1,8 @@
 """The short connector in docs/examples is a real one: it fits in 48 lines, and each of its queries runs on tables like those of the company.
 
 `python -m bench.tadam_short` compares it with the full connector on the company itself."""
+from datetime import datetime, timezone
+
 import psycopg
 import pytest
 
@@ -44,3 +46,12 @@ def test_every_query_runs_and_has_the_columns_that_are_needed(company):
 def test_one_word_of_the_change_log_becomes_the_right_kind_of_change(company):
     rows = company.conn.execute(f"SELECT ref, layer, target FROM ({company.said['changes'].sql}) c ORDER BY ref").fetchall()
     assert rows == [("CH-1", "code", "delivery_results"), ("CH-2", "network", "scans.station_code B")]
+
+
+def test_new_sql_that_nobody_logged_is_found_although_the_queries_hold_a_percent_sign(company):
+    company.conn.execute("""INSERT INTO step_versions VALUES ('parcel_promises', 1, 'SELECT 1'), ('parcel_promises', 2, 'SELECT 2'), ('delivery_results', 1, 'SELECT 1'), ('delivery_results', 2, 'SELECT 2');
+        INSERT INTO runs VALUES (1, '2030-01-07 20:00+00', '2030-01-07'), (2, '2030-01-08 20:00+00', '2030-01-08');
+        INSERT INTO step_runs SELECT r.run_id, s.step, r.run_id, 'success', r.started_at, r.started_at FROM runs r, (VALUES ('parcel_promises'), ('delivery_results')) s(step)""")
+    found = company.changes(datetime(2030, 1, 1, tzinfo=timezone.utc), datetime(2030, 1, 10, tzinfo=timezone.utc))
+    assert [(c["ref"], c["logged"]) for c in found.result if c["layer"] == "code"] == [("CH-1", True), ("unlogged parcel_promises v2", False)]
+    assert company.kept_versions().result
