@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { LayersSmall } from "../components/Layers";
 import { Top } from "../components/Top";
 import { HAS_SAVED, listIncidents } from "../data";
-import { dayText, FIX_WORDS, metricValue, orNoNumber, titleOf, verdictWords } from "../format";
+import { dayText, FIX_WORDS, metricValue, orNoNumber, titleOf, verdictWords, sentence } from "../format";
 import { isOver, useIncidents } from "../live";
 import type { IncidentRow } from "../types";
 
@@ -64,6 +64,7 @@ export function Incidents({ rows, isSaved, connected }: { rows: IncidentRow[]; i
                     <td><div className="what">
                       <LayersSmall change={row.actual === null || row.expected === null ? null : row.actual - row.expected} expected={row.expected} stopped={!!stopped} wrong={wrong && row.breaks !== false && row.verdict !== "NOT_CAUSED_BY_KNOWN_CHANGE"} />
                       <div><a href={`${isSaved ? "/saved/incidents" : "/incidents"}/${row.incident_id}`}>{row.headline ?? whatWasFound(row)}</a>
+                        {row.failed_because && <p>{sentence(row.failed_because)}</p>}
                         {stopped && <p><span className="word weak">Stopped here:</span> {titleOf(stopped)}</p>}
                         {row.headline && row.causes.length > 0 && <p>{row.causes.join(" + ")}</p>}
                         <p className="quiet">{row.incident_id}{row.day && `, ${dayText(row.day)}`}{wrong && `, severity: ${row.severity ?? (running ? "not set yet" : "not available")}`}</p></div>

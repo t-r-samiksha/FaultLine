@@ -126,9 +126,9 @@ def count_records(connector, log, results: dict[frozenset, list[tuple] | None], 
     totals = {total_difference(groups) for groups in ([impact.groups] if impact.groups else [r.groups for r in impact.results])} - {None}
     if len(totals) == 1:
         impact.difference = totals.pop()
-        impact.difference_text = difference_text(impact.difference, run.detection.measure)
+        impact.difference_text = differences_text([impact.difference], run.detection.measure)
     elif totals:
-        impact.difference_text = " Or: ".join(difference_text(total, run.detection.measure) + "." for total in sorted(totals)).rstrip(".")
+        impact.difference_text = differences_text(sorted(totals), run.detection.measure)
     return impact
 
 
@@ -227,11 +227,21 @@ def total_difference(groups: list[ImpactGroup]) -> float | None:
     return round(sum(found), 4) if found else None
 
 
-def difference_text(difference: float, measure: Measure) -> str:
-    if same_number(difference, 0.0):
-        return "The total is right, although single records are not"
-    amount = show(round(abs(difference), measure.digits), measure)
-    return f"The total is {amount} {'lower' if difference < 0 else 'higher'} than it should be"
+def differences_text(differences: list[float], measure: Measure) -> str:
+    """One sentence, also when the comparisons do not agree."""
+    parts = []
+    for difference in differences:
+        if same_number(difference, 0.0):
+            parts.append((None, "right, although single records are not"))
+        else:
+            parts.append(("lower" if difference < 0 else "higher", show(round(abs(difference), measure.digits), measure)))
+    ways, says = {way for way, _ in parts}, "The total is "
+    if len(ways) == 1 and None not in ways:
+        text = " or ".join(amount for _, amount in parts) + f" {parts[0][0]} than it should be"
+    else:
+        sized = [f"{amount} {way}" for way, amount in parts if way]
+        text = (" or ".join(sized) + " than it should be" if sized else "") + (", or " if sized and None in ways else "") + ("right, although single records are not" if None in ways else "")
+    return says + text + (", depending on the comparison" if len(differences) > 1 else "")
 
 
 def group_of(pair: tuple[str, str], value: float | None, right: float | None) -> str:

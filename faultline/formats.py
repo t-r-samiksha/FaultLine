@@ -488,7 +488,7 @@ class FailureDomain(BaseModel):
 class Event(BaseModel):
     """One line of the timeline. A decision of a person has no evidence ID."""
     at: datetime
-    kind: Literal["change", "run", "first_bad", "detected", "verdict", "decision", "recovery"]
+    kind: Literal["change", "run", "first_bad", "detected", "verdict", "decision", "recovery", "clock"]
     text: str
     suspect_id: str | None = None
     evidence_ids: list[str] = []

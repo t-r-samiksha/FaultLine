@@ -94,8 +94,8 @@ def detect(connector, log, metric: str, wrong_days=(), runs: Runs | None = None,
     if runs:
         newest = runs.judge(metric, history, day)
         day = newest.day
-    before = (seen or FirstSeen()).look(metric, history, wrong_days)
-    published = first_published(connector, log, metric, day, before, history)
+    first_numbers = (seen or FirstSeen()).look(metric, history, wrong_days)
+    published = first_published(connector, log, metric, day, first_numbers, history)
     evidence_ids += published.pop("evidence_ids")
     if newest and newest.fact:
         evidence_ids.append(log.record(newest.fact))
@@ -166,7 +166,7 @@ def detect(connector, log, metric: str, wrong_days=(), runs: Runs | None = None,
                      expected=rounded(result.expected, measure), change=rounded(result.change, measure),
                      seen={} if published["past"] else {d: known[d] for d in normal_days if d in known},
                      score=rounded(result.score), evidence_ids=evidence_ids, **published)
-    return look_at_moves(found, before, history, seen or FirstSeen(), log)
+    return look_at_moves(found, first_numbers, history, seen or FirstSeen(), log)
 
 
 def look_at_moves(found: Detection, first: dict[date, float], history: dict[date, float], seen: FirstSeen, log) -> Detection:

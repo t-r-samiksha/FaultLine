@@ -22,6 +22,21 @@ def timeline(run: Investigation) -> list[Event]:
     return in_order(company) + in_order(ours)
 
 
+def explain_clock(events: list[Event]) -> list[Event]:
+    """The company's newest event is later than the moment when FAULTLINE saw it, so its clock is ahead. One line says so, before the times jump back."""
+    first = next((i for i, event in enumerate(events) if event.kind in ("detected", "verdict")), None)
+    if not first:
+        return events
+    ahead, ours = events[first - 1], events[first]
+    seconds = (ahead.at - ours.at).total_seconds()
+    if seconds < 3600:
+        return events
+    days, hours = round(seconds / 86400), round(seconds / 3600)
+    much = f"{days} days" if days > 1 else f"{hours} hours" if hours > 1 else "1 hour"
+    line = Event(at=ours.at, kind="clock", text=f"The company's clock is {much} ahead of this computer. From here on the times are of this computer", evidence_ids=ahead.evidence_ids)
+    return events[:first] + [line] + events[first:]
+
+
 def pipeline_runs(run: Investigation) -> list[Event]:
     """Each time the pipeline ran in the days that were read. The newest run of every job belongs together, then the one before, and so on."""
     saved = next((e for e in run.evidence if run.detection and e.evidence_id == run.detection.jobs_evidence), None)

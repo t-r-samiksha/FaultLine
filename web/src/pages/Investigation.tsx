@@ -18,7 +18,8 @@ import { TryIt } from "../components/TryIt";
 import { Where } from "../components/Where";
 import { OtherNumbers, Why } from "../components/Why";
 import { loadInvestigation, type Loaded } from "../data";
-import { FIX_WORDS, inWords, metricValue, timeText, titleOf, verdictWords } from "../format";
+import { FIX_WORDS, howMany, inWords, metricValue, sentence, timeText, titleOf, verdictWords } from "../format";
+import { retry } from "../decide";
 import { isOver, useIncidents, useInvestigation } from "../live";
 import { reportWith } from "../tryIt";
 import type { Report, Tried } from "../types";
@@ -100,7 +101,7 @@ function Lead({ report, isSaved, running, fromFiles }: { report: Report; isSaved
         {report.story?.causes && <p>{report.story.causes}</p>}
         {causes.length > 0 && separate.length > 1 && (
           <ul className="separate" aria-label="Separate causes">{separate.map((c) => (
-            <li key={c.run_id}><b>{causes.filter((s) => c.cause_ids.includes(s.suspect_id)).map((s) => s.summary).join(" + ")}</b><span>{c.records} {report.names?.records ?? "records"} wrong because of it</span></li>))}</ul>)}
+            <li key={c.run_id}><b>{causes.filter((s) => c.cause_ids.includes(s.suspect_id)).map((s) => s.summary).join(" + ")}</b><span>{howMany(c.records, report.names?.records ?? "records")} wrong because of it</span></li>))}</ul>)}
         {separate.length > 1 && report.story?.counts && <p>{report.story.counts}</p>}
         {report.recovery && !isSaved && <p>{inWords(report.recovery.text, report)}. <span className="quiet">{timeText(report.recovery.at)}</span></p>}
         {(report.story?.also ?? []).map((harm) => <p key={harm} className="cause">Also did harm: <b>{harm}</b></p>)}
@@ -144,7 +145,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
         {running && <SeenBefore report={report} />}
         {running && !isSaved && <NotebookLive report={report} running />}
         {running && <Activity steps={report.trace?.items ?? []} />}
-        {!report.complete && !running && <p className="panel">This investigation did not finish, so the report is incomplete.</p>}
+        {!report.complete && !running && <Failed report={report} isSaved={isSaved} fromFiles={fromFiles} />}
         {d && (d.status === "normal" ? (
           <section className="panel">
             <h2>No incident</h2>
@@ -181,6 +182,24 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
       </main>
       {openIds && <EvidenceDialog key={openIds.join()} ids={openIds} items={report.evidence} onClose={() => setOpenIds(null)} />}
     </OpenEvidence.Provider>
+  );
+}
+
+/** Why it failed, and a way to start again. The watcher never repeats a failed one by itself. */
+function Failed({ report, isSaved, fromFiles }: { report: Report; isSaved: boolean; fromFiles: boolean }) {
+  const [busy, setBusy] = useState(false), [problem, setProblem] = useState("");
+  const again = () => {
+    setBusy(true); setProblem("");
+    retry(report.incident_id).then((next) => window.location.assign(`/incidents/${next.incident_id}`), (error: Error) => { setProblem(error.message); setBusy(false); });
+  };
+  return (
+    <section className="panel">
+      <h2>This investigation failed</h2>
+      <p>{report.failed_because ? sentence(report.failed_because) : "It did not finish, so the report is incomplete."}</p>
+      {!isSaved && !fromFiles && <><p className="quiet">FAULTLINE does not repeat a failed one by itself. A new investigation looks at the newest pipeline run and gets its own number. This one stays as it is.</p>
+        <button disabled={busy} onClick={again}>{busy ? "Starting" : "Investigate again"}</button></>}
+      {problem && <p role="alert" className="bad-text">{problem}</p>}
+    </section>
   );
 }
 

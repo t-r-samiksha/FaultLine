@@ -39,7 +39,7 @@ describe("the proven report", () => {
   const page = text(report);
 
   it("shows the values, claims and suspects from the file", () => {
-    expect(page).toContain(`${report.detection!.actual}%`);
+    expect(page).toContain(`${report.detection!.actual!.toFixed(1)}%`);
     expect(page).toContain("Saved run");
     expect(page).toContain("Proven");
     for (const claim of report.verdict!.causal_chain) expect(page).toContain(inWords(claim.text, report));
@@ -54,7 +54,7 @@ describe("the proven report", () => {
     const cells = [[], [b], [a], [a, b]].map((on) => runWith(on, report.replay!.runs)!);
     const html = renderToStaticMarkup(<Investigation report={report} isSaved />);
     const grid = html.slice(html.indexOf('class="grid"'), html.indexOf("</table>", html.indexOf('class="grid"')));
-    expect([...grid.matchAll(/<b>([^<]+)<\/b>/g)].map((m) => m[1])).toEqual(cells.map((r) => `${r.metric_value}%`));
+    expect([...grid.matchAll(/<b>([^<]+)<\/b>/g)].map((m) => m[1])).toEqual(cells.map((r) => `${r.metric_value!.toFixed(1)}%`));
     expect([...grid.matchAll(/>(EV-\d+)</g)].map((m) => m[1])).toEqual(cells.map((r) => r.evidence_id));
   });
 
@@ -184,7 +184,7 @@ describe("the incidents page", () => {
     for (const id of ALL) {
       const tr = html.split("<tr").find((part) => part.includes(`/incidents/${id}"`))!;
       const d = sample(id).detection!;
-      expect(tr).toContain(`${d.actual}%`);
+      expect(tr).toContain(`${d.actual!.toFixed(1)}%`);
       if (d.severity) expect(tr).toContain(`severity: ${d.severity}`);
       else expect(tr).not.toContain("severity");        // a normal day has none
     }

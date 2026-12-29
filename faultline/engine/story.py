@@ -83,6 +83,16 @@ def records_text(counts: list[int], names: Names) -> str:
     return f"1 of the {names.records}" if set(counts) == {1} else f"{span(counts)} {names.records}"
 
 
+def how_many(count: int, records: str, other: bool = False) -> str:
+    """"1 of the other batches", because only the word for several records is known."""
+    return f"1 of the {'other ' if other else ''}{records}" if count == 1 else f"{plain(count)} {'other ' if other else ''}{records}"
+
+
+def no_number(name: str) -> str:
+    """A number that the company gave no name is called "The number"."""
+    return f"{name} is missing" if name == "The number" else f"{name} has no number"
+
+
 def span(counts: list[int]) -> str:
     low, high = plain(min(counts)), plain(max(counts))
     return low if low == high else f"{low} to {high}"

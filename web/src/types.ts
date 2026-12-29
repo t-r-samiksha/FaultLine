@@ -204,6 +204,7 @@ export interface Names { records: string; good: string; bad: string; titles: Rec
 export interface IncidentRow {
   incident_id: string;
   status: string;
+  failed_because?: string | null;
   recovery?: "resolved" | "partly" | "not_recovered" | null;
   metric: string | null;
   measure?: Measure;
@@ -236,6 +237,7 @@ export interface Report {
   platform_title?: string | null;
   status?: string; // only from the API
   fix?: string | null; // the state of its fix, only from the API
+  failed_because?: string | null; // only from the API
   recovery?: RecoveryState | null; // only from the API
   report?: { written_by: "llm" | "template"; sentences: Claim[] } | null;
   assistant?: Assistant | null;

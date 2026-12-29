@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from faultline.engine.measure import day_text, show
-from faultline.engine.story import title_of
+from faultline.engine.story import no_number, title_of
 from faultline.formats import Investigation, Measure, Names
 
 READS = {"job_history": "the job runs of the last seven days", "older_changes": "the older changes", "records_due": "how many {records} were due",
@@ -72,7 +72,7 @@ class Notebook:
         self.add(step, f"{self.title(d['metric'])} is {self.value(d['actual'], d['metric'])}{usual}. {words.get(d['result'], '')}".rstrip(". "), "noticed", evidence_ids=self.evidence_of(d["metric"]))
 
     def on_rule_missing_number(self, step, d):
-        self.add(step, f"{self.title(d['metric'])} has no number for {self.day(d['day'])}. A missing number is a problem of its own", "noticed", evidence_ids=self.evidence_of(d["metric"]))
+        self.add(step, f"{no_number(self.title(d['metric']))} for {self.day(d['day'])}. A missing number is a problem of its own", "noticed", evidence_ids=self.evidence_of(d["metric"]))
 
     def day(self, text: str) -> str:
         found = next((n for n in self.numbers.values() if n.day.isoformat() == str(text)), None)

@@ -80,3 +80,22 @@ def test_saved_evidence_is_protected_too(tmp_path):
 def test_there_is_only_one_copy_of_the_patterns():
     assert not [name for name in vars(safety) if name in ("AUTHORIZATION", "BEARER", "NAMED_SECRET")]
     assert safety.mask is masking.mask
+
+
+CARDS = ["4111111111111111", "4111 1111 1111 1111", "5500-0000-0000-0004", "340000000000009", "3714 496353 98431", "6011000000000004", "4222222222222", "6304000000000000018"]
+
+
+@pytest.mark.parametrize("card", CARDS)
+def test_card_numbers_are_hidden(card):
+    assert mask(f"paid with {card}.") == "paid with [CARD]."
+    assert mask({"note": f"card={card}, then left"}) == {"note": "card=[CARD], then left"}
+
+
+@pytest.mark.parametrize("text", [
+    "4111111111111112",                 # the check digit is wrong
+    "order 1000000000000008",           # no card starts with 1
+    "20270112163100", "1798502400000",  # times
+    "TDM4111111111111111", "PK-4111111111111111", "4111111111111111-A", "0.4111111111111111", "id_4111111111111111",      # part of a record number
+    "41111111111111111111"])            # 20 digits
+def test_record_numbers_are_not_cards(text):
+    assert "[CARD]" not in mask(text)

@@ -592,3 +592,15 @@ def test_the_built_page_is_served_and_nothing_else(tmp_path):
         for path in ("/secret.txt", "/assets/../../secret.txt", "/assets/%2e%2e/%2e%2e/secret.txt", "/api/v1/nothing"):
             status, answer = api.ask(path, base="")
             assert status == 404 and "secret" not in str(answer)
+
+
+def test_an_unknown_address_is_a_page_for_a_person_and_an_answer_for_a_program(tmp_path):
+    page = tmp_path / "dist"
+    (page / "assets").mkdir(parents=True)
+    (page / "index.html").write_text("<p>the page</p>", encoding="utf-8")
+    app = create_app(tmp_path / "runs", None, NOWHERE, page=page, connector=Fleet)
+    with Api(tmp_path / "runs", platform_url=NOWHERE, app=app) as api:
+        assert api.ask("/no-such-page", base="", Accept="text/html,*/*") == (404, "<p>the page</p>")
+        for path, headers in (("/no-such-page", {}), ("/api/v1/nothing", {"Accept": "text/html"})):
+            status, answer = api.ask(path, base="", **headers)
+            assert status == 404 and answer["error"]["code"] == "not_found"

@@ -4,7 +4,7 @@ from collections import defaultdict
 from faultline.engine.chains import with_later
 from faultline.engine.checks import STOPPED_BY
 from faultline.engine.measure import day_text, how_far, moved_by, plain, show
-from faultline.engine.story import title_of
+from faultline.engine.story import no_number, title_of
 from faultline.formats import (CheckOutcome, CheckResult, Claim, DetectionStatus, Investigation, Measure, Names, ReplayOutcome,
                                Suspect, SuspectStatus, Verdict, VerdictType)
 
@@ -270,7 +270,7 @@ def what_happened(run: Investigation) -> list[Claim]:
     """The part of the story that is true whatever the cause is."""
     found, where = run.detection, run.location
     name, day = title(run, found.metric), day_text(found.day)
-    said = f"{name} was {show(found.actual, found.measure)} on {day}" if found.actual is not None else f"{name} has no number for {day}" if found.shown is None else \
+    said = f"{name} was {show(found.actual, found.measure)} on {day}" if found.actual is not None else f"{no_number(name)} for {day}" if found.shown is None else \
         f"{name} has no new number for {day}. The platform still shows {show(found.shown, found.measure)}, but the newest run stopped, so this may be an old number"
     chain = [Claim(text=f"{said}; {f'normal is {show(found.expected, found.measure)}' if found.expected is not None else 'what is normal is not known'}. Jobs: {found.jobs}",
                    evidence_ids=found.evidence_ids)]
@@ -294,7 +294,7 @@ def what_happened(run: Investigation) -> list[Claim]:
         chain.append(Claim(text=where.few_records, evidence_ids=where.few_records_evidence))
     for step in where.steps:
         if step.name == where.first_bad_step:
-            chain.append(Claim(text=f"It first shows at {step.name}: {step.finding}", evidence_ids=step.evidence_ids))
+            chain.append(Claim(text=f"It first shows at “{title_of(step.name, run.names or Names())}”: {step.finding}", evidence_ids=step.evidence_ids))
     for item in where.shared_by_affected[:1]:
         words = run.names or Names()
         chain.append(Claim(text=f"{plain(item.bad)} of the {plain(item.records)} {words.records} with {field_name(item.field, words)} {item.value} are {words.bad}",

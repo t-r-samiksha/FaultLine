@@ -48,9 +48,9 @@ function RunList({ runs, metric, anyReplayable, name = (id) => id }: { runs: Rep
     <ul className="runs">
       {runs.map((r) => (
         <li key={r.run_id}>
-          <b>{metricValue(r.metric_value, metric)}</b> {resultWord(r.is_bad)}. {r.purpose}.
+          <b>{metricValue(r.metric_value, metric)}</b> {resultWord(r.is_bad)}. {name(r.purpose)}.
           {" "}{anyReplayable ? `In place: ${r.changes_on.map(name).join(", ") || "none of the replayable changes"}` : "No change could be replayed"}. {r.duration_ms} ms <Tags ids={r.evidence_id ? [r.evidence_id] : []} />
-          {r.error && <div className="bad-text">{r.failed_step ?? "A question about the result"} stopped with: {r.error}</div>}
+          {r.error && <div className="bad-text">{r.failed_step ? name(r.failed_step) : "A question about the result"} stopped with: {r.error}</div>}
         </li>
       ))}
     </ul>
@@ -141,7 +141,7 @@ export function Proof({ report }: { report: Report }) {
           <ul className="runs">
             {useful.map((c, i) => (
               <li key={i}>
-                <b>{c.result === "supports" ? "Supports" : "Contradicts"}</b> {c.suspect_id ?? "records"}, {c.kind}: {c.text} <Tags ids={c.evidence_ids} />
+                <b>{c.result === "supports" ? "Supports" : "Contradicts"}</b> {c.suspect_id ? inWords(c.suspect_id, report) : "the records"}, {c.kind}: {inWords(c.text, report)} <Tags ids={c.evidence_ids} />
               </li>
             ))}
           </ul>

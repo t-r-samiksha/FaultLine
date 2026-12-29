@@ -92,7 +92,7 @@ flowchart LR
 
 1. **Detect.** Compares the newest number with the same weekday in the past eight weeks, as it was first published then.
 2. **Locate.** Measures every step and finds the first one that differs, and what the bad records share.
-3. **Suspects.** Lists every change of the last seven days, also those that nobody logged if the connector looks for them, and older ones (up to 30 days) that touch the same steps.
+3. **Suspects.** Lists every change of the last seven days, also new SQL that nobody logged when the connector lists the versions and the runs, as every short connector does, and older ones (up to 30 days) that touch the same steps.
 4. **Replay.** Copies the inputs to a separate database, with record IDs replaced, and runs the pipeline with changes undone until it knows the smallest set that breaks the number.
 5. **Verdict.** Fixed rules choose one of four. No model is involved.
 6. **Impact.** Counts which records got the wrong result.
@@ -127,7 +127,7 @@ Every incident here was made by us, so this shows what each part adds, and not h
 - **Read-only.** It has a login that can only read, and never applies a fix.
 - **Evidence.** Every claim links to a query that was really run and its result.
 - **Text is data.** Instructions in logs and notes are reported and never followed.
-- **Secrets are masked** before anything is saved or sent to a model. Names and addresses are not recognised.
+- **Secrets are masked** before anything is saved or sent to a model. Card numbers, phone numbers and emails too. Names and addresses are not recognised.
 - **Local.** Every port is open to this computer only, and no container can control Docker.
 
 ## Limits
@@ -138,6 +138,8 @@ Every incident here was made by us, so this shows what each part adds, and not h
 - Pipelines that use the current time cannot be replayed reliably. It says so.
 - It looks at the last 30 days of changes. An engineer's note can lead to an older one. It needs at least four earlier values for the same weekday.
 - Two investigations never run at the same time.
+- A small change on purpose, made together with a mistake, is shown as "Also did harm" when it gives records another result. It cannot know what a change was meant to do.
+- If everything was wrong already when it first looked, it takes those numbers for the usual ones.
 - The page and the approval have no login, so do not open them to a network.
 
 ## Develop

@@ -408,14 +408,16 @@ def add_fixes(api: APIRouter, find, packages: Packages, connect, sandbox_url: st
     return after_run
 
 
+ONLY_HERE = {"Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:", "Cache-Control": "no-cache"}
+
+
 def add_page(app: FastAPI, folder: Path) -> None:
     """Serve the built web page. It may load nothing from other websites."""
     app.mount("/assets", StaticFiles(directory=folder / "assets"))
-    only_here = {"Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
-                 "Cache-Control": "no-cache"}
+    app.state.page = folder
 
     def show():
-        return FileResponse(folder / "index.html", headers=only_here)
+        return FileResponse(folder / "index.html", headers=ONLY_HERE)
     for path in ("/", "/live", "/connect", "/files", "/check", "/saved", "/incidents/{incident_id}", "/incidents/{incident_id}/approval", "/incidents/{incident_id}/apply", "/saved/incidents/{incident_id}"):
         app.get(path, include_in_schema=False)(show)
 
@@ -507,6 +509,9 @@ def add_error_answers(app: FastAPI) -> None:
                 size += len(part)
                 if size > 100_000:
                     break
+        page = getattr(app.state, "page", None)
+        if error.status_code == 404 and page and request.method == "GET" and not request.url.path.startswith("/api/") and "text/html" in request.headers.get("accept", ""):
+            return FileResponse(page / "index.html", status_code=404, headers=ONLY_HERE)        # the page itself says that there is no such address
         code = {404: "not_found", 405: "not_allowed"}.get(error.status_code, "bad_request")
         return answer(error.status_code, code, str(error.detail))
 

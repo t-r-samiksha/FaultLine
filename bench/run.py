@@ -16,6 +16,7 @@ WE WROTE THESE FAULTS OURSELVES, together with FAULTLINE. So this shows what eac
 import argparse
 import difflib
 import json
+import shutil
 import sys
 import time
 from dataclasses import dataclass
@@ -186,6 +187,7 @@ def rounds_of(run) -> dict:
 
 
 def one(fault: str, seed: int, folder: Path, platform: str = "ferry") -> dict:
+    shutil.rmtree(folder / "numbers", ignore_errors=True)        # each incident is a company of its own, so the numbers of the one before are not its past
     truth, row = PLATFORMS[platform].load(fault, seed), {"platform": platform, "fault": fault, "seed": seed}
     chosen, old_sql = PLATFORMS[platform].connector(), PLATFORMS[platform].old_sql
     row["truth"] = {k: truth[k] for k in ("incident", "causes", "finding", "verdict")}

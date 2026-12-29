@@ -25,7 +25,7 @@ from faultline.engine.replay import Search, label_suspects
 from faultline.engine.story import headline, how_causes_work, how_counts_add_up, names_of, what_else_did_harm
 from faultline.engine.seen import FirstSeen
 from faultline.engine.suspects import LOOK_BACK_FURTHER, list_suspects
-from faultline.engine.timeline import timeline
+from faultline.engine.timeline import explain_clock, timeline
 from faultline.engine.trace import TracedConnector
 from faultline.engine.verdict import conclude, decide_verdict
 from faultline.env import load_env
@@ -118,7 +118,7 @@ def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> 
         guess.take(last=True)
         report_on_note(run)
         run.next_steps = next_steps(run)
-        run.timeline = timeline(run)
+        run.timeline = explain_clock(timeline(run))
         log.trace.state("verdict_ready")
     run.story = run.story or Story()
     run.story.headline = headline(run)

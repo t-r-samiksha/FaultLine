@@ -15,6 +15,7 @@ export const draftPackage = (id: string) => post<Package>(`${incident(id)}/packa
 export const decide = (id: string, p: Package, decision: string, note: string, name: string) => post<AgainAnswer>(`${incident(id)}/decision`,
   { decision, name, package_version: p.version, patch_sha256: chosenFix(p)?.patch_sha256, note: note || null });
 export const sendBack = (id: string, note: string, name: string) => post(`${incident(id)}/again`, { note, name });
+export const retry = (id: string) => post<{ incident_id: string; started: boolean }>(`${incident(id)}/retry`);
 export const reportApplied = (id: string) => post(`${incident(id)}/applied`);
 export const checkRecovery = (id: string) => get<Recovery>(`${incident(id)}/verification`);
 const withPath = (path?: string) => (path ? `?path=${encodeURIComponent(path)}` : "");

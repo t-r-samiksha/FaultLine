@@ -34,8 +34,13 @@ def plain(value: float, digits: int = 2) -> str:
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
+DECIMALS = {"percent": 1, "rate": 3, "duration": 2}        # always so many, so that 97.0% stands beside 97.1%
+
+
 def written(value: float, measure: Measure) -> str:
-    """Money keeps both digits: 30,212.40, not 30,212.4."""
+    """The same number of decimals everywhere. Money keeps both digits: 30,212.40, not 30,212.4."""
+    if measure.kind in DECIMALS:
+        return f"{value:,.{DECIMALS[measure.kind]}f}"
     text = plain(value, measure.digits)
     return text + "0" if measure.kind == "amount" and re.search(r"\.\d$", text) else text
 
@@ -43,9 +48,7 @@ def written(value: float, measure: Measure) -> str:
 def show(value: float | None, measure: Measure) -> str:
     if value is None:
         return "missing"
-    if measure.kind in ("percent", "rate"):     # a rate stays between 0 and 1, as the company writes it
-        return f"{value}%" if measure.kind == "percent" else str(value)
-    return written(value, measure) + (f" {measure.unit}" if measure.unit else "")
+    return written(value, measure) + ("%" if measure.kind == "percent" else f" {measure.unit}" if measure.unit and measure.kind != "rate" else "")
 
 
 def day_text(day: date) -> str:
@@ -65,6 +68,6 @@ def how_far(days: list[ChangedDay], measure: Measure) -> str:
     moves = sorted(round(d.now - d.first, measure.digits) for d in days if d.now is not None)
     if not moves:
         return "Their numbers are gone"
-    write = (lambda v: f"{v:+}") if measure.kind in ("percent", "rate") else (lambda v: ("+" if v >= 0 else "") + plain(v))
+    write = lambda v: ("+" if v >= 0 else "") + written(v, measure)        # noqa: E731
     unit = " points" if measure.kind == "percent" else f" {measure.unit}" if measure.unit else ""
     return f"They moved by {write(moves[0])}" + (f" to {write(moves[-1])}" if moves[0] != moves[-1] else "") + unit

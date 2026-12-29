@@ -31,7 +31,7 @@ from faultline.engine.locate import steps_in_order
 from faultline.engine.records import same_records
 from faultline.engine.replay import Runner
 from faultline.engine.seen import FirstSeen
-from faultline.engine.story import title_in
+from faultline.engine.story import how_many, title_in
 from faultline.engine.suspects import list_suspects
 from faultline.env import load_env
 from faultline.formats import DetectionStatus, Evidence, Investigation, ReplayOutcome, Suspect
@@ -305,14 +305,15 @@ def compare(run: dict, good: dict, words: dict, before: dict | None = None, all_
                   if day != max(history) and (day not in run["histories"][name] or abs(run["histories"][name][day] - value) > good["past_change"][name]))
     normal = {True: "is still wrong", False: "is normal again", None: "cannot be judged, because it is missing or another number is wrong"}
     left = len(all_wrong(run, all_right)) if all_right else 0
-    still = f"{len(wrong)} {words['records']} still have a wrong result"
+    word = words["records"]
+    still = f"{how_many(len(wrong), word)} still {'has' if len(wrong) == 1 else 'have'} a wrong result"
     if left > len(wrong):
-        still = f"{left} {words['records']} still have a wrong result because of {why}. This fix does not touch that"
-    contained = f"{len(harmed)} other {words['records']} changed" + (f", and the number of {len(set(past))} past days" if past else "")
+        still = f"{how_many(left, word)} still {'has' if left == 1 else 'have'} a wrong result because of {why}. This fix does not touch that"
+    contained = f"{how_many(len(harmed), word, other=True)} changed" + (f", and the number of {len(set(past))} past days" if past else "")
     return {
         "recovered": Test(passed=run["is_bad"] is False, text=f"The number is {run.get('shown', run['value'])} and {normal[run['is_bad']]}"),
         "repaired": Test(passed=not wrong, records=len(wrong), text=still),
-        "honest": Test(passed=not hidden, records=len(hidden), text=f"{len(hidden)} {words['records']} that really were {words['bad']} are hidden"),
+        "honest": Test(passed=not hidden, records=len(hidden), text=f"{how_many(len(hidden), word)} that really were {words['bad']} {'is' if len(hidden) == 1 else 'are'} hidden"),
         "contained": Test(passed=not harmed and not past, records=len(harmed), text=contained),
     }
 
@@ -404,7 +405,7 @@ def propose(connector, report: Investigation, sandbox_url: str = SANDBOX_URL, ow
         remaining = bench.in_place(before) if bench.harm and before["records"] is not None else []
         second = before["is_bad"] is False and bool(remaining)      # the causes are repaired, and a smaller mistake is still there
         if before["is_bad"] is not True and not second or abs(before["value"] - bench.live.actual) > bench.live.measure.gap:
-            raise CannotFix(f"The problem is not there any more: the platform shows {bench.live.actual}")
+            raise CannotFix(f"The problem is not there any more: the platform shows {show(bench.live.actual, bench.live.measure)}")
         if second:
             bench.turn_to(remaining[0])
         later = remaining[1:] if second else remaining              # what this fix does not repair
@@ -445,7 +446,7 @@ def propose(connector, report: Investigation, sandbox_url: str = SANDBOX_URL, ow
         good = min(passed, key=lambda fix: (fix.changed_lines, ["faultline", "person", "ai"].index(fix.drafted_by)), default=None)
         names = [f"{s.change_ref} ({s.summary})" for s in bench.causes]
         n = len(all_wrong(bench.good, bench.right)) if later else 0
-        left = f"{n} {words['records']} are still wrong after this fix, because of {named(later)}. That needs a repair of its own. FAULTLINE can draft it as soon as this fix works" if later else None
+        left = f"{how_many(n, words['records'])} {'is' if n == 1 else 'are'} still wrong after this fix, because of {named(later)}. That needs a repair of its own. FAULTLINE can draft it as soon as this fix works" if later else None
         return Package(
             incident_id=report.incident_id, platform=connector.name, version=earlier.version + 1 if earlier else 1,
             created_at=datetime.now(timezone.utc), status="awaiting_approval" if good else "no_fix", causes=names,
@@ -596,7 +597,7 @@ def repaired_another_way(connector, report: Investigation, sandbox_url: str, run
     about = {"at": datetime.now(timezone.utc), "run_key": run_key, "another_way": True}
     if main.day != report.detection.day or (wrong and not changed_since):
         return Recovery(result="waiting", text=f"A new pipeline run has ended, but {what}")
-    recovered = Test(passed=not wrong, text=f"The platform shows {main.actual}" + (f". Not normal: {', '.join(wrong)}" if wrong else ", which is normal"))
+    recovered = Test(passed=not wrong, text=f"The platform shows {show(main.actual, main.measure)}" + (f". Not normal: {', '.join(title_in(connector, name) for name in wrong)}" if wrong else ", which is normal"))
     if wrong:
         return Recovery(result="not_recovered", checks={"recovered": recovered}, **about, text=f"Something else was tried: {what}. The number is still wrong")
     first = f"It was repaired in another way than the approved one: {what}. The approval does not count for what runs now. "

@@ -12,7 +12,7 @@ Every SQL text is written as it runs in the company's database. A % needs no spe
 A class can still replace any function of base.py, for a special case."""
 import re
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Iterator
 
 from ..formats import Layer
@@ -371,9 +371,44 @@ count(*) FILTER (WHERE {self._bad(metric)} AND {self._important()}) AS priority_
 
     # --- The changes ---
 
+    def _nobody_logged(self, since: datetime, until: datetime) -> tuple[str, list[dict]]:
+        """New versions of SQL that ran and that no line of the change log is about. `steps` has every version, and `runs` says when each one ran first.
+
+        Nothing is guessed: a step whose earlier runs are not kept says nothing, because then its first known run is not the first one."""
+        ran = self._ask(f"SELECT step, version, min(started_at) AS at FROM ({self.runs.sql}) every_run WHERE started_at IS NOT NULL GROUP BY step, version")
+        kept = self._ask(f"SELECT step, version FROM ({self.steps.sql}) kept")
+        log = self._ask(f"SELECT target, after_ref, effective_at FROM ({self.said['changes'].sql}) every_change WHERE layer = 'code'")
+        plain, found = lambda name: str(name).rpartition(".")[2].lower(), []        # noqa: E731
+        runs: dict[str, dict[int, datetime]] = {}
+        for row in ran.result:
+            if (number := version_in(row["version"])) is not None:
+                runs.setdefault(plain(row["step"]), {})[number] = moment(row["at"])
+        versions: dict[str, tuple[str, list[int]]] = {}
+        for row in kept.result:
+            if (number := version_in(row["version"])) is not None:
+                versions.setdefault(plain(row["step"]), (row["step"], []))[1].append(number)
+        for key, (step, numbers) in versions.items():
+            numbers, times = sorted(numbers), runs.get(key, {})
+            for before, number in zip(numbers, numbers[1:]):
+                later, earlier = [at for v, at in times.items() if v >= number], [at for v, at in times.items() if v < number]
+                if not later or not earlier or not since <= min(later) < until:
+                    continue
+                first, last = min(later), max((at for at in earlier if at < min(later)), default=None)
+                logged = [row for row in log.result if plain(row["target"]) == key and (version_in(row["after_ref"]) == number if version_in(row["after_ref"]) is not None else last is None or last < moment(row["effective_at"]) <= first)]
+                if last is None or logged:
+                    continue
+                title = self.titles.get(step, step.replace("_", " "))
+                found.append({"ref": f"unlogged {step} v{number}", "layer": "code", "target": step, "summary": f"New SQL for “{title}”, but nobody logged this", "before_ref": str(before), "after_ref": str(number),
+                              "effective_at": first.isoformat(), "logged": False})
+        return "\n".join(fact.request for fact in (ran, kept)), found
+
     def changes(self, since: datetime, until: datetime) -> Fact:
         fact = self._ask(self._safe(f"SELECT * FROM ({self.said["changes"].sql}) every_change") + " WHERE effective_at >= %s AND effective_at < %s ORDER BY effective_at, ref", (since, until))
-        ran = dict(self.conn.execute(self._safe(f"SELECT step, max(version) FROM ({self.runs.sql}) every_run") + " WHERE status = %s GROUP BY 1", (self.runs.success,)).fetchall()) if fact.result else {}
+        ran = dict(self.conn.execute(self._safe(f"SELECT step, max(version) FROM ({self.runs.sql}) every_run") + " WHERE status = %s GROUP BY 1", (self.runs.success,)).fetchall())
+        request, unlogged = self._nobody_logged(since, until)
+        if unlogged:                # the evidence names every question that it rests on
+            fact.request += "\n" + request
+            fact.result = sorted(fact.result + unlogged, key=lambda change: moment(change["effective_at"]))
         newest = {change["target"]: change["ref"] for change in fact.result}        # oldest first, so the last one stays
         for change in fact.result:
             if change["layer"] not in LAYERS:       # careful: it counts as able to change anything, so it is never dropped wrongly
@@ -442,6 +477,11 @@ def version_in(text) -> int | None:
     """"v12" and 12 are both version 12."""
     found = re.search(r"\d+", str(text or ""))
     return int(found[0]) if found else None
+
+
+def moment(value) -> datetime:
+    at = datetime.fromisoformat(value) if isinstance(value, str) else value
+    return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
 
 
 class SqlCompany(Described, PostgresConnector):
