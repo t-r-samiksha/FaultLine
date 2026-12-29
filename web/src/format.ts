@@ -67,7 +67,7 @@ export function wasReplayed(suspect: Suspect, runs: ReplayRun[]): boolean {
 
 export function suspectStatus(suspect: Suspect, runs: ReplayRun[]): string {
   if (suspect.status === "cleared" && !wasReplayed(suspect, runs)) return "Cleared, not tested";
-  return { cause: "Cause", cleared: "Cleared", dropped: "Dropped", open: "Open" }[suspect.status];
+  return { cause: "Cause", also_harm: "Also did harm", cleared: "Cleared", dropped: "Dropped", open: "Open" }[suspect.status];
 }
 
 /** The run where exactly these changes were in place, if there was one. */
@@ -99,7 +99,7 @@ export function verdictWords(verdict: VerdictType | null | undefined, status?: s
 /** What became of the fix, for the list and the incident. */
 export const FIX_WORDS: Record<string, string> = {
   no_fix: "No fix passed", awaiting_approval: "Waiting for your decision", approved: "Approved, not applied yet", rejected: "Rejected",
-  sent_back: "Sent back", verifying: "Checking the platform", resolved: "Recovered", not_recovered: "Not recovered",
+  sent_back: "Sent back", verifying: "Checking the platform", resolved: "Recovered", partly: "The number is normal, but not every record is right", not_recovered: "Not recovered",
 };
 
 /** "173", or "216 to 222" when the comparisons do not agree. */

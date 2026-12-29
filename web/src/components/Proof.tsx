@@ -57,6 +57,16 @@ function RunList({ runs, metric, anyReplayable, name = (id) => id }: { runs: Rep
   );
 }
 
+/** The number at the top has every change in place. The grid can have more undone than the cause, so that the cause alone makes the difference. */
+function OtherNumber({ report, causes, runs, harmless }: { report: Report; causes: Suspect[]; runs: ReplayRun[]; harmless: string[] }) {
+  const d = report.detection!, broken = runWith(causes.map((c) => c.suspect_id), runs, harmless), small = (report.replay?.also_harm ?? []).flat();
+  if (!broken || d.actual === null) return null;
+  const undone = (report.suspects ?? []).filter((s) => s.replayable && !broken.changes_on.concat(broken.older_on ?? []).includes(s.suspect_id));
+  const named = undone.filter((s) => small.includes(s.suspect_id)), others = named.length ? named : metricValue(broken.metric_value, d) === metricValue(d.actual, d) ? [] : undone;
+  return others.length === 0 ? null
+    : <p>{metricValue(d.actual, d)} at the top is with every change in place. The runs below were made without {others.map((s) => `“${s.summary}”`).join(" and ")} too, so that only the cause differs between them.</p>;
+}
+
 /** While replay runs: the same grid, filled by each run as it finishes. */
 function ProofSoFar({ report, runs, metric }: { report: Report; runs: ReplayRun[]; metric: Named }) {
   const older = (report.suspects ?? []).filter((s) => s.older).map((s) => s.suspect_id);        // tested last, on their own
@@ -98,6 +108,7 @@ export function Proof({ report }: { report: Report }) {
       <section className="panel">
         <h2>Proof</h2>
         <p>We ran the pipeline again on a private copy, with and without each change. The company's own system was never touched.</p>
+        {small && <OtherNumber report={report} causes={causes} runs={runs} harmless={harmless} />}
         {small && <Grid causes={causes} runs={runs} harmless={harmless} metric={metric} />}
         {small ? <details><summary>All {runs.length} runs</summary><RunList runs={runs} metric={metric} anyReplayable={anyReplayable} name={(id) => inWords(id, report)} /></details>
           : <RunList runs={runs} metric={metric} anyReplayable={anyReplayable} name={(id) => inWords(id, report)} />}

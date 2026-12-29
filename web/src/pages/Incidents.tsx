@@ -73,7 +73,7 @@ export function Incidents({ rows, isSaved, connected }: { rows: IncidentRow[]; i
                         <div key={n.metric}>{n.title && <span className="quiet">{n.title}</span>}<b className={!n.wrong ? "" : n.actual === null && stopped ? "warn-text" : "bad-text"}>{orNoNumber(metricValue(n.actual, n))}</b> <span className="quiet">normally {metricValue(n.expected, n)}</span></div>
                       )) : running ? "being measured" : "not available"}
                     </td>
-                    <td><span className={`word ${verdict.look}`}>{verdict.text}</span>{row.fix && <p className="quiet">{FIX_WORDS[row.fix] ?? row.fix}</p>}{row.recovery && !["resolved", "not_recovered"].includes(row.fix ?? "") && <p className={row.recovery === "resolved" ? "ok-text" : "quiet"}>{row.recovery === "resolved" ? "Recovered" : "Not recovered"}</p>}</td>
+                    <td><span className={`word ${verdict.look}`}>{verdict.text}</span>{row.fix && <p className="quiet">{FIX_WORDS[row.fix] ?? row.fix}</p>}{row.recovery && !["resolved", "partly", "not_recovered"].includes(row.fix ?? "") && <p className={row.recovery === "resolved" ? "ok-text" : "quiet"}>{row.recovery === "resolved" ? "Recovered" : "Not recovered"}</p>}</td>
                   </tr>
                 );
               })}

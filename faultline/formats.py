@@ -21,6 +21,7 @@ class SuspectStatus(StrEnum):
     DROPPED = "dropped"     # cannot affect the number
     CLEARED = "cleared"     # tested, not needed for the problem
     CAUSE = "cause"
+    ALSO_HARM = "also_harm" # not the cause, but records are wrong because of it
 
 
 class VerdictType(StrEnum):
@@ -261,6 +262,8 @@ class ReplayOutcome(BaseModel):
     undone_matches_live: bool = True    # False when undoing every change moved the number but did not fix it
     moved: list[Moved] = []             # which undos moved it
     also_moved: list[Moved] = []        # with every cause undone: changes that still move the number, but too little to make it wrong
+    also_harm: list[list[str]] = []     # with every cause undone: sets of changes because of which records are still wrong, although the number is normal
+    also_harm_checked: bool = False     # the search for them finished. False in older reports
     lost_old_version: list[str] = []    # those that could be undone if the old version were still known
     older_not_tested: list[str] = []    # older changes that touch the same steps, and stayed on in every run
     not_read: list[str] = []            # systems of the company that did not answer, so a change may be missing here
@@ -328,6 +331,8 @@ class Impact(BaseModel):
     difference_text: str | None = None
     partly: bool = False                # the changes explain only a part. The number is still wrong without them
     causes: list[CauseImpact] = []      # one for each separate cause, when the runs show it
+    also: list[CauseImpact] = []        # the same for each smaller mistake next to the causes
+    left_wrong: int = 0                 # records that stay wrong when only the causes are undone
     not_compared: list[str] = []        # comparisons that were not possible, and why
     compared_runs: list[str] = []       # the bad run, then the runs it was compared with
     reasons: list[str] = []             # why there are no groups
@@ -501,13 +506,14 @@ class Story(BaseModel):
     headline: str | None = None     # what happened, in one sentence
     causes: str | None = None       # whether the causes work together or each alone
     counts: str | None = None       # how the counts of separate causes add up
+    also: list[str] = []            # changes next to the cause that did harm too, each with its count
 
 
 class Healed(BaseModel):
     """The pipeline with the causes undone and everything else in place. The recovery check compares the company's real results with it."""
     numbers: dict[str, float]
     counts: list[dict] | None = None    # [{priority, result, records}]. None when the records could not be read
-    without_small: "Healed | None" = None       # the same without the changes that still move the number a little, if there are any
+    without_small: "Healed | None" = None       # the same without the smaller mistakes, if there are any. Only this is right
 
 
 class Investigation(BaseModel):

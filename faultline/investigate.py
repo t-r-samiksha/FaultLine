@@ -21,7 +21,7 @@ from faultline.engine.locate import locate, steps_in_order
 from faultline.engine.measure import day_text
 from faultline.engine.newest import Runs, earlier_reports
 from faultline.engine.replay import Search, label_suspects
-from faultline.engine.story import headline, how_causes_work, how_counts_add_up, names_of
+from faultline.engine.story import headline, how_causes_work, how_counts_add_up, names_of, what_else_did_harm
 from faultline.engine.suspects import LOOK_BACK_FURTHER, list_suspects
 from faultline.engine.timeline import timeline
 from faultline.engine.trace import TracedConnector
@@ -107,7 +107,7 @@ def run_steps(connector, log, metric: str, sandbox_url: str, llm: LLMClient) -> 
             "results": {r.label: {g.name: g.records for g in r.groups} for r in run.impact.results},
             "not_compared": run.impact.not_compared, "past_days": run.impact.past_summary}, began)
         counted.saved_as += [e.evidence_id for e in run.evidence[saved:] if e.source == "sandbox"]
-        run.domains, run.story = find_domains(run), Story(causes=how_causes_work(run), counts=how_counts_add_up(run))
+        run.domains, run.story = find_domains(run), Story(causes=how_causes_work(run), counts=how_counts_add_up(run), also=what_else_did_harm(run))
         log.trace.rule("failure_domain", result=[d.name for d in run.domains])
         assist(connector, log, llm)         # after the verdict. The AI can choose what to check next. It never decides the verdict
         guess.take(last=True)
@@ -127,7 +127,7 @@ def report_on_note(run: Investigation) -> None:
     found = {s.change_ref: s for s in run.suspects}
     for change in run.sent_back.points_to if run.sent_back else ():
         suspect = found.get(change.change_ref)
-        change.result = (f"{suspect.suspect_id}, {'part of the cause' if suspect.status == SuspectStatus.CAUSE else suspect.status.value}. {suspect.reason}"
+        change.result = (f"{suspect.suspect_id}, {'part of the cause' if suspect.status == SuspectStatus.CAUSE else suspect.status.value.replace('_', ' ')}. {suspect.reason}"
                          if suspect else "Not found again in the platform's records")
 
 
@@ -194,7 +194,7 @@ def find_cause(connector, log, metric: str, sandbox_url: str, jobs: dict, llm: L
                 return histories if others else histories[metric]
 
             first = (alike.suspect_ids, f"Undo first what is like the cause of {alike.incident_id}") if alike and alike.suspect_ids else None
-            search = Search(run.suspects, run_with, run.detection, log, others, first)
+            search = Search(run.suspects, run_with, run.detection, log, others, first, results.get)
             run.replay = search.outcome
             guess.take()
             run.replay.evidence_ids = [lineage_id, copied_id, *more_ids]
@@ -298,6 +298,8 @@ def show(run: Investigation) -> None:
         print(f"  Failure domain: {', '.join(d.name for d in run.domains)}")
         if run.story and run.story.causes:
             print(f"  {run.story.causes}")
+        for text in run.story.also if run.story else ():
+            print(f"  Also did harm: {text}")
         for claim in run.verdict.causal_chain:
             print(f"    - {claim.text}  {claim.evidence_ids}")
         for text in run.verdict.missing:

@@ -103,6 +103,7 @@ function Lead({ report, isSaved, running, fromFiles }: { report: Report; isSaved
             <li key={c.run_id}><b>{causes.filter((s) => c.cause_ids.includes(s.suspect_id)).map((s) => s.summary).join(" + ")}</b><span>{c.records} {report.names?.records ?? "records"} wrong because of it</span></li>))}</ul>)}
         {separate.length > 1 && report.story?.counts && <p>{report.story.counts}</p>}
         {report.recovery && !isSaved && <p>{inWords(report.recovery.text, report)}. <span className="quiet">{timeText(report.recovery.at)}</span></p>}
+        {(report.story?.also ?? []).map((harm) => <p key={harm} className="cause">Also did harm: <b>{harm}</b></p>)}
         {verdict?.finding && <p>Finding: <b>{verdict.finding}</b></p>}
         {verdict?.finding && (report.checks ?? []).filter((c) => c.finding === verdict.finding && c.result === "supports").map((c) => <p key={c.text}>{c.text}. <Tags ids={c.evidence_ids} /></p>)}
         {verdict?.verdict === "INSUFFICIENT_EVIDENCE" && <p>No cause is named, because the evidence does not settle it.</p>}
@@ -112,7 +113,7 @@ function Lead({ report, isSaved, running, fromFiles }: { report: Report; isSaved
         {verdict?.confidence && <p>{verdict.confidence} confidence</p>}
         {d?.status === "incident" && (d.severity || !running) && <p>Severity {d.severity ?? "not available"}</p>}
         {d?.status === "incident" && !!report.domains?.length && <p className="failed-part">What failed: {report.domains.map((x) => x.name).join(", ")}</p>}
-        {!report.fix?.match(/^(approved|verifying|resolved|not_recovered)$/) && report.recovery && <p className={report.recovery.result === "resolved" ? "ok-text" : "bad-text"}><b>{report.recovery.result === "resolved" ? "Recovered" : "Not recovered"}</b></p>}
+        {!report.fix?.match(/^(approved|verifying|resolved|partly|not_recovered)$/) && report.recovery && <p className={report.recovery.result === "resolved" ? "ok-text" : "bad-text"}><b>{report.recovery.result === "resolved" ? "Recovered" : FIX_WORDS[report.recovery.result]}</b></p>}
         {report.fix === "resolved" && <p className="ok-text"><b>{FIX_WORDS.resolved}</b></p>}
         {!isSaved && !running && !fromFiles && proven && <a className="button" href={`/incidents/${report.incident_id}/approval`}>{report.fix ? "Open the fix" : "Draft and test a fix"}</a>}
         {!isSaved && report.fix && report.fix !== "resolved" && <p>{FIX_WORDS[report.fix] ?? report.fix}</p>}
@@ -160,7 +161,7 @@ export function Investigation({ report, isSaved, connected }: Loaded & { connect
             {!running && proven && <NotChecked report={report} />}
             {!running && <SeenBefore report={report} stopped={!report.complete} />}
             {!running && !isSaved && <NotebookLive report={report} />}
-            {!isSaved && !running && !fromFiles && report.verdict && [null, undefined, "no_fix", "sent_back", "rejected", "not_recovered"].includes(report.fix) && <SendBackForm key={report.sent_back?.round ?? 0} report={report} />}
+            {!isSaved && !running && !fromFiles && report.verdict && [null, undefined, "no_fix", "sent_back", "rejected", "partly", "not_recovered"].includes(report.fix) && <SendBackForm key={report.sent_back?.round ?? 0} report={report} />}
           </>
         ))}
         {d && <section className="details" aria-labelledby="details-title">

@@ -27,7 +27,7 @@ interface View { report: Report; about: TryOverview; on: string[]; tried: Tried 
 
 export function TryView({ report, about, on, tried, busy, problem, choose, back }: View) {
   if (!about.available) return <section className="try"><h2>Try it yourself</h2><p className="quiet">Not possible for this incident. {about.why}.</p></section>;
-  const causes = about.switches.filter((s) => s.is_cause), others = about.switches.filter((s) => !s.is_cause);
+  const causes = about.switches.filter((s) => s.is_cause || s.also_harm), others = about.switches.filter((s) => !causes.includes(s));
   const line = (change: Switch) => <Line key={change.suspect_id} {...{ change, on, all: about.switches, choose }} />;
   const first = causes.length ? causes : others;
   return (

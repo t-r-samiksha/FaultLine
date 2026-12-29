@@ -43,7 +43,7 @@ def of_package(package) -> list[Event]:
     words = {"approve": "approved the fix", "reject": "rejected the fix", "send_back": "sent it back"}
     events = [Event(at=d.at, kind="decision", text=f"{d.name or 'Somebody'} {words[d.decision]}") for d in package.decisions]
     if package.recovery and package.recovery.at and package.recovery.result != "waiting":
-        events.append(Event(at=package.recovery.at, kind="recovery", text="Recovered" if package.recovery.result == "resolved" else "Not recovered",
+        events.append(Event(at=package.recovery.at, kind="recovery", text={"resolved": "Recovered", "partly": "The number is normal again, but not every record is right"}.get(package.recovery.result, "Not recovered"),
                             evidence_ids=[e.evidence_id for e in package.recovery.evidence[:1]]))
     return in_order(events)
 

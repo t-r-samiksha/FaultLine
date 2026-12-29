@@ -28,7 +28,7 @@ export interface Suspect {
   commit?: Commit | null;
   could_alter_reason?: string | null;
   would_settle?: string | null;
-  status: "open" | "dropped" | "cleared" | "cause";
+  status: "open" | "dropped" | "cleared" | "cause" | "also_harm";
   reason: string | null;
   evidence_ids: string[];
 }
@@ -150,6 +150,7 @@ export interface ReplayRun {
 
 export interface Replay {
   ran: boolean;
+  also_harm?: string[][]; // smaller mistakes next to the causes, because of which records are wrong too
   runs: ReplayRun[];
 }
 
@@ -203,7 +204,7 @@ export interface Names { records: string; good: string; bad: string; titles: Rec
 export interface IncidentRow {
   incident_id: string;
   status: string;
-  recovery?: "resolved" | "not_recovered" | null;
+  recovery?: "resolved" | "partly" | "not_recovered" | null;
   metric: string | null;
   measure?: Measure;
   day: string | null;
@@ -225,7 +226,7 @@ export interface Report {
   progress?: { again_problem?: string } | null; // only from the API
   not_looked_at?: string[]; // what no check covered, such as changes from long ago
   names?: Names | null; // the connector's own words
-  story?: { headline?: string | null; causes: string | null; counts?: string | null } | null; // plain sentences from fixed templates
+  story?: { headline?: string | null; causes: string | null; counts?: string | null; also?: string[] } | null; // plain sentences from fixed templates
   domains?: { name: string; why: string; evidence_ids: string[] }[];
   timeline?: { at: string; kind: string; text: string; suspect_id: string | null; evidence_ids: string[] }[];
   next_steps?: string[]; // for a job that a permission, a limit or a service stopped
@@ -300,7 +301,7 @@ export interface Memory {
 export interface NotebookLine { step_id: number; by: "AI" | "code"; kind: "noticed" | "suspects" | "tested" | "wrong" | "next" | "stopped" | "wrote"; text: string; evidence_ids: string[] }
 
 /** Try it: a change that can be switched, and what the sandbox gave for one choice. */
-export interface Switch { suspect_id: string; change_ref: string; summary: string; is_cause: boolean; older: boolean; built_on: string | null; carries: string | null }
+export interface Switch { suspect_id: string; change_ref: string; summary: string; is_cause: boolean; also_harm?: boolean; older: boolean; built_on: string | null; carries: string | null }
 export interface TryOverview { available: boolean; why?: string | null; switches: Switch[]; made?: string }
 export interface Example { priority: string | null; today: string; now: string; right: string; today_value?: string | null; now_value?: string | null }
 export interface Tried {
@@ -313,7 +314,7 @@ export interface Handover {
   with_git: { path: string; path_from: "repository" | "typed" | "guess"; patch: string; branch: string; message: string; commands: string[] } | null;
 }
 /** What the newest pipeline run showed for an incident. */
-export interface RecoveryState { result: "resolved" | "not_recovered"; text: string; at: string }
+export interface RecoveryState { result: "resolved" | "partly" | "not_recovered"; text: string; at: string }
 
 export interface Fix {
   fix_id: string; title: string; drafted_by: "faultline" | "ai" | "person"; kind?: "sql" | "setting"; changed_lines?: number; file: string; patch: string; patch_sha256: string;
@@ -323,6 +324,7 @@ export interface Fix {
 export interface Recovery { result?: string; status?: string; text: string; checks: Record<string, FixTest> }
 export interface Package {
   incident_id: string; version: number; status: string; summary: string; causes: string[]; fixes: Fix[]; recommended: string | null;
+  left?: string | null; // what stays wrong after this fix
   not_drafted: string[]; rollback: string[]; past_data: string; unknowns: string[]; recovery: Recovery | null;
   ai?: { status: "ok" | "off" | "unavailable"; reason: string | null; drafts: number; asked_again: boolean } | null;
   decisions: { decision: string; name?: string | null; note: string | null; at: string; package_version: number }[];

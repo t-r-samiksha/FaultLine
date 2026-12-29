@@ -28,6 +28,7 @@ from faultline.engine.impact import same_number, values_of, wrong_records
 from faultline.engine.evidence import FILE_LOCK, EvidenceLog
 from faultline.engine.measure import day_text, show
 from faultline.engine.locate import steps_in_order
+from faultline.engine.records import same_records
 from faultline.engine.replay import Runner
 from faultline.engine.story import title_in
 from faultline.engine.suspects import list_suspects
@@ -64,6 +65,7 @@ class HealedCopy(BaseModel):
     today: str
     repaired: int           # records that were wrong and are right with the fix
     stay_bad: int           # records that really were bad and stay bad
+    still_wrong: int = 0    # records that a smaller mistake keeps wrong. This fix does not touch it
     example: Example | None = None
 
 
@@ -109,7 +111,7 @@ class Decision(BaseModel):
 
 
 class Recovery(BaseModel):
-    result: Literal["waiting", "resolved", "not_recovered"]
+    result: Literal["waiting", "resolved", "partly", "not_recovered"]     # partly: the number is normal, but a smaller mistake is still there
     text: str
     checks: dict[str, Test] = {}
     evidence: list[Evidence] = []
@@ -123,7 +125,7 @@ class Package(BaseModel):
     platform: str
     version: int = 1
     created_at: datetime
-    status: Literal["no_fix", "awaiting_approval", "approved", "rejected", "sent_back", "verifying", "resolved", "not_recovered"]
+    status: Literal["no_fix", "awaiting_approval", "approved", "rejected", "sent_back", "verifying", "resolved", "partly", "not_recovered"]
     summary: str
     causes: list[str]
     severity: str | None = None         # None in older packages
@@ -136,6 +138,7 @@ class Package(BaseModel):
     causal_chain: list[dict]            # the claims of the verdict, each with its evidence IDs
     fixes: list[Fix]
     recommended: str | None = None      # a fix_id
+    left: str | None = None             # what is still wrong after this fix, because a smaller mistake needs a repair of its own
     not_drafted: list[str] = []         # causes for which no patch makes sense, and why
     rollback: list[str] = []
     past_data: str = ""
@@ -175,9 +178,9 @@ def make_patch(step: str, before: str, after: str, file: str | None = None) -> s
 class Bench:
     """The sandbox, loaded with the platform's inputs as they are now. Use it with `with`."""
 
-    def __init__(self, connector, report: Investigation, sandbox_url: str, setting_corrected: bool = False):
-        """`setting_corrected`: the approved value is in use. It is a later change of the same setting, and it must not be taken back with the cause."""
-        self.connector, self.sandbox_url, self.setting_corrected = connector, sandbox_url, setting_corrected
+    def __init__(self, connector, report: Investigation, sandbox_url: str, corrected: str | None = None):
+        """`corrected`: the setting whose approved value is in use. That is a later change of the same setting, and it must not be taken back with the cause."""
+        self.connector, self.sandbox_url, self.corrected, self.report = connector, sandbox_url, corrected, report
         self.folder = tempfile.TemporaryDirectory()
         self.log = EvidenceLog(Path(self.folder.name))      # goes on with the evidence numbers of the report
         self.log.run.evidence, self.known = list(report.evidence), len(report.evidence)
@@ -193,10 +196,9 @@ class Bench:
         self.tables = sorted({source for source, step in lineage.result if step in self.order} - set(self.order))
         suspects, self.undos = list_suspects(connector, self.log, self.metric, self.day, report.location, lineage.result, self.order,
                                               tuple(c.change_ref for c in report.sent_back.points_to) if report.sent_back else (), self.live)
-        blamed = {s.change_ref: s.summary for s in report.suspects if s.suspect_id in report.verdict.cause_ids}
-        self.suspects, self.causes = suspects, [s for s in suspects if s.change_ref in blamed]
-        if {s.change_ref for s in self.causes} != set(blamed) or any(s.suspect_id not in self.undos for s in self.causes):
-            raise CannotFix("The platform no longer has the changes that caused this incident")
+        self.suspects = suspects
+        self.causes = self.main = self.found(report.verdict.cause_ids)
+        self.harm = [self.found(ids) for ids in report.replay.also_harm] if report.replay else []       # the smaller mistakes next to the causes
         self.code = connector.code_that_ran()
         self.others = [n for n in self.numbers if n is not self.live]
 
@@ -206,9 +208,8 @@ class Bench:
             self.log.record(self.sandbox.load(self.connector, self.tables, compare_days(self.live) + [self.day]))
             for fact in self.sandbox.load_needed(self.undos.values()):
                 self.log.record(fact)
-            self.good = self.run("Every cause undone: the comparison for every fix", undone=[s.suspect_id for s in self.causes])
-            if self.good["error"] or self.good["records"] is None:
-                raise CannotFix(f"The sandbox cannot run the pipeline with the causes undone{': ' + self.good['error'] if self.good['error'] else ''}")
+            self.good = self.without(self.main, "Every cause undone: the comparison for every fix")
+            self.right = self.without(self.main + [s for part in self.harm for s in part], "Every change that did harm undone") if self.harm else self.good
         except BaseException:
             self.__exit__()
             raise
@@ -217,6 +218,29 @@ class Bench:
     def __exit__(self, *_):
         self.sandbox.__exit__()
         self.folder.cleanup()
+
+    def found(self, ids: list[str]) -> list[Suspect]:
+        """The same changes as in the report. They can have other suspect IDs now."""
+        blamed = {s.change_ref for s in self.report.suspects if s.suspect_id in ids}
+        now = [s for s in self.suspects if s.change_ref in blamed]
+        if {s.change_ref for s in now} != blamed or any(s.suspect_id not in self.undos for s in now):
+            raise CannotFix("The platform no longer has the changes that caused this incident")
+        return now
+
+    def without(self, changes: list[Suspect], purpose: str) -> dict:
+        run = self.run(purpose, undone=[s.suspect_id for s in changes])
+        if run["error"] or run["records"] is None:
+            raise CannotFix(f"The sandbox cannot run the pipeline with the causes undone{': ' + run['error'] if run['error'] else ''}")
+        return run
+
+    def in_place(self, now: dict) -> list[list[Suspect]]:
+        """The smaller mistakes that still do harm in this run. One that was repaired since changes nothing when it is undone."""
+        return [part for part in self.harm if not same_records(now["records"], self.without(part, f"Without {' and '.join(s.change_ref for s in part)}")["records"])]
+
+    def turn_to(self, part: list[Suspect]) -> None:
+        """The causes are repaired, and now this smaller mistake is."""
+        self.causes = part
+        self.good = self.without(self.main + part, f"Without {' and '.join(s.change_ref for s in part)}: the comparison for every fix")
 
     def columns(self, step: str) -> dict[str, list[str]]:
         """The inputs of a step and their columns, read from the sandbox and not from the platform."""
@@ -230,7 +254,7 @@ class Bench:
 
     def run(self, purpose: str, undone: list[str] = (), change: dict[str, str] | None = None, ask: str | None = None) -> dict:
         """Run the pipeline once, with some changes undone, or with other SQL for a step."""
-        steps, repairs = pipeline_with(self.order, self.code, self.undos, set(self.undos) - set(undone if self.setting_corrected else with_later(self.suspects, undone)))
+        steps, repairs = pipeline_with(self.order, self.code, self.undos, set(self.undos) - self.taken_back(undone))
         steps = [(step, (change or {}).get(step, text)) for step, text in steps]
         try:
             histories, records = self.sandbox.run(steps, repairs, {n.metric: self.connector.metric_sql(n.metric) for n in self.numbers},
@@ -242,6 +266,10 @@ class Bench:
         values = {name: history.get(self.day) for name, history in histories.items()}
         return {"value": values[self.metric], "shown": self.write(values[self.metric]), "is_bad": same_rule.judge(histories), "error": None, "records": records,
                 "histories": histories, "past_change": {n.metric: n.measure.past_change for n in self.numbers}, "evidence_id": self.save(purpose, {"values": values})}
+
+    def taken_back(self, undone: list[str]) -> set[str]:
+        found = {i for i in undone for i in with_later(self.suspects, [i])}
+        return {s.suspect_id for s in self.suspects if s.suspect_id in found and (s.suspect_id in undone or self.corrected is None or s.target != self.corrected)}
 
     def write(self, value: float | None) -> str:
         return show(rounded(value, self.live.measure), self.live.measure)
@@ -260,8 +288,10 @@ def results_of(run: dict) -> dict[str, str]:
     return {row[0]: row[2] for row in run["records"]}
 
 
-def compare(run: dict, good: dict, words: dict, before: dict | None = None) -> dict[str, Test]:
-    """Four of the five tests in section 11.1. `good` is the same data without the causes, `before` is the broken run."""
+def compare(run: dict, good: dict, words: dict, before: dict | None = None, all_right: dict | None = None, why: str = "") -> dict[str, Test]:
+    """Four of the five tests in section 11.1. `good` is the same data without the causes, `before` is the broken run.
+
+    all_right: the data without the smaller mistakes too. This fix does not have to repair those, but it must not hide that they are there."""
     if run["error"]:
         return {"recovered": Test(passed=False, text=f"The pipeline failed: {run['error']}")}
     now, right = results_of(run), results_of(good)
@@ -273,13 +303,27 @@ def compare(run: dict, good: dict, words: dict, before: dict | None = None) -> d
     past = sorted(day for name, history in good["histories"].items() for day, value in history.items()
                   if day != max(history) and (day not in run["histories"][name] or abs(run["histories"][name][day] - value) > good["past_change"][name]))
     normal = {True: "is still wrong", False: "is normal again", None: "cannot be judged, because it is missing or another number is wrong"}
+    left = len(all_wrong(run, all_right)) if all_right else 0
+    still = f"{len(wrong)} {words['records']} still have a wrong result"
+    if left > len(wrong):
+        still = f"{left} {words['records']} still have a wrong result because of {why}. This fix does not touch that"
     contained = f"{len(harmed)} other {words['records']} changed" + (f", and the number of {len(set(past))} past days" if past else "")
     return {
         "recovered": Test(passed=run["is_bad"] is False, text=f"The number is {run.get('shown', run['value'])} and {normal[run['is_bad']]}"),
-        "repaired": Test(passed=not wrong, records=len(wrong), text=f"{len(wrong)} {words['records']} still have a wrong result"),
+        "repaired": Test(passed=not wrong, records=len(wrong), text=still),
         "honest": Test(passed=not hidden, records=len(hidden), text=f"{len(hidden)} {words['records']} that really were {words['bad']} are hidden"),
         "contained": Test(passed=not harmed and not past, records=len(harmed), text=contained),
     }
+
+
+def all_wrong(run: dict, right: dict) -> set[str]:
+    """Every record that does not have the result that it has without any harmful change."""
+    now, should, values, right_values = results_of(run), results_of(right), values_of(run["records"]), values_of(right["records"])
+    return {r for r in {*now, *should} if now.get(r) != should.get(r) or not same_number(values.get(r), right_values.get(r))}
+
+
+def named(changes: list[list[Suspect]]) -> str:
+    return " and ".join(f"“{s.summary}”" for part in changes for s in part)
 
 
 def setting_text(setting: SettingFix, value: str) -> str:
@@ -356,8 +400,13 @@ def propose(connector, report: Investigation, sandbox_url: str = SANDBOX_URL, ow
         if bench.good["is_bad"] is not False:
             raise CannotFix("The number is not normal any more with the causes undone, so there is nothing to compare a fix with")
         before = bench.run("As it is now, without a fix")
-        if before["is_bad"] is not True or abs(before["value"] - bench.live.actual) > bench.live.measure.gap:
+        remaining = bench.in_place(before) if bench.harm and before["records"] is not None else []
+        second = before["is_bad"] is False and bool(remaining)      # the causes are repaired, and a smaller mistake is still there
+        if before["is_bad"] is not True and not second or abs(before["value"] - bench.live.actual) > bench.live.measure.gap:
             raise CannotFix(f"The problem is not there any more: the platform shows {bench.live.actual}")
+        if second:
+            bench.turn_to(remaining[0])
+        later = remaining[1:] if second else remaining              # what this fix does not repair
         drafts, none = draft(bench, report)
         for step, sql in own:
             if step not in bench.code:
@@ -383,7 +432,7 @@ def propose(connector, report: Investigation, sandbox_url: str = SANDBOX_URL, ow
                           file=setting.file if setting else f"models/{item.step}.sql", patch=patch, patch_sha256=sha(patch), before=old, after=item.after,
                           before_sha256=sha(setting.now if setting else bench.code[item.step]), after_sha256=sha(setting.earlier if setting else item.after), risks=item.risks,
                           changed_lines=sum(line[0] in "+-" for line in patch.splitlines()[2:]))
-                fixes.append(test_fix(bench, fix, item, before, words))
+                fixes.append(test_fix(bench, fix, item, before, words, named(later)))
                 if fix.result == "reject":
                     failed.append({"sql": item.after, "why": "; ".join(f"{name}: {test.text}" for name, test in fix.tests.items() if not test.passed)})
             return failed
@@ -394,11 +443,13 @@ def propose(connector, report: Investigation, sandbox_url: str = SANDBOX_URL, ow
         # The smallest change is the easiest to read and the least likely to do something else. A tie: fixed rules, then a person, then the AI.
         good = min(passed, key=lambda fix: (fix.changed_lines, ["faultline", "person", "ai"].index(fix.drafted_by)), default=None)
         names = [f"{s.change_ref} ({s.summary})" for s in bench.causes]
+        n = len(all_wrong(bench.good, bench.right)) if later else 0
+        left = f"{n} {words['records']} are still wrong after this fix, because of {named(later)}. That needs a repair of its own. FAULTLINE can draft it as soon as this fix works" if later else None
         return Package(
             incident_id=report.incident_id, platform=connector.name, version=earlier.version + 1 if earlier else 1,
             created_at=datetime.now(timezone.utc), status="awaiting_approval" if good else "no_fix", causes=names,
             summary=f"{title_in(connector, bench.metric)} shows {bench.write(bench.live.actual)} for {day_text(bench.day)}. Without the causes it is {bench.good['shown']}",
-            severity=report.detection.severity, domains=[d.name for d in report.domains], root_cause=report.story and report.story.causes, confidence=report.verdict.confidence, impact=impact_lines(report, words),
+            severity=report.detection.severity, domains=[d.name for d in report.domains], root_cause="The main cause is repaired. This smaller mistake was made at the same time, and records are still wrong because of it" if second else report.story and report.story.causes, left=left, confidence=report.verdict.confidence, impact=impact_lines(report, words),
             how_validated=how_validated(good, words) if good else [], validate_after=validate_after(good, bench, words) if good else [],
             causal_chain=[claim.model_dump() for claim in report.verdict.causal_chain], fixes=fixes,
             recommended=good and good.fix_id, not_drafted=none,
@@ -415,8 +466,8 @@ def impact_lines(report: Investigation, words: dict) -> list[str]:
         return impact.reasons if impact else []
     names = {s.suspect_id: s.change_ref for s in report.suspects}
     lines = [f"{g.records} {words['records']} {g.label}" for g in impact.groups if g.records and g.name != "correct"] or [impact.summary or ""]
-    if len(impact.causes) > 1:
-        lines += [f"{' and '.join(names[i] for i in cause.cause_ids)} alone: {cause.records} {words['records']} with a wrong result" for cause in impact.causes]
+    if len(impact.causes + impact.also) > 1:
+        lines += [f"{' and '.join(names[i] for i in cause.cause_ids)} alone: {cause.records} {words['records']} with a wrong result" for cause in impact.causes + impact.also]
     return lines + ([impact.past_summary] if impact.past_days else [])
 
 
@@ -449,7 +500,7 @@ def draft_with_ai(bench: Bench, report: Investigation, llm: LLMClient, connector
     return done
 
 
-def test_fix(bench: Bench, fix: Fix, item: Draft, before: dict, words: dict) -> Fix:
+def test_fix(bench: Bench, fix: Fix, item: Draft, before: dict, words: dict, later: str = "") -> Fix:
     """All five tests must pass. They are the same for every fix, and never loosened."""
     if item.by == "ai" and (why := not_one_select(item.after)):
         fix.tests = {"recovered": Test(passed=False, text=f"It was not run, because {why}")}
@@ -460,7 +511,7 @@ def test_fix(bench: Bench, fix: Fix, item: Draft, before: dict, words: dict) -> 
     run = (bench.run(f"With {fix.fix_id}: {fix.title}", undone=[item.undoes.suspect_id]) if item.undoes else
            bench.run(f"With {fix.fix_id}: {fix.title}", change={fix.step: item.after}))
     fix.value, fix.evidence_id = run["value"], run["evidence_id"]
-    fix.tests = compare(run, bench.good, words, before)
+    fix.tests = compare(run, bench.good, words, before, bench.right if later else None, later)
     again = bench.run(f"After {fix.fix_id} was taken back")
     fix.tests["reversible"] = Test(passed=again["value"] == before["value"], text=f"Without it the number is {again['shown']} again")
     fix.result = "pass" if len(fix.tests) == 5 and all(test.passed for test in fix.tests.values()) else "reject"
@@ -475,8 +526,9 @@ def healed_copy(run: dict, before: dict, bench: Bench, words: dict) -> HealedCop
     was, still = wrong_records(before["records"], good), wrong_records(run["records"], good) if len(run["records"]) == len(good) else None
     if still is None:
         return None
-    now, right = results_of(run), results_of(bench.good)
+    now, right = results_of(run), results_of(bench.right)
     return HealedCopy(shown=run["shown"], today=before["shown"], repaired=len(was - still), stay_bad=sum(right[r] == "bad" == now.get(r) for r in right),
+                      still_wrong=len(all_wrong(run, bench.right)) if bench.harm else len(still),
                       example=example_of(before["records"], run["records"], good, bench.live.measure))
 
 
@@ -510,18 +562,29 @@ def check_recovery(connector, report: Investigation, package: Package, sandbox_u
         what = f"{fix.step} does not have the approved value" if fix.kind == "setting" else f"the SQL of {fix.step} is not the approved one"
         changed_since = fix.before_sha256 is not None and sha(used or "") != fix.before_sha256
         return repaired_another_way(connector, report, sandbox_url, newest.key, what, changed_since)
-    with Bench(connector, report, sandbox_url, setting_corrected=fix.kind == "setting") as bench:
+    with Bench(connector, report, sandbox_url, corrected=fix.step if fix.kind == "setting" else None) as bench:
         run = bench.run("What runs now")
-        checks = compare(run, bench.good, connector.record_words)
+        checks = compare(run, bench.right, connector.record_words)
         live, wrong = bench.live.actual, [n.metric for n in bench.numbers if n.status != DetectionStatus.NORMAL]
         checks["recovered"] = Test(passed=not wrong, text=f"The platform shows {live}" + (f". Not normal: {', '.join(wrong)}" if wrong else ", which is normal"))
         measure = bench.live.measure
         unit = "points" if measure.kind == "percent" else measure.unit or ""
         gap = None if live is None or run["value"] is None else round(abs(live - run["value"]), bench.live.measure.digits)
         checks["matches_sandbox"] = Test(passed=gap is not None and gap <= bench.live.measure.gap, text=f"The platform and the sandbox differ by {gap} {unit}".rstrip())
-        good = all(check.passed for check in checks.values())
-        return Recovery(at=datetime.now(timezone.utc), run_key=newest.key, result="resolved" if good else "not_recovered", checks=checks, evidence=bench.new_evidence(),
-                        text="The number and the records are right again" if good else "Take the patch back and investigate again")
+        good, partly = all(check.passed for check in checks.values()), only_the_smaller(bench, run, checks)
+        return Recovery(at=datetime.now(timezone.utc), run_key=newest.key, result="resolved" if good else "partly" if partly else "not_recovered", checks=checks, evidence=bench.new_evidence(),
+                        text="The number and the records are right again" if good else partly or "Take the patch back and investigate again")
+
+
+def only_the_smaller(bench: Bench, run: dict, checks: dict[str, Test]) -> str | None:
+    """What to say when the number is normal and only the smaller mistakes are left. None when something else is wrong too."""
+    if not bench.harm or run["records"] is None or not all(checks[name].passed for name in ("recovered", "matches_sandbox") if name in checks):
+        return None
+    wrong, parts = all_wrong(run, bench.right), bench.in_place(run)
+    if not parts or not wrong <= all_wrong(bench.good, bench.right):
+        return None
+    many = f"{len(wrong)} {bench.connector.record_words['records']} are" if len(wrong) > 1 else f"1 of the {bench.connector.record_words['records']} is"
+    return f"The number is normal again, but {many} still wrong because of {named(parts)}"
 
 
 def repaired_another_way(connector, report: Investigation, sandbox_url: str, run_key: str, what: str, changed_since: bool) -> Recovery:
@@ -540,14 +603,23 @@ def repaired_another_way(connector, report: Investigation, sandbox_url: str, run
         with Bench(connector, report, sandbox_url) as bench:
             if bench.good["is_bad"] is not False:
                 raise CannotFix("the copy without the causes is not normal itself")
-            checks = compare(bench.run("What runs now"), bench.good, connector.record_words) | {"recovered": recovered}
+            run = bench.run("What runs now")
+            checks = compare(run, bench.right, connector.record_words) | {"recovered": recovered}
+            partly = only_the_smaller(bench, run, checks)
             evidence = bench.new_evidence()
     except (CannotFix, SandboxError) as problem:
-        return Recovery(result="resolved", checks={"recovered": recovered}, **about,
-                        text=f"{first}The number is normal again. The {connector.record_words['records']} could not be compared ({problem}), so only the number was checked")
+        more = named_in(report)
+        return Recovery(result="partly" if more else "resolved", checks={"recovered": recovered}, **about,
+                        text=f"{first}The number is normal again. The {connector.record_words['records']} could not be compared ({problem}), so only the number was checked" + (f". Records may still be wrong because of {more}" if more else ""))
     good = all(check.passed for check in checks.values())
-    return Recovery(result="resolved" if good else "not_recovered", checks=checks, evidence=evidence, **about,
-                    text=first + ("The number and the records are right again" if good else "The number looks normal, but the records are not right"))
+    return Recovery(result="resolved" if good else "partly" if partly else "not_recovered", checks=checks, evidence=evidence, **about,
+                    text=first + ("The number and the records are right again" if good else partly or "The number looks normal, but the records are not right"))
+
+
+def named_in(report: Investigation) -> str:
+    """The smaller mistakes of a report, without asking the platform."""
+    harm = [i for part in report.replay.also_harm for i in part] if report.replay else []
+    return " and ".join(f"“{s.summary}”" for s in report.suspects if s.suspect_id in harm)
 
 
 class EvidenceInMemory:
@@ -586,9 +658,9 @@ class Packages:
         return package and package.status
 
     def waiting(self) -> list[str]:
-        """Incidents with a decision that are not over, newest first. "Not recovered" is not final: the next run can be right."""
+        """Incidents with a decision that are not over, newest first. "Not recovered" and "partly" are not final: the next run can be right."""
         found = sorted((path.stem for path in self.folder.glob("INC-*.json")), reverse=True)
-        return [incident_id for incident_id in found if self.status(incident_id) in ("approved", "verifying", "not_recovered")]
+        return [incident_id for incident_id in found if self.status(incident_id) in ("approved", "verifying", "partly", "not_recovered")]
 
     def save(self, package: Package) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -607,6 +679,7 @@ def as_markdown(package: Package) -> str:
     lines += ["", f"Severity: {clean(package.severity)}"] if package.severity else []
     lines += ["", f"What failed: {clean(', '.join(package.domains))}"] if package.domains else []
     lines += ["", "## Confidence", "", f"{package.confidence}. Replay broke the number with the cause and repaired it without the cause."] if package.confidence else []
+    lines += ["", "## Still wrong after this fix", "", f"{clean(package.left)}."] if package.left else []
     lines += ["", "## Impact", ""] + [f"- {clean(line)}" for line in package.impact] if package.impact else []
     lines += ["", "## Recommended change", "", f"{chosen.fix_id}: {clean(chosen.title)}"] if chosen else []
     lines += ["", "## Evidence", ""]

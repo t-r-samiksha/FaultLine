@@ -91,6 +91,7 @@ export function Approval({ id, pack, problem, busy, note, setNote, name, setName
           {pack && <p>{report?.story?.headline ? `${report.story.headline}.` : say(pack.summary)}</p>}
         </header>
         {pack?.status === "resolved" && <p className="panel recovered" role="status">Recovered. The number and the records are right again.</p>}
+        {pack?.left && <p className="panel"><b>Still wrong after this fix:</b> {say(pack.left)}.</p>}
         {answer && <p role="status" className="panel">{answer} <a href={`/incidents/${id}`}>Open the investigation</a></p>}
         {problem && <p role="alert" className="panel bad-text">{problem}</p>}
         {pack === null && <section className="panel"><p>FAULTLINE can draft fixes and test each one in its sandbox. It never applies one.</p>{draft}</section>}
@@ -121,7 +122,7 @@ export function Approval({ id, pack, problem, busy, note, setNote, name, setName
                       <button disabled={busy} onClick={() => act(() => reportApplied(id))}>I have applied this</button></p>
                   </>
                 )}
-                {(["no_fix", "sent_back", "not_recovered"].includes(pack.status) || roundAfterReject(pack, report)) && draft}
+                {(["no_fix", "sent_back", "partly", "not_recovered"].includes(pack.status) || roundAfterReject(pack, report)) && draft}
                 {pack.recovery && (
                   <>
                     <p>{pack.recovery.text}</p>
@@ -170,7 +171,7 @@ export function Approval({ id, pack, problem, busy, note, setNote, name, setName
 }
 
 const HEADS: Record<string, string> = { awaiting_approval: "A tested fix is waiting for your decision", no_fix: "No fix passed every test", approved: "Approved. Now it must be applied", resolved: "The number is right again",
-  not_recovered: "The number did not recover", verifying: "Checking whether the number recovered", rejected: "The fix was rejected", sent_back: "Sent back for another look" };
+  partly: "The number is normal, but not every record is right", not_recovered: "The number did not recover", verifying: "Checking whether the number recovered", rejected: "The fix was rejected", sent_back: "Sent back for another look" };
 const headOf = (pack: Package) => HEADS[pack.status] ?? FIX_WORDS[pack.status] ?? pack.status;
 
 /** The number and the records now and with the fix, and why the other fixes were rejected. Every value is from the tests. */
