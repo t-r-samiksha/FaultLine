@@ -28,8 +28,9 @@ def find_break(run, log, connector, sandbox, order: list[str], code: dict[str, s
         for on in (everything, right):
             found, _ = sandbox.run(*pipeline_with(order, code, undos, set(on)), asked, connector.record_results_sql(), run.detection.day)
             tables.append({step: found[step].get(None) for step in steps})
-    except SandboxError:
-        return              # then the sentence stays that the step is unknown
+    except SandboxError as error:       # then the sentence stays that the step is unknown
+        log.trace.add("tool_call", "compare_steps", {"error": str(error)})
+        return
     first = next((step for step in steps if tables[0][step] != tables[1][step]), None)
     log.trace.rule("compare_steps", records=len(records), result=first)
     if first is None:

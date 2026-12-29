@@ -1,5 +1,6 @@
 """A disposable copy of the platform's inputs, where the pipeline can be re-run safely."""
 import os
+import re
 import secrets
 from datetime import date
 
@@ -57,7 +58,7 @@ class Sandbox:
 
     def contents_for(self, step: str, records: list[str]) -> str:
         """The same for the rows that belong to these records. Their IDs come from data, so each is one quoted text."""
-        return f"{self.contents_of(step)} WHERE {rows_of(records)}"
+        return f"{self.contents_of(step)} WHERE CAST(whole AS text) ~ {any_of(records)}"
 
     def load(self, connector, tables: list[str], days: list[date]) -> Fact:
         """Copy the raw tables. The evidence keeps only the row counts."""
@@ -140,10 +141,9 @@ class Sandbox:
             self.conn.rollback()
 
 
-def rows_of(records: list[str]) -> str:
-    """True for a row that holds the ID of one of these records, in whatever column."""
-    listed = ", ".join("'" + str(record).replace("'", "''").replace("\0", "") + "'" for record in records)
-    return f"EXISTS (SELECT 1 FROM (SELECT unnest(ARRAY[{listed}]) AS id) ids WHERE strpos(CAST(whole AS text), ids.id) > 0)"
+def any_of(records: list[str]) -> str:
+    """One pattern, as a quoted text, that fits the ID of each of these records. A row is then read once, and not once for each record."""
+    return "'" + "|".join(re.escape(str(record).replace("\0", "")) for record in records).replace("'", "''") + "'"
 
 
 def not_too_big(connector, tables: list[str], days: list[date]) -> None:

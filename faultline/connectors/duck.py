@@ -17,7 +17,7 @@ from typing import Iterator
 from psycopg import sql
 
 from ..names import Places, own_schemas
-from ..sandbox import SandboxError, lay_out, places_of, rows_of
+from ..sandbox import SandboxError, any_of, lay_out, places_of
 from .base import Fact, PlatformBusy, PlatformError, PlatformUnavailable, Undo
 from .postgres import PostgresConnector
 
@@ -189,7 +189,7 @@ class DuckSandbox:
         return f"SELECT NULL::date, coalesce(sum(hash(whole) % 4294967296), 0) FROM {step} whole"
 
     def contents_for(self, step: str, records: list[str]) -> str:
-        return f"{self.contents_of(step)} WHERE {rows_of(records)}"
+        return f"{self.contents_of(step)} WHERE regexp_matches(CAST(whole AS text), {any_of(records)})"
 
     def _fill(self, table: str, columns: list[tuple[str, str]], blocks) -> int:
         schema, plain = self.places.find(table) or (self.places.schemas[0], table)
