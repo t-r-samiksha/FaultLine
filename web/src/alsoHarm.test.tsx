@@ -34,6 +34,16 @@ describe("a smaller mistake next to the cause", () => {
     expect(page).toContain(`89.4% at the top is with every change in place. The runs below were made without “${other.summary}” too, so that only the cause differs between them.`);
   });
 
+  test("the grid compares two runs that differ only in the cause, and does not stay empty", () => {
+    // The runs of a real incident: the cause alone, without any other change, was never run.
+    const ids = saved.suspects!.map((s) => s.suspect_id).filter((id) => id !== cause && id !== other.suspect_id), sample = saved.replay!.runs[0];
+    const made = (run_id: string, changes_on: string[], metric_value: number, is_bad: boolean) => ({ ...sample, run_id, older_on: [], changes_on, metric_value, is_bad });
+    const runs = [made("1", [...ids, other.suspect_id, cause], 89.4, true), made("2", [], 97.1, false), made("3", [...ids, cause], 92.7, true), made("4", [...ids, other.suspect_id], 93.9, false), made("5", ids, 97.1, false)];
+    const html = renderToStaticMarkup(<Investigation report={{ ...report, replay: { ...report.replay!, runs } }} isSaved />), from = html.indexOf('class="grid"');
+    expect([...html.slice(from, html.indexOf("</table>", from)).matchAll(/<b>([^<]+)<\/b>/g)].map((m) => m[1])).toEqual(["93.9%", "89.4%"]);
+    expect(text(html)).toContain("The other changes were in place in all of these runs, so only the cause differs between them.");
+  });
+
   test("without other undone changes there is no such sentence", () => {
     const plain = { ...report, replay: { ...report.replay!, also_harm: [], runs: [{ ...report.replay!.runs[1], metric_value: 89.4 }, report.replay!.runs[2]] } };
     expect(text(renderToStaticMarkup(<Investigation report={plain} isSaved />))).not.toContain("at the top is with every change");
