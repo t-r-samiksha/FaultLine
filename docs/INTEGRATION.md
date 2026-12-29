@@ -396,7 +396,7 @@ Each of these is a base class without any company's tables in it. Import it, and
 
 **dbt.** Versions, lineage, runs and errors come only from dbt's two files, so you do not write `lineage`, `code_that_ran`, `job_runs`, or the undo of SQL. With several schemas, dbt's files say in which one each model is, so a model may have the same name as a source. This was tested only with files that we wrote ourselves. The company must keep both files of every run. The names of the folders must sort by time. `sql_changes(logged, since, until)` joins your change log with the SQL changes that the files show. The replay runs the compiled SQL in PostgreSQL, not dbt itself.
 
-**DuckDB.** The file is opened read-only, and the replay runs in a second, temporary file, so no sandbox server is needed for it. `faultline check` still asks for one. `_copy_rows(query, params)` takes text here.
+**DuckDB.** The file is opened read-only, and the replay runs in a second, temporary file, so no sandbox server is needed for it. `faultline check` still asks for one. DuckDB lets a program write only when nobody else has the file open, so your pipeline should try again for a moment when the file is in use. Or give FAULTLINE a copy that your pipeline makes after each run. `_copy_rows(query, params)` takes text here.
 
 **A second system beside the main one.** MongoDB, MySQL and Git answer "what changed here?" and, where possible, how to undo it. Put `WithOtherSystems` before your base class and list them. Each answer is its own evidence. If one system is down, the investigation goes on without it, and the report names it.
 
@@ -454,7 +454,7 @@ These invented companies are small tests, in [`tests/three_companies.py`](../tes
 
 For each one, `python -m pytest tests/test_three_companies.py` checks the whole way through the API that the page uses: a harmless change is normal, one mistake and two changes together are `PROVEN`, "Try it" works, the texts use the company's own words, a fix is approved and then applied by hand or with Git, and the next run gives "Recovered".
 
-They found two faults in FAULTLINE, which are repaired for every company: a setting with a space in its name got no hand-over page, and Git refused the patch when the file in the repository ended with a line break.
+They found three faults in FAULTLINE, which are repaired for every company: a setting with a space in its name got no hand-over page, Git refused the patch when the file in the repository ended with a line break, and two parts of FAULTLINE could not read the same DuckDB file at the same time.
 
 **What this does not show:** we wrote the companies, the mistakes and the connectors ourselves, and they are small. A real company will have surprises.
 

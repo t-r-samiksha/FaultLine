@@ -1,13 +1,14 @@
 """The invented shop in a real DuckDB file, replayed in a second DuckDB file."""
 import hashlib
 import re
+import threading
 from datetime import date
 from pathlib import Path
 
 import pytest
 
 import shop
-from faultline.connectors.base import PlatformError, PlatformUnavailable, Undo
+from faultline.connectors.base import PlatformBusy, PlatformError, PlatformUnavailable, Undo
 from faultline.connectors.duck import Database, DuckSandbox
 from faultline.fixes import propose
 from faultline.investigate import investigate
@@ -39,6 +40,33 @@ def make(path, *commands: str) -> str:
         for command in commands:
             db.execute(command)
     return str(path)
+
+
+def test_several_readers_can_have_the_file_open_at_the_same_time(tmp_path):
+    """The page, the watcher and an investigation all read it, and each one locks its own connection only."""
+    file = tmp_path / "shop.duckdb"
+    shop.make("proven", file)
+    with Shop(str(file)) as first, Shop(str(file)) as second:
+        assert first.metric_history("revenue", 5).result == second.metric_history("revenue", 5).result != []
+    failed = []
+
+    def read():
+        for _ in range(15):
+            try:
+                with Shop(str(file)) as connector:
+                    connector.last_run()
+            except PlatformError as problem:
+                failed.append(str(problem))
+
+    readers = [threading.Thread(target=read) for _ in range(4)]
+    for reader in readers:
+        reader.start()
+    for reader in readers:
+        reader.join()
+    assert failed == []
+    with Database(str(file), None, read_only=False):        # and while somebody writes, it says so
+        with pytest.raises(PlatformBusy):
+            Shop(str(file)).__enter__()
 
 
 def test_the_file_is_never_open_for_writing(tmp_path, monkeypatch):

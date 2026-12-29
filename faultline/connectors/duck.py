@@ -23,6 +23,7 @@ from .postgres import PostgresConnector
 
 SECONDS = 30            # for one query
 MEMORY = "1GB"
+ATTACHED = "the_company_file"
 
 
 def library():
@@ -47,10 +48,20 @@ class Database:
 
     def __init__(self, file: str, schema: str | None, read_only: bool):
         self.duckdb = library()
-        self.raw = self.duckdb.connect(file, read_only=read_only, config={"memory_limit": MEMORY, "threads": 2})
-        self.raw.execute("SET TimeZone = 'UTC'")
-        if schema:
-            self.raw.execute("SET search_path = '{}'".format(schema.replace("'", "''")))
+        # A program that opens one file twice gets one shared DuckDB, and `lock` for one reader would then refuse the next one.
+        # So each reader gets its own empty DuckDB in memory, and the file is attached to it.
+        self.raw = self.duckdb.connect(":memory:" if read_only else file, config={"memory_limit": MEMORY, "threads": 2})
+        try:
+            if read_only:
+                self.raw.execute("ATTACH '{}' AS {} (READ_ONLY)".format(file.replace("'", "''"), ATTACHED))
+                self.raw.execute(f"USE {ATTACHED}")
+                schema = schema and ",".join(f"{ATTACHED}.{name}" for name in re.findall(r'"(?:[^"]|"")*"|[^,"]+', schema))
+            self.raw.execute("SET TimeZone = 'UTC'")
+            if schema:
+                self.raw.execute("SET search_path = '{}'".format(schema.replace("'", "''")))
+        except self.duckdb.Error:
+            self.raw.close()
+            raise
 
     def lock(self) -> None:
         """From now on no SQL can read or write another file, use the network, or change this setting."""
@@ -105,6 +116,8 @@ class DuckDbConnector(PostgresConnector):
         except duckdb.IOException:
             raise PlatformBusy("The DuckDB file is in use by a program that writes to it, or it is no DuckDB file") from None
         except duckdb.Error as error:
+            if "already attached" in str(error):        # the same, when that program is this one
+                raise PlatformBusy("The DuckDB file is in use by a program that writes to it") from None
             raise PlatformUnavailable(f"The DuckDB file cannot be read ({type(error).__name__})") from None
 
     def _refuse_if_writable(self) -> None:

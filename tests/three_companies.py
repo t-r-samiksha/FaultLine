@@ -241,7 +241,7 @@ class School(Company):
                 exists = self.file.exists()
                 return Database(str(self.file), "school" if exists else None, read_only=False)
             except Exception as problem:
-                if "being used" not in str(problem) and "lock" not in str(problem).lower() and "different configuration" not in str(problem):
+                if "being used" not in str(problem) and "lock" not in str(problem).lower() and "already attached" not in str(problem):
                     raise
                 clock.sleep(.1)
         raise AssertionError("The file stayed busy")
