@@ -482,7 +482,7 @@ FAULTLINE is a framework and holds no company. Two companies are used here, both
 
 ### 9.1 Tadam, for the demo
 
-A parcel company with a public website, staff pages, a pipeline of five steps and a change log, written by another team in [its own repository](https://github.com/trsanjith07-ops/tadam). `docker compose up --build` builds it from one fixed commit. Its connector, `monitoring/tadam_connector.py`, is in that repository too. Nothing of Tadam is copied here, and Tadam works without FAULTLINE.
+A parcel company with a public website, staff pages, a pipeline of five steps and a change log, built separately by one of us, in [its own repository](https://github.com/trsanjith07-ops/tadam). `docker compose up --build` builds it from one fixed commit. Its connector, `monitoring/tadam_connector.py`, is in that repository too. Nothing of Tadam is copied here, and Tadam works without FAULTLINE.
 
 ### 9.2 Example Ferries, for the tests and the benchmark
 

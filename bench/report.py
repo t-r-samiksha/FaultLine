@@ -106,7 +106,7 @@ def usage(rows: list[dict]) -> str:
 
 def short(rows: list[dict]) -> str:
     """The table in README.md."""
-    names = {"ferry": "Example Ferries, the invented company of our tests", "tadam": "Tadam, written by another team"}
+    names = {"ferry": "Example Ferries, the invented company of our tests", "tadam": "Tadam, built separately by one of us, in its own repository"}
     groups = {name: [r for r in rows if r["platform"] == name] for name in names}
     lines = [f"| Right | {' | '.join(names.values())} |", "| --- | --- | --- |"]
     return "\n".join(lines + [f"| {NAMES[m]} | " + " | ".join(share(own, m) for own in groups.values()) + " |" for m in METHODS])

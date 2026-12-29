@@ -4,6 +4,8 @@ When a business number is suddenly wrong and no job has failed, FAULTLINE finds 
 
 **The LLM suggests, our code proves, and a human decides.**
 
+[Website](https://t-r-samiksha.github.io/FaultLine/) | [Design document (4 pages)](docs/FAULTLINE_Design_Document.pdf)
+
 ## The problem
 
 A data platform turns millions of records into a few numbers that people act on. When a number drops, every job can still be green. Someone then reads logs by hand, and blames the change that looks suspicious.
@@ -113,7 +115,7 @@ flowchart LR
 Every incident here was made by us, so this shows what each part adds, and not how it would do at a real company. "Right" means the exact set of changes and no other, or "nothing is wrong" for a harmless day.
 
 <!-- readme -->
-| Right | Example Ferries, the invented company of our tests | Tadam, written by another team |
+| Right | Example Ferries, the invented company of our tests | Tadam, built separately by one of us, in its own repository |
 | --- | --- | --- |
 | LLM alone | 7 of 22 | 6 of 8 |
 | FAULTLINE without replay | 10 of 22 | 3 of 8 |

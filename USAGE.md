@@ -42,6 +42,7 @@ FAULTLINE's own page shows the same kind of totals for the saved runs, at `/api/
 | Tool | Used for |
 | --- | --- |
 | Claude Code, with Claude models | Writing and testing much of the code, the connectors and the documents, under our direction. We did not record its tokens |
+| Claude | Helped to write the [design document](docs/FAULTLINE_Design_Document.pdf) and the [website](https://t-r-samiksha.github.io/FaultLine/) |
 | Playwright | Testing the page in a real browser, and the pictures of it |
 
 ## Outside services

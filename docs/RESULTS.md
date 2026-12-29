@@ -89,7 +89,7 @@ It is invented, with two schemas and its own small pipeline. [`tests/fleet_fault
 
 `tests/test_faults.py` repeats every incident with two sets of data, and compares the exact causes.
 
-## Tadam, a company that another team wrote
+## Tadam, built separately by one of us, in its own repository
 
 [Tadam](https://github.com/trsanjith07-ops/tadam) has its own website, pipeline and connector. The changes were made with Tadam's own code, in a database of its own. `vans_late` is a real delay, but Tadam's connector has no check that could show one. So the honest answer is that FAULTLINE cannot tell, and we count that as not right.
 
